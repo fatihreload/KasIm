@@ -1421,13 +1421,92 @@ class MainActivity : AppCompatActivity() {
         val rows = archiveLines(archiveStart, archiveEnd, archiveQuery, archiveKind)
         val startText = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(archiveStart))
         val endText = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(archiveEnd))
-        MaterialAlertDialogBuilder(this).setTitle("Hasil pencarian arsip")
-            .setMessage("Kategori: ${archiveKindLabel(archiveKind)}\nPeriode: $startText sampai $endText\nKata kunci: ${archiveQuery.ifBlank { "Semua" }}\nDitemukan: ${rows.size} baris rincian.\n\n${rows.take(18).joinToString("\n").ifBlank { "Tidak ada riwayat yang cocok." }}${if(rows.size>18) "\n… dan ${rows.size-18} baris lainnya" else ""}\n\nDownload PDF harus berhasil sebelum penghapusan dapat dilakukan.")
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        val summary = TextView(this).apply {
+            text = "Kategori: ${archiveKindLabel(archiveKind)}\nPeriode: $startText sampai $endText\nKata kunci: ${archiveQuery.ifBlank { "Semua" }}\nDitemukan: ${rows.size} baris rincian"
+            textSize = 13f
+            setTextColor(android.graphics.Color.rgb(65, 75, 88))
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(0, 0, 0, dp(10))
+        }
+        preview.addView(summary)
+        val divider = View(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(220, 225, 232))
+        }
+        preview.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+        if (rows.isEmpty()) {
+            preview.addView(TextView(this).apply {
+                text = "Tidak ada riwayat yang cocok dengan pencarian ini."
+                textSize = 14f
+                setPadding(0, dp(18), 0, dp(18))
+            })
+        } else {
+            rows.take(80).forEachIndexed { index, raw ->
+                val parts = raw.trim().split(" | ")
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(9), dp(12), dp(9))
+                    background = GradientDrawable().apply {
+                        setColor(if (index % 2 == 0) android.graphics.Color.rgb(247, 249, 252) else android.graphics.Color.WHITE)
+                        cornerRadius = dp(9).toFloat()
+                        setStroke(dp(1), android.graphics.Color.rgb(225, 230, 236))
+                    }
+                }
+                val heading = TextView(this).apply {
+                    text = parts.firstOrNull()?.removePrefix("-")?.trim().orEmpty().ifBlank { "Rincian" }
+                    textSize = 13f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(android.graphics.Color.rgb(35, 55, 78))
+                }
+                item.addView(heading)
+                val detailText = if (parts.size > 1) parts.drop(1).mapIndexed { i, value ->
+                    val label = when (i) {
+                        0 -> "Waktu"
+                        1 -> "Nama / Keterangan"
+                        2 -> "Rincian"
+                        3 -> "Jumlah"
+                        else -> "Info"
+                    }
+                    "$label: ${value.trim()}"
+                }.joinToString("\n") else raw.trim()
+                item.addView(TextView(this).apply {
+                    text = detailText
+                    textSize = 12f
+                    setTextColor(android.graphics.Color.rgb(70, 78, 88))
+                    setLineSpacing(dp(2).toFloat(), 1f)
+                    setPadding(0, dp(4), 0, 0)
+                })
+                val lp = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) }
+                preview.addView(item, lp)
+            }
+            if (rows.size > 80) preview.addView(TextView(this).apply {
+                text = "Menampilkan 80 dari ${rows.size} baris. Semua hasil tetap akan dimasukkan ke PDF."
+                textSize = 12f
+                setTextColor(android.graphics.Color.rgb(90, 100, 112))
+                setPadding(0, dp(10), 0, dp(4))
+            })
+        }
+        preview.addView(TextView(this).apply {
+            text = "Download PDF harus berhasil sebelum penghapusan dapat dilakukan."
+            textSize = 12f
+            setTextColor(android.graphics.Color.rgb(90, 100, 112))
+            setPadding(0, dp(12), 0, 0)
+        })
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(preview)
+        }
+        MaterialAlertDialogBuilder(this).setTitle("Hasil pencarian arsip").setView(scroll)
             .setPositiveButton("Download PDF") { _, _ ->
                 if (rows.isEmpty()) toast("Tidak ada data untuk diarsipkan")
                 else archivePdfLauncher.launch("KasIm-${archiveKindLabel(archiveKind).replace(' ','-').replace('/','-')}-${startText.replace('/','-')}-${endText.replace('/','-')}.pdf")
             }.setNeutralButton("Ubah pencarian") { _, _ -> showArchiveHistory() }
-            .setNegativeButton("Tutup", null).show()
+            .setNegativeButton("Tutup", null).show().also { dialog ->
+                dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), dp(620))
+            }
     }
 
     private fun buildArchivePdf(start: Long, end: Long, query: String, kind: String): ByteArray {
