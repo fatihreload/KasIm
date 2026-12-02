@@ -1408,9 +1408,20 @@ class MainActivity : AppCompatActivity() {
         val q = query.lowercase(Locale.ROOT)
         val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id","ID"))
         val rows = mutableListOf<String>()
-        if (kind == "ALL" || kind == "SALES") saleStore.all().filter { it.time in start..end && (q.isBlank() || listOf(it.receiptNo,it.cashier,it.customerName,it.items.joinToString(" ") { x -> x.name }).any { v -> v.lowercase(Locale.ROOT).contains(q) }) }.forEach { sale ->
-            rows += "PENJUALAN | ${date.format(Date(sale.time))} | Struk ${sale.receiptNo} | ${sale.customerName} | Rp ${ReceiptFormatter.rupiah(sale.total)}"
-            sale.items.forEach { rows += "  - ${it.name} x${it.qty} @ Rp ${ReceiptFormatter.rupiah(it.price)}" }
+        if (kind == "ALL" || kind == "SALES") {
+            val sales = saleStore.all().filter { sale ->
+                sale.time in start..end && (q.isBlank() || listOf(sale.receiptNo, sale.cashier, sale.customerName, sale.items.joinToString(" ") { it.name }).any { value -> value.lowercase(Locale.ROOT).contains(q) })
+            }
+            sales.forEach { sale ->
+                val transactionLabel = "Struk ${sale.receiptNo}" + sale.customerName.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
+                sale.items.forEach { item ->
+                    val lineAmount = item.subtotal
+                    rows += "PENJUALAN | ${date.format(Date(sale.time))} | $transactionLabel | ${item.name} x${item.qty} @ Rp ${ReceiptFormatter.rupiah(item.price)} | Rp ${ReceiptFormatter.rupiah(lineAmount)}"
+                }
+            }
+            if (sales.isNotEmpty()) {
+                rows += "TOTAL PENJUALAN |  |  | ${sales.size} transaksi | Rp ${ReceiptFormatter.rupiah(sales.sumOf { it.total })}"
+            }
         }
         if (kind == "ALL" || kind == "EXPENSE") expenseStore.all().filter { it.time in start..end && (q.isBlank() || "${it.category} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "PENGELUARAN/PEMBELIAN | ${date.format(Date(it.time))} | ${it.category} | ${it.note} | Rp ${ReceiptFormatter.rupiah(it.amount)}" }
         if (kind == "ALL" || kind == "STOCK") stockMovementStore.all().filter { it.time in start..end && (q.isBlank() || "${it.productName} ${it.type} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "RIWAYAT STOK | ${date.format(Date(it.time))} | ${it.productName} | ${it.type} | ${it.before} → ${it.after} (${it.quantity}) | ${it.note}" }
@@ -1529,8 +1540,8 @@ class MainActivity : AppCompatActivity() {
         archiveLines(start, end, query, kind).forEach { raw ->
             val p = raw.split(" | ")
             when {
-                raw.startsWith("  - ") -> rows += ArchiveTableRow("RINCIAN PENJUALAN", "", "Item penjualan", raw.removePrefix("  - ").trim(), "")
-                p.size >= 5 && p[0] == "PENJUALAN" -> rows += ArchiveTableRow(p[0], p[1], p[2], p[3], p[4])
+                p.size >= 5 && p[0] == "PENJUALAN" -> rows += ArchiveTableRow(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" })
+                p.size >= 5 && p[0] == "TOTAL PENJUALAN" -> rows += ArchiveTableRow("TOTAL PENJUALAN", "", "RINGKASAN PENJUALAN", p[3], p[4])
                 p.size >= 5 && p[0] == "PENGELUARAN/PEMBELIAN" -> {
                     val note = p[3]
                     val supplier = Regex("Supplier:\\s*(.*?)\\s*(?:•|$)", RegexOption.IGNORE_CASE).find(note)?.groupValues?.getOrNull(1)?.trim().orEmpty()
