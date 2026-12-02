@@ -1416,8 +1416,10 @@ class MainActivity : AppCompatActivity() {
                 val transactionLabel = "Struk ${sale.receiptNo}" + sale.customerName.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
                 sale.items.forEach { item ->
                     val lineAmount = item.subtotal
-                    rows += "PENJUALAN | ${date.format(Date(sale.time))} | $transactionLabel | ${item.name} x${item.qty} @ Rp ${ReceiptFormatter.rupiah(item.price)} | Rp ${ReceiptFormatter.rupiah(lineAmount)}"
+                    rows += "PENJUALAN | ${date.format(Date(sale.time))} | $transactionLabel | ${item.name} x${item.qty} @ Rp ${ReceiptFormatter.rupiah(item.price)} = Rp ${ReceiptFormatter.rupiah(lineAmount)} | Rp ${ReceiptFormatter.rupiah(lineAmount)}"
                 }
+                // Subtotal setiap struk ditampilkan sendiri agar waktu dan jumlah tidak tergabung.
+                rows += "TOTAL STRUK | ${date.format(Date(sale.time))} | $transactionLabel | Subtotal transaksi | Rp ${ReceiptFormatter.rupiah(sale.total)}"
             }
             if (sales.isNotEmpty()) {
                 rows += "TOTAL PENJUALAN |  |  | ${sales.size} transaksi | Rp ${ReceiptFormatter.rupiah(sales.sumOf { it.total })}"
@@ -1541,6 +1543,7 @@ class MainActivity : AppCompatActivity() {
             val p = raw.split(" | ")
             when {
                 p.size >= 5 && p[0] == "PENJUALAN" -> rows += ArchiveTableRow(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" })
+                p.size >= 5 && p[0] == "TOTAL STRUK" -> rows += ArchiveTableRow("TOTAL STRUK", p[1], p[2], p[3], p[4])
                 p.size >= 5 && p[0] == "TOTAL PENJUALAN" -> rows += ArchiveTableRow("TOTAL PENJUALAN", "", "RINGKASAN PENJUALAN", p[3], p[4])
                 p.size >= 5 && p[0] == "PENGELUARAN/PEMBELIAN" -> {
                     val note = p[3]
