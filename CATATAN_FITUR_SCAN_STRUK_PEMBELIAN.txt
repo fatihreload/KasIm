@@ -1,0 +1,25 @@
+FITUR BARU: SCAN STRUK PEMBELIAN SALES
+
+Akses: Lainnya > Manajemen Toko > Scan struk pembelian
+
+Yang tersedia:
+- Ambil foto struk menggunakan kamera.
+- Pilih foto struk dari galeri.
+- Input manual jika foto tidak terbaca.
+- OCR lokal ML Kit untuk membaca teks struk cetak.
+- Form pemeriksaan/koreksi nama produk, jumlah, total harga beli, supplier/sales, dan tanggal pembelian sebelum data disimpan.
+- Produk yang cocok dengan nama produk di katalog akan ditambah stoknya dan harga modal per unit diperbarui.
+- Produk yang belum ada dapat dibuat saat penyimpanan; harga jual per unit wajib diisi untuk produk baru.
+- Pembelian dicatat sebagai pengeluaran kategori "Pembelian stok" dengan tanggal pembelian yang dipilih.
+- Riwayat pergerakan stok menyimpan jumlah sebelum/sesudah serta supplier dan tanggal pembelian.
+- Fingerprint struk membantu mencegah impor ulang untuk supplier, tanggal, dan rincian yang sama.
+- Data disertakan dalam backup lokal otomatis.
+
+CATATAN OCR:
+Pengenalan teks ML Kit yang dibundel terutama dioptimalkan untuk teks cetak. Tulisan tangan dapat terbaca sebagian atau tidak akurat; karena itu hasil scan tidak langsung disimpan. Periksa dan koreksi seluruh baris, atau gunakan input manual. Pastikan nama produk, jumlah, dan total pembelian benar sebelum menekan Simpan.
+
+CATATAN PRODUK BARU:
+Untuk produk yang belum ada, isi harga jual per unit pada kolom terakhir. Harga modal per unit dihitung dari total pembelian dibagi jumlah barang. Produk akan dibuat dengan pelacakan stok aktif.
+
+CATATAN BUILD:
+Build APK belum diverifikasi di lingkungan ini karena Gradle Wrapper membutuhkan unduhan Gradle dari internet.
