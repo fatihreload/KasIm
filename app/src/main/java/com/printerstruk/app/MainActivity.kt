@@ -971,18 +971,18 @@ class MainActivity : AppCompatActivity() {
         val ignored = Regex("(?i)total|subtotal|tunai|kembali|diskon|ppn|tanggal|invoice|nota|faktur|supplier|sales|alamat|telp|terima kasih")
         fun amountOf(value: String): Long? = value.filter(Char::isDigit).toLongOrNull()?.takeIf { it > 0L }
         fun add(nameRaw: String, qtyRaw: String, amountRaw: String) {
-            val name = nameRaw.trim().replace(Regex("\\s+"), " ").trim('-', ':', '.', '|')
+            val name = nameRaw.trim().replace(Regex("\\\s+"), " ").trim('-', ':', '.', '|')
             val qty = qtyRaw.filter(Char::isDigit).toIntOrNull() ?: return
             val amount = amountOf(amountRaw) ?: return
             if (name.length >= 2 && name.any(Char::isLetter) && qty in 1..100000) {
                 result += Triple(name, qty, amount)
             }
         }
-        val lines = ocrText.lines().map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotBlank() }
+        val lines = ocrText.lines().map { it.trim().replace(Regex("\\\s+"), " ") }.filter { it.isNotBlank() }
         val patterns = listOf(
-            Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]?\\s+(.+?)\\s+(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$"),
-            Regex("(?i)^\\s*(.+?)\\s+[xX×]?\\s*(\\d{1,5})\\s+(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$"),
-            Regex("(?i)^\\s*(.+?)\\s+(\\d{1,5})\\s*[xX×]\\s*(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$")
+            Regex("(?i)^\\\s*(\\\d{1,5})\\\s*[xX×]?\\\s+(.+?)\\\s+(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$"),
+            Regex("(?i)^\\\s*(.+?)\\\s+[xX×]?\\\s*(\\\d{1,5})\\\s+(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$"),
+            Regex("(?i)^\\\s*(.+?)\\\s+(\\\d{1,5})\\\s*[xX×]\\\s*(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$")
         )
         lines.forEachIndexed { index, line ->
             if (ignored.containsMatchIn(line)) return@forEachIndexed
@@ -998,7 +998,7 @@ class MainActivity : AppCompatActivity() {
             // Angka setelah x adalah harga satuan; kolom review menyimpan total beli (qty x harga satuan).
             val nextLine = lines.getOrNull(index + 1)
             val qtyUnitPrice = nextLine?.let {
-                Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]\\s*(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$").find(it)
+                Regex("(?i)^\\\s*(\\\d{1,5})\\\s*[xX×]\\\s*(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$").find(it)
             }
             if (qtyUnitPrice != null && !ignored.containsMatchIn(line) && line.any(Char::isLetter)) {
                 val qty = qtyUnitPrice.groupValues[1].toIntOrNull()
@@ -1374,7 +1374,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun archiveKindLabel(kind: String): String = when (kind) {
         "SALES" -> "Penjualan"
-        "EXPENSE" -> "Pengeluaran / Pembelian"
+        "EXPENSE" -> "Pengeluaran"
         "STOCK" -> "Riwayat stok"
         else -> "Semua riwayat"
     }
@@ -1384,7 +1384,7 @@ class MainActivity : AppCompatActivity() {
         val start = EditText(this).apply { hint = "Tanggal awal (dd/MM/yyyy)"; setText(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(System.currentTimeMillis() - 6L*86400000L))) }
         val end = EditText(this).apply { hint = "Tanggal akhir (dd/MM/yyyy)"; setText(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())) }
         val kind = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Semua riwayat", "Penjualan saja", "Pengeluaran/pembelian saja", "Riwayat stok saja"))
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Semua riwayat", "Penjualan saja", "Pengeluaran saja", "Riwayat stok saja"))
             setSelection(listOf("ALL", "SALES", "EXPENSE", "STOCK").indexOf(archiveKind).coerceAtLeast(0))
         }
         val search = EditText(this).apply { hint = "Cari produk, pelanggan, supplier, kategori, keterangan…"; setText(archiveQuery) }
@@ -1446,14 +1446,32 @@ class MainActivity : AppCompatActivity() {
         val cellFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; style = Paint.Style.FILL }
         val altFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(246, 248, 251); style = Paint.Style.FILL }
         val tableHeadFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(42, 62, 86); style = Paint.Style.FILL }
-        val rows = archiveLines(start, end, query, kind).map { raw ->
+        val rows = mutableListOf<ArchiveTableRow>()
+        archiveLines(start, end, query, kind).forEach { raw ->
             val p = raw.split(" | ")
             when {
-                raw.startsWith("  - ") -> ArchiveTableRow("RINCIAN PENJUALAN", "", "Item penjualan", raw.removePrefix("  - ").trim(), "")
-                p.size >= 5 && p[0] == "PENJUALAN" -> ArchiveTableRow(p[0], p[1], p[2], p[3], p[4])
-                p.size >= 5 && p[0] == "PENGELUARAN/PEMBELIAN" -> ArchiveTableRow(p[0], p[1], p[2], p[3], p[4])
-                p.size >= 6 && p[0] == "RIWAYAT STOK" -> ArchiveTableRow(p[0], p[1], p[2], p.drop(3).joinToString(" | "), "")
-                else -> ArchiveTableRow("RIWAYAT", "", raw, "", "")
+                raw.startsWith("  - ") -> rows += ArchiveTableRow("RINCIAN PENJUALAN", "", "Item penjualan", raw.removePrefix("  - ").trim(), "")
+                p.size >= 5 && p[0] == "PENJUALAN" -> rows += ArchiveTableRow(p[0], p[1], p[2], p[3], p[4])
+                p.size >= 5 && p[0] == "PENGELUARAN/PEMBELIAN" -> {
+                    val note = p[3]
+                    val supplier = Regex("Supplier:\\s*(.*?)\\s*(?:•|$)", RegexOption.IGNORE_CASE).find(note)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                    val purchaseDate = Regex("Tanggal:\\s*(.*?)\\s*(?:•|$)", RegexOption.IGNORE_CASE).find(note)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+                    val detailText = Regex("RINCIAN:\\s*(.*)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(note)?.groupValues?.getOrNull(1).orEmpty()
+                    val items = detailText.split(Regex("\\s*;\\s*")).mapNotNull { item ->
+                        val m = Regex("(.+?)\\s*\\((\\d+)\\s*pcs,\\s*Rp\\s*([\\d.]+)\\)", RegexOption.IGNORE_CASE).matchEntire(item.trim())
+                        if (m != null) Triple(m.groupValues[1].trim(), m.groupValues[2], m.groupValues[3]) else null
+                    }
+                    val subject = listOf(p[2], supplier.takeIf { it.isNotBlank() }?.let { "Supplier: $it" }, purchaseDate.takeIf { it.isNotBlank() }?.let { "Tanggal: $it" }).filterNotNull().joinToString("\n")
+                    if (items.isNotEmpty()) {
+                        items.forEach { (name, qty, amount) -> rows += ArchiveTableRow("PENGELUARAN", p[1], subject, "$name\nQty: $qty pcs", "Rp $amount") }
+                        rows += ArchiveTableRow("PENGELUARAN", p[1], "TOTAL PEMBELIAN", "${items.size} item", p[4])
+                    } else {
+                        val cleanNote = note.substringBefore(" • RINCIAN:").replace(" • ", "\n")
+                        rows += ArchiveTableRow("PENGELUARAN", p[1], p[2], cleanNote, p[4])
+                    }
+                }
+                p.size >= 6 && p[0] == "RIWAYAT STOK" -> rows += ArchiveTableRow(p[0], p[1], p[2], p.drop(3).joinToString(" | "), "")
+                else -> rows += ArchiveTableRow("RIWAYAT", "", raw, "", "")
             }
         }
         val output = ByteArrayOutputStream()
