@@ -19,9 +19,9 @@ class ExpenseStore(context: Context) {
                 p[2], p[3], p[4].toLongOrNull() ?: return@mapNotNull null)
         }
     }.getOrDefault(emptyList())
-    @Synchronized fun add(category: String, note: String, amount: Long): Expense {
+    @Synchronized fun add(category: String, note: String, amount: Long, time: Long = System.currentTimeMillis()): Expense {
         require(amount > 0)
-        val e = Expense(System.currentTimeMillis(), System.currentTimeMillis(), clean(category), clean(note), amount)
+        val e = Expense(System.currentTimeMillis(), time, clean(category), clean(note), amount)
         val all = all() + e
         write(all); return e
     }
@@ -149,5 +149,22 @@ object LocalBackup {
         } finally {
             rollback.deleteRecursively(); staging.deleteRecursively()
         }
+    }
+}
+
+
+/** Penanda struk pembelian yang sudah diimpor untuk mencegah stok/pengeluaran tercatat ganda. */
+class PurchaseImportStore(context: Context) {
+    private val file = File(context.filesDir, "purchase_imports.txt")
+    @Synchronized fun contains(fingerprint: String): Boolean = runCatching {
+        file.exists() && file.readLines().any { it.trim() == fingerprint }
+    }.getOrDefault(false)
+    @Synchronized fun mark(fingerprint: String) {
+        require(fingerprint.matches(Regex("[a-fA-F0-9]{64}")))
+        val values = if (file.exists()) file.readLines().filter { it.isNotBlank() }.toMutableSet() else linkedSetOf()
+        values += fingerprint
+        val tmp = File(file.parentFile, "purchase_imports.tmp")
+        tmp.writeText(values.joinToString("\n"))
+        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
     }
 }

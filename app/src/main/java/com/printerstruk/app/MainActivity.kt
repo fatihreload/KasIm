@@ -9,6 +9,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.database.Cursor
 import android.provider.OpenableColumns
 import android.content.pm.PackageManager
@@ -44,6 +45,8 @@ import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.Button
+import androidx.core.content.FileProvider
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -55,6 +58,9 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.android.material.textfield.TextInputLayout
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanIntentResult
@@ -68,6 +74,7 @@ import com.printerstruk.app.customer.CustomerStatsCalc
 import com.printerstruk.app.customer.CustomerStore
 import com.printerstruk.app.management.ExpenseStore
 import com.printerstruk.app.management.StockMovementStore
+import com.printerstruk.app.management.PurchaseImportStore
 import com.printerstruk.app.management.LocalBackup
 import com.printerstruk.app.databinding.ActivityMainBinding
 import com.printerstruk.app.databinding.DialogCustomerBinding
@@ -121,6 +128,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -157,6 +166,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var saleStore: SaleStore
     private lateinit var expenseStore: ExpenseStore
     private lateinit var stockMovementStore: StockMovementStore
+    private lateinit var purchaseImportStore: PurchaseImportStore
+    private var pendingReceiptPhoto: File? = null
     private lateinit var ownerPin: OwnerPinManager
     /** Penjualan yang sudah tersimpan untuk daftar barang saat ini (agar cetak ulang tidak tercatat dua kali). */
     private var currentSale: Sale? = null
@@ -174,6 +185,17 @@ class MainActivity : AppCompatActivity() {
     private val paper: Paper get() = prefs.paper
 
     // ---------- Izin & hasil dari layar lain ----------
+
+    private val receiptCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val photo = pendingReceiptPhoto
+        pendingReceiptPhoto = null
+        if (saved && photo != null && photo.exists()) processPurchaseReceipt(Uri.fromFile(photo))
+        else toast("Foto struk tidak jadi diambil")
+    }
+
+    private val receiptGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) processPurchaseReceipt(uri)
+    }
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -306,6 +328,7 @@ class MainActivity : AppCompatActivity() {
         saleStore = SaleStore(this)
         expenseStore = ExpenseStore(this)
         stockMovementStore = StockMovementStore(this)
+        purchaseImportStore = PurchaseImportStore(this)
         ownerPin = OwnerPinManager(PrefsKeyValueStore(this))
         TelegramReporter.init(this)
         TelegramReporter.onChanged = telegramListener
@@ -824,6 +847,7 @@ class MainActivity : AppCompatActivity() {
             addView(column)
             managementRow(column, "Peringatan stok menipis", "Lihat produk hampir habis atau stok nol", "📦") { showLowStock() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
+            managementRow(column, "Scan struk pembelian", "Foto struk sales, tambah stok dan catat pengeluaran", "🧾") { choosePurchaseReceiptSource() }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
             managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
             managementRow(column, "Scan barcode stok masuk", "Scan produk lalu tambah jumlah stok", "📷") { scanForRestock() }
@@ -872,6 +896,210 @@ class MainActivity : AppCompatActivity() {
         parent.addView(row)
         parent.addView(View(this).apply { setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider)); layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
     }
+
+    // ---------- Scan struk pembelian sales ----------
+
+    private data class PurchaseDraftLine(
+        val name: EditText,
+        val quantity: EditText,
+        val total: EditText,
+        val sellingPrice: EditText
+    )
+
+    private fun choosePurchaseReceiptSource() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Scan struk pembelian")
+            .setItems(arrayOf("📷  Foto dengan kamera", "🖼️  Pilih foto dari galeri", "✍️  Input manual tanpa foto")) { _, which ->
+                when (which) {
+                    0 -> takePurchaseReceiptPhoto()
+                    1 -> receiptGalleryLauncher.launch("image/*")
+                    2 -> showPurchaseReview("")
+                }
+            }.show()
+    }
+
+    private fun takePurchaseReceiptPhoto() {
+        runCatching {
+            val photo = File(cacheDir, "purchase_receipt_${System.currentTimeMillis()}.jpg")
+            pendingReceiptPhoto = photo
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", photo)
+            receiptCameraLauncher.launch(uri)
+        }.onFailure { showError("Tidak bisa membuka kamera: ${it.message}") }
+    }
+
+    private fun processPurchaseReceipt(uri: Uri) {
+        toast("Membaca tulisan pada struk…")
+        runCatching { InputImage.fromFilePath(this, uri) }
+            .onSuccess { image ->
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                recognizer.process(image)
+                    .addOnSuccessListener { result ->
+                        recognizer.close()
+                        showPurchaseReview(result.text)
+                    }
+                    .addOnFailureListener { error ->
+                        recognizer.close()
+                        showError("Struk belum bisa dibaca. Kamu tetap bisa input manual.\n\n${error.localizedMessage ?: "Coba foto ulang dengan pencahayaan lebih baik."}")
+                    }
+            }
+            .onFailure { showError("Foto tidak bisa dibuka: ${it.message}") }
+    }
+
+    private fun parsePurchaseLines(ocrText: String): List<Triple<String, Int, Long>> {
+        val result = mutableListOf<Triple<String, Int, Long>>()
+        val patterns = listOf(
+            Regex("""^\s*(\d{1,5})\s+(.+?)\s+(?:rp\.?\s*)?([0-9][0-9.,]*)\s*$""", RegexOption.IGNORE_CASE),
+            Regex("""^\s*(.+?)\s+(\d{1,5})\s+(?:rp\.?\s*)?([0-9][0-9.,]*)\s*$""", RegexOption.IGNORE_CASE)
+        )
+        ocrText.lines().forEach { raw ->
+            val line = raw.trim().replace(Regex("\\s+"), " ")
+            if (line.isBlank() || Regex("(?i)total|subtotal|tunai|kembali|diskon|ppn|tanggal|invoice|nota|faktur|supplier|sales").containsMatchIn(line)) return@forEach
+            val match = patterns.firstNotNullOfOrNull { it.find(line) } ?: return@forEach
+            val first = match.groupValues[1].trim()
+            val second = match.groupValues[2].trim()
+            val amountText = match.groupValues[3]
+            val qty: Int
+            val name: String
+            if (first.all(Char::isDigit)) { qty = first.toIntOrNull() ?: return@forEach; name = second }
+            else { name = first; qty = second.toIntOrNull() ?: return@forEach }
+            val amount = amountText.filter(Char::isDigit).toLongOrNull() ?: return@forEach
+            if (qty in 1..100000 && amount > 0 && name.length >= 2) result += Triple(name, qty, amount)
+        }
+        return result.distinctBy { "${it.first.lowercase()}|${it.second}|${it.third}" }
+    }
+
+    private fun showPurchaseReview(ocrText: String) {
+        val parsed = parsePurchaseLines(ocrText)
+        val density = resources.displayMetrics.density
+        fun d(v: Int) = (v * density).toInt()
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(18), d(4), d(18), d(4)) }
+        val supplier = EditText(this).apply {
+            hint = "Nama supplier / sales"
+            setSingleLine(true)
+        }
+        val date = EditText(this).apply {
+            hint = "Tanggal pembelian (dd/MM/yyyy)"
+            setSingleLine(true)
+            setText(SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).format(Date()))
+        }
+        outer.addView(TextView(this).apply { text = "Supplier / sales"; textSize = 12f; setPadding(0, d(4), 0, 0) })
+        outer.addView(supplier, LinearLayout.LayoutParams(-1, d(48)))
+        outer.addView(TextView(this).apply { text = "Tanggal pembelian"; textSize = 12f; setPadding(0, d(8), 0, 0) })
+        outer.addView(date, LinearLayout.LayoutParams(-1, d(48)))
+        outer.addView(TextView(this).apply {
+            text = if (ocrText.isBlank()) "Masukkan item pembelian di bawah." else "Periksa hasil scan. Foto struk tulisan tangan mungkin perlu banyak koreksi."
+            textSize = 12f; setPadding(0, d(8), 0, d(8))
+        })
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        outer.addView(rows)
+        val drafts = mutableListOf<PurchaseDraftLine>()
+
+        fun addLine(nameValue: String = "", qtyValue: String = "1", totalValue: String = "", sellValue: String = "") {
+            val card = com.google.android.material.card.MaterialCardView(this).apply {
+                radius = d(12).toFloat(); cardElevation = 0f
+                setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+                setStrokeWidth(d(1)); setStrokeColor(ContextCompat.getColor(this@MainActivity, R.color.divider))
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = d(8) }
+            }
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(10), d(8), d(10), d(8)) }
+            val name = EditText(this).apply { hint = "Nama produk"; setSingleLine(true); setText(nameValue); textSize = 14f }
+            val qty = EditText(this).apply { hint = "Jumlah"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(qtyValue); textSize = 13f }
+            val total = EditText(this).apply { hint = "Total beli (Rp)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(totalValue); textSize = 13f }
+            val sell = EditText(this).apply { hint = "Harga jual/unit jika produk baru"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(sellValue); textSize = 13f }
+            col.addView(name, LinearLayout.LayoutParams(-1, d(44)))
+            val numbers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            numbers.addView(qty, LinearLayout.LayoutParams(0, d(48), 0.75f).apply { marginEnd = d(5) })
+            numbers.addView(total, LinearLayout.LayoutParams(0, d(48), 1.25f).apply { marginEnd = d(5) })
+            numbers.addView(sell, LinearLayout.LayoutParams(0, d(48), 1.2f))
+            col.addView(numbers)
+            card.addView(col)
+            rows.addView(card)
+            drafts += PurchaseDraftLine(name, qty, total, sell)
+        }
+        parsed.forEach { addLine(it.first, it.second.toString(), it.third.toString()) }
+        if (drafts.isEmpty()) addLine()
+        val addButton = Button(this).apply { text = "+ Tambah item"; isAllCaps = false }
+        outer.addView(addButton)
+        addButton.setOnClickListener { addLine() }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(outer) }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Periksa struk pembelian")
+            .setView(scroll)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan stok & pengeluaran", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val supplierName = supplier.text?.toString()?.trim().orEmpty()
+                if (supplierName.isBlank()) { supplier.error = "Masukkan nama supplier"; return@setOnClickListener }
+                val dateText = date.text?.toString()?.trim().orEmpty()
+                val purchaseTime = runCatching {
+                    SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).apply { isLenient = false }.parse(dateText)?.time
+                }.getOrNull()
+                if (purchaseTime == null) { date.error = "Gunakan format dd/MM/yyyy"; return@setOnClickListener }
+                data class ValidLine(val name: String, val qty: Int, val total: Long, val selling: Long)
+                val lines = drafts.mapNotNull { row ->
+                    val n = row.name.text?.toString()?.trim().orEmpty()
+                    val q = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+                    val t = row.total.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
+                    val sp = row.sellingPrice.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
+                    if (n.isBlank() && q == 0 && t == 0L) null else ValidLine(n, q, t, sp)
+                }
+                if (lines.isEmpty() || lines.any { it.name.isBlank() || it.qty <= 0 || it.total <= 0L }) {
+                    showError("Lengkapi nama produk, jumlah, dan total harga setiap item."); return@setOnClickListener
+                }
+                val currentProducts = productStore.all()
+                val newNames = lines.filter { line -> currentProducts.none { normalizePurchaseName(it.name) == normalizePurchaseName(line.name) } }
+                if (newNames.any { it.selling <= 0L }) {
+                    showError("Untuk produk baru, isi juga harga jual per unit pada kolom terakhir. Produk yang sudah terdaftar tidak perlu diisi.")
+                    return@setOnClickListener
+                }
+                val totalPurchase = lines.sumOf { it.total }
+                val fingerprintText = buildString {
+                    append(supplierName.lowercase()).append('|').append(dateText)
+                    lines.sortedBy { normalizePurchaseName(it.name) }.forEach { append('|').append(normalizePurchaseName(it.name)).append(':').append(it.qty).append(':').append(it.total) }
+                }
+                val fingerprint = MessageDigest.getInstance("SHA-256").digest(fingerprintText.toByteArray()).joinToString("") { "%02x".format(it) }
+                if (purchaseImportStore.contains(fingerprint)) {
+                    showError("Struk dengan supplier, tanggal, dan rincian yang sama sudah pernah disimpan. Data tidak ditambahkan lagi.")
+                    return@setOnClickListener
+                }
+                runCatching {
+                    lines.forEach { line ->
+                        val existing = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(line.name) }
+                        val unitCost = (line.total / line.qty).coerceAtLeast(0L)
+                        if (existing != null) {
+                            val before = existing.stock.coerceAtLeast(0)
+                            val newStock = if (existing.trackStock) existing.stock + line.qty else line.qty
+                            val saved = productStore.save(existing.copy(cost = unitCost, trackStock = true, stock = newStock))
+                            stockMovementStore.add(saved.id, saved.name, "Pembelian stok", line.qty, before, newStock,
+                                "Supplier: $supplierName • Tanggal: $dateText")
+                        } else {
+                            val saved = productStore.save(Product(0L, line.name, line.selling, "", unitCost, true, line.qty))
+                            stockMovementStore.add(saved.id, saved.name, "Pembelian stok", line.qty, 0, line.qty,
+                                "Produk baru • Supplier: $supplierName • Tanggal: $dateText")
+                        }
+                    }
+                    expenseStore.add("Pembelian stok", "Supplier: $supplierName • Tanggal: $dateText • ${lines.size} item", totalPurchase, purchaseTime)
+                    purchaseImportStore.mark(fingerprint)
+                    products = productStore.all()
+                    renderProducts()
+                    refreshHome()
+                    LocalBackup.autoBackup(this)
+                }.onSuccess {
+                    dialog.dismiss()
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle("Pembelian tersimpan")
+                        .setMessage("Stok ${lines.size} produk berhasil diperbarui. Pengeluaran Rp ${ReceiptFormatter.rupiah(totalPurchase)} sudah dicatat.")
+                        .setPositiveButton("OK", null).show()
+                }.onFailure { showError("Gagal menyimpan pembelian: ${it.message}") }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun normalizePurchaseName(value: String): String = value.lowercase(Locale.ROOT)
+        .replace(Regex("[^a-z0-9]"), "")
 
     private fun showLowStock() {
         val low = productStore.all().filter { it.trackStock && it.stock <= StockOps.LOW_STOCK }

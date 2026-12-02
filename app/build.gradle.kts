@@ -11,8 +11,8 @@ android {
         applicationId = "com.printerstruk.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 11
-        versionName = "2.0"
+        versionCode = 12
+        versionName = "2.1"
     }
 
     // Kunci tanda tangan tetap: APK baru dari GitHub bisa dipasang menimpa versi lama.
@@ -65,4 +65,6 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     // Scan barcode dengan kamera HP
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // OCR lokal untuk membaca struk cetak; hasil tetap bisa dikoreksi sebelum disimpan.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }
