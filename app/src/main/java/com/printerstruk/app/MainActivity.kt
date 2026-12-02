@@ -947,23 +947,38 @@ class MainActivity : AppCompatActivity() {
 
     private fun parsePurchaseLines(ocrText: String): List<Triple<String, Int, Long>> {
         val result = mutableListOf<Triple<String, Int, Long>>()
+        val ignored = Regex("(?i)total|subtotal|tunai|kembali|diskon|ppn|tanggal|invoice|nota|faktur|supplier|sales|alamat|telp|terima kasih")
+        fun amountOf(value: String): Long? = value.filter(Char::isDigit).toLongOrNull()?.takeIf { it > 0L }
+        fun add(nameRaw: String, qtyRaw: String, amountRaw: String) {
+            val name = nameRaw.trim().replace(Regex("\\s+"), " ").trim('-', ':', '.', '|')
+            val qty = qtyRaw.filter(Char::isDigit).toIntOrNull() ?: return
+            val amount = amountOf(amountRaw) ?: return
+            if (name.length >= 2 && name.any(Char::isLetter) && qty in 1..100000) {
+                result += Triple(name, qty, amount)
+            }
+        }
+        val lines = ocrText.lines().map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotBlank() }
         val patterns = listOf(
-            Regex("""^\s*(\d{1,5})\s+(.+?)\s+(?:rp\.?\s*)?([0-9][0-9.,]*)\s*$""", RegexOption.IGNORE_CASE),
-            Regex("""^\s*(.+?)\s+(\d{1,5})\s+(?:rp\.?\s*)?([0-9][0-9.,]*)\s*$""", RegexOption.IGNORE_CASE)
+            Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]?\\s+(.+?)\\s+(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$"),
+            Regex("(?i)^\\s*(.+?)\\s+[xX×]?\\s*(\\d{1,5})\\s+(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$"),
+            Regex("(?i)^\\s*(.+?)\\s+(\\d{1,5})\\s*[xX×]\\s*(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$")
         )
-        ocrText.lines().forEach { raw ->
-            val line = raw.trim().replace(Regex("\\s+"), " ")
-            if (line.isBlank() || Regex("(?i)total|subtotal|tunai|kembali|diskon|ppn|tanggal|invoice|nota|faktur|supplier|sales").containsMatchIn(line)) return@forEach
-            val match = patterns.firstNotNullOfOrNull { it.find(line) } ?: return@forEach
-            val first = match.groupValues[1].trim()
-            val second = match.groupValues[2].trim()
-            val amountText = match.groupValues[3]
-            val qty: Int
-            val name: String
-            if (first.all(Char::isDigit)) { qty = first.toIntOrNull() ?: return@forEach; name = second }
-            else { name = first; qty = second.toIntOrNull() ?: return@forEach }
-            val amount = amountText.filter(Char::isDigit).toLongOrNull() ?: return@forEach
-            if (qty in 1..100000 && amount > 0 && name.length >= 2) result += Triple(name, qty, amount)
+        lines.forEachIndexed { index, line ->
+            if (ignored.containsMatchIn(line)) return@forEachIndexed
+            val match = patterns.firstNotNullOfOrNull { it.find(line) }
+            if (match != null) {
+                val a = match.groupValues[1].trim()
+                val b = match.groupValues[2].trim()
+                if (a.all(Char::isDigit)) add(b, a, match.groupValues[3])
+                else add(a, b, match.groupValues[3])
+                return@forEachIndexed
+            }
+            // Be tolerant when OCR separates the item/quantity and its price onto adjacent lines.
+            val itemQty = Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]?\\s+(.+?)\\s*$").find(line)
+            val priceLine = lines.getOrNull(index + 1)
+            if (itemQty != null && priceLine != null && Regex("(?i)^(?:rp\\.?\\s*)?[0-9][0-9.,]*$").matches(priceLine)) {
+                add(itemQty.groupValues[2], itemQty.groupValues[1], priceLine)
+            }
         }
         return result.distinctBy { "${it.first.lowercase()}|${it.second}|${it.third}" }
     }
@@ -987,9 +1002,22 @@ class MainActivity : AppCompatActivity() {
         outer.addView(TextView(this).apply { text = "Tanggal pembelian"; textSize = 12f; setPadding(0, d(8), 0, 0) })
         outer.addView(date, LinearLayout.LayoutParams(-1, d(48)))
         outer.addView(TextView(this).apply {
-            text = if (ocrText.isBlank()) "Masukkan item pembelian di bawah." else "Periksa hasil scan. Foto struk tulisan tangan mungkin perlu banyak koreksi."
+            text = when {
+                ocrText.isBlank() -> "OCR tidak menghasilkan teks. Kamu bisa mencoba foto ulang atau memilih input manual."
+                parsed.isEmpty() -> "Tulisan berhasil dibaca, tetapi format item belum dikenali otomatis. Teks hasil OCR ditampilkan di bawah agar bisa diperiksa."
+                else -> "${parsed.size} item terdeteksi otomatis. Periksa nama, jumlah, dan total harga sebelum menyimpan."
+            }
             textSize = 12f; setPadding(0, d(8), 0, d(8))
         })
+        if (ocrText.isNotBlank() && parsed.isEmpty()) {
+            outer.addView(TextView(this).apply {
+                text = "Teks terbaca:\n$ocrText"
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(d(10), d(8), d(10), d(8))
+                setBackgroundResource(R.drawable.bg_field)
+            })
+        }
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         outer.addView(rows)
         val drafts = mutableListOf<PurchaseDraftLine>()
