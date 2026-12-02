@@ -1,0 +1,18 @@
+GENERATOR LISENSI KASPIN BY FATIH
+================================
+
+1. Simpan file KasirPintar-license-private.pem (diberikan TERPISAH) di folder yang sama dengan generate_license.py.
+2. Instal Python 3 di komputer.
+3. Buka Command Prompt pada folder tools.
+4. Jalankan:
+   python -m pip install cryptography
+5. Jalankan perintah:
+   python generate_license.py --device-id "ID-HP-PELANGGAN" --customer "Nama Toko"
+6. Kirim kode aktivasi yang tampil kepada pelanggan.
+
+PENTING:
+- Jangan pernah membagikan KasirPintar-license-private.pem, mengunggahnya ke GitHub, atau memasukkannya ke APK.
+- Buat backup KasirPintar-license-private.pem di tempat aman. Jika hilang, kode yang dibuat oleh kunci ini tidak bisa dibuat ulang.
+- Kode hanya berlaku untuk ID perangkat yang dimasukkan dan bersifat Lifetime.
+- Simpan lisensi_dibuat.txt sebagai catatan pelanggan.
+- Generator bekerja offline setelah Python dan paket cryptography terpasang.

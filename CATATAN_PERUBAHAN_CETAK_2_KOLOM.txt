@@ -1,0 +1,14 @@
+PEMBARUAN KASIM - CETAK QR CODE / BARCODE 2 KOLOM
+
+Perubahan:
+- Menu QR Code / Barcode kini memiliki pilihan tata letak 1 Kolom dan 2 Kolom.
+- Mode 1 Kolom mempertahankan perilaku cetak sebelumnya.
+- Mode 2 Kolom menyusun dua kode berdampingan (kiri-kanan), lalu berlanjut ke baris berikutnya.
+- Ukuran kode otomatis disesuaikan dengan lebar kertas 58 mm atau 80 mm.
+- Jumlah salinan tetap dapat diatur dari 1 sampai 200.
+- Pratinjau menampilkan hingga 12 kode agar susunan grid dapat diperiksa sebelum cetak.
+
+Catatan:
+- Perubahan sumber dan XML telah diperiksa; XML valid dan bagian printer berhasil dikompilasi dengan pemeriksaan Kotlin terisolasi.
+- Build APK Android penuh belum dapat dijalankan karena Gradle 8.9 perlu diunduh dan koneksi internet tidak tersedia di lingkungan build.
+- Disarankan mencoba lebih dulu pada 58 mm dan 80 mm, karena jarak tepi dan area cetak dapat berbeda antar model printer thermal.

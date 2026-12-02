@@ -1,0 +1,14 @@
+PERBAIKAN CETAK BARCODE 2 KOLOM
+
+Perbaikan:
+- Setiap kolom sekarang menggunakan area/kanvas dengan lebar tetap.
+- Barcode dipusatkan di tengah area kolom kiri dan kanan.
+- Posisi kedua barcode dibuat simetris dengan jarak tengah tetap.
+- Teks kode di bawah barcode dipusatkan di area kolom masing-masing.
+- Pratinjau mengikuti posisi tengah barcode pada masing-masing kolom.
+
+File utama yang diperbarui:
+app/src/main/java/com/printerstruk/app/printer/PrintJobs.kt
+
+Catatan pengujian:
+Build APK belum dapat dijalankan di lingkungan ini karena Gradle Wrapper perlu mengunduh Gradle 8.9 dan koneksi internet tidak tersedia. Silakan build di Android Studio dan uji cetak pada printer thermal yang digunakan.
