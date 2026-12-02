@@ -74,6 +74,8 @@ import com.printerstruk.app.customer.CustomerSearch
 import com.printerstruk.app.customer.CustomerStats
 import com.printerstruk.app.customer.CustomerStatsCalc
 import com.printerstruk.app.customer.CustomerStore
+import com.printerstruk.app.debt.Debt
+import com.printerstruk.app.debt.DebtStore
 import com.printerstruk.app.management.ExpenseStore
 import com.printerstruk.app.management.StockMovementStore
 import com.printerstruk.app.management.PurchaseImportStore
@@ -166,6 +168,9 @@ class MainActivity : AppCompatActivity() {
     private var currentCustomer: Customer? = null
 
     private lateinit var saleStore: SaleStore
+    private lateinit var debtStore: DebtStore
+    private var debts: List<Debt> = emptyList()
+    private var showOnlyUnpaidDebts = true
     private lateinit var expenseStore: ExpenseStore
     private lateinit var stockMovementStore: StockMovementStore
     private lateinit var purchaseImportStore: PurchaseImportStore
@@ -346,6 +351,8 @@ class MainActivity : AppCompatActivity() {
         customerStore = CustomerStore(this)
         customers = customerStore.all()
         saleStore = SaleStore(this)
+        debtStore = DebtStore(this)
+        debts = debtStore.all()
         expenseStore = ExpenseStore(this)
         stockMovementStore = StockMovementStore(this)
         purchaseImportStore = PurchaseImportStore(this)
@@ -361,6 +368,7 @@ class MainActivity : AppCompatActivity() {
         setupReceipt()
         setupProducts()
         setupCustomers()
+        setupDebts()
         setupHistory()
         setupText()
         setupImage()
@@ -685,13 +693,14 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Navigasi halaman ----------
 
-    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT }
+    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT }
 
     private fun pageTitle(page: Page): String = when (page) {
         Page.HOME -> "Beranda"
         Page.RECEIPT -> "Buat Struk"
         Page.PRODUCTS -> "Produk"
         Page.CUSTOMERS -> "Pelanggan"
+        Page.DEBTS -> "Hutang & Piutang"
         Page.MORE -> "Lainnya"
         Page.HISTORY -> "Riwayat Penjualan"
         Page.REPORT -> "Laporan & Rekap"
@@ -708,6 +717,7 @@ class MainActivity : AppCompatActivity() {
         Page.RECEIPT -> prefs.storeName.ifBlank { null }
         Page.PRODUCTS -> "Daftar barang & stok toko"
         Page.CUSTOMERS -> "Ketuk nama untuk mulai belanja"
+        Page.DEBTS -> "Catatan tagihan dan pembayaran pelanggan"
         Page.MORE -> "Semua menu & pengaturan"
         Page.HISTORY -> "Semua transaksi tersimpan"
         Page.REPORT -> "Ringkasan omzet dan penjualan"
@@ -796,6 +806,7 @@ class MainActivity : AppCompatActivity() {
         m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
         m.rowMoreHistory.setOnClickListener { openPage(Page.HISTORY) }
         m.rowMoreCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
+        m.rowMoreDebts.setOnClickListener { openPage(Page.DEBTS) }
         m.rowMoreReport.setOnClickListener { openPage(Page.REPORT) }
         m.rowMoreText.setOnClickListener { openPage(Page.TEXT) }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
@@ -1837,6 +1848,7 @@ class MainActivity : AppCompatActivity() {
         binding.sectionReceipt.root.isVisible = page == Page.RECEIPT
         binding.sectionProducts.root.isVisible = page == Page.PRODUCTS
         binding.sectionCustomers.root.isVisible = page == Page.CUSTOMERS
+        binding.sectionDebts.root.isVisible = page == Page.DEBTS
         binding.sectionHistory.root.isVisible = page == Page.HISTORY || page == Page.REPORT
         binding.sectionTelegram.root.isVisible = page == Page.TELEGRAM
         binding.sectionText.root.isVisible = page == Page.TEXT
@@ -1870,6 +1882,7 @@ class MainActivity : AppCompatActivity() {
             }
             Page.TELEGRAM -> updateTelegramUi()
             Page.CUSTOMERS -> refreshCustomers()
+            Page.DEBTS -> refreshDebts()
             else -> {}
         }
 
@@ -2653,6 +2666,187 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------- Hutang & piutang ----------
+
+    private fun setupDebts() {
+        val d = binding.sectionDebts
+        d.btnAddDebt.setOnClickListener { showCreateDebtDialog() }
+        d.btnDebtFilter.setOnClickListener {
+            showOnlyUnpaidDebts = !showOnlyUnpaidDebts
+            renderDebts()
+        }
+        renderDebts()
+    }
+
+    private fun refreshDebts() {
+        debts = debtStore.all()
+        renderDebts()
+        if (::customerStore.isInitialized) renderCustomers()
+    }
+
+    private fun money(value: Long): String = "Rp ${ReceiptFormatter.rupiah(value)}"
+
+    private fun renderDebts() {
+        val d = binding.sectionDebts
+        if (!::debtStore.isInitialized) return
+        debts = debtStore.all()
+        val open = debts.filterNot { it.isPaid }
+        val totalOpen = open.sumOf { it.remaining }
+        val totalPaid = debts.sumOf { it.paid }
+        d.txtDebtSummary.text = "Belum lunas: ${open.size} catatan\nSisa seluruh hutang: ${money(totalOpen)}\nTotal pembayaran diterima: ${money(totalPaid)}"
+        d.btnDebtFilter.text = if (showOnlyUnpaidDebts) "Tampilkan: Hutang belum lunas" else "Tampilkan: Semua hutang"
+        val shown = if (showOnlyUnpaidDebts) debts.filterNot { it.isPaid } else debts
+        d.txtDebtCount.text = "${shown.size} catatan hutang"
+        d.debtsContainer.removeAllViews()
+        d.txtEmptyDebts.isVisible = shown.isEmpty()
+        d.txtEmptyDebts.text = if (debts.isEmpty()) "Belum ada catatan hutang.\nTekan ‘Catat hutang baru’ untuk mulai." else "Tidak ada hutang pada filter ini."
+        shown.forEachIndexed { index, debt ->
+            if (index > 0) {
+                val line = View(this).apply { setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider)) }
+                d.debtsContainer.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
+            }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(12), dp(10), dp(12))
+            }
+            val title = TextView(this).apply {
+                text = "${debt.customerName}  •  ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, if (debt.isPaid) R.color.status_ok else R.color.text_primary))
+            }
+            val details = TextView(this).apply {
+                text = "${debt.title}\nTotal: ${money(debt.principal)}  •  Terbayar: ${money(debt.paid)}\nSisa: ${money(debt.remaining)}" +
+                    (if (debt.dueDate.isNotBlank()) "\nJatuh tempo: ${debt.dueDate}" else "")
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(0, dp(6), 0, dp(6))
+            }
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+            val detailButton = com.google.android.material.button.MaterialButton(this).apply {
+                text = "Detail / Bayar"; textSize = 12f; setOnClickListener { showDebtDetails(debt.id) }
+            }
+            actions.addView(detailButton, LinearLayout.LayoutParams(-2, dp(42)))
+            card.addView(title); card.addView(details); card.addView(actions)
+            d.debtsContainer.addView(card)
+        }
+    }
+
+    private fun showCreateDebtDialog() {
+        if (customers.isEmpty()) {
+            MaterialAlertDialogBuilder(this).setTitle("Pelanggan belum tersedia")
+                .setMessage("Tambahkan data pelanggan terlebih dahulu agar catatan hutang tersimpan atas nama yang benar.")
+                .setPositiveButton("Tambah pelanggan") { _, _ -> openPage(Page.CUSTOMERS) }
+                .setNegativeButton("Batal", null).show()
+            return
+        }
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        val customerSpinner = Spinner(this)
+        customerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, customers.map { "${it.name}${if (it.phone.isNotBlank()) " • ${it.phone}" else ""}" })
+        fun field(hint: String, type: Int = InputType.TYPE_CLASS_TEXT): EditText = EditText(this).apply {
+            this.hint = hint; inputType = type; setSingleLine(type != InputType.TYPE_CLASS_TEXT)
+        }
+        val title = field("Keperluan / nama hutang (contoh: Belanja sembako)")
+        val amount = field("Total hutang (Rp)", InputType.TYPE_CLASS_NUMBER)
+        val due = field("Tanggal jatuh tempo (opsional, contoh: 15/12/2026)")
+        val note = field("Catatan tambahan (opsional)")
+        wrap.addView(TextView(this).apply { text = "Pilih pelanggan"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(0, dp(8), 0, dp(4)) })
+        wrap.addView(customerSpinner)
+        listOf(title, amount, due, note).forEach { wrap.addView(it) }
+        MaterialAlertDialogBuilder(this).setTitle("Catat hutang baru").setView(wrap)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan hutang", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val value = parseNumber(amount.text?.toString())
+                        if (title.text.isNullOrBlank() || value == null || value <= 0L) {
+                            toast("Isi keterangan dan nominal hutang yang benar"); return@setOnClickListener
+                        }
+                        val customer = customers[customerSpinner.selectedItemPosition]
+                        runCatching {
+                            debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
+                                System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim()))
+                        }.onSuccess { refreshDebts(); dialog.dismiss(); toast("Hutang berhasil dicatat") }
+                            .onFailure { toast("Gagal menyimpan hutang: ${it.message}") }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun showDebtDetails(debtId: Long) {
+        val debt = debtStore.all().firstOrNull { it.id == debtId } ?: return
+        val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        val history = if (debt.payments.isEmpty()) "Belum ada pembayaran." else debt.payments.joinToString("\n\n") { p ->
+            "• ${dateFmt.format(Date(p.time))}\n  ${money(p.amount)}${if (p.note.isNotBlank()) "\n  Catatan: ${p.note}" else ""}"
+        }
+        val message = buildString {
+            append("Pelanggan: ${debt.customerName}\n")
+            append("Keterangan: ${debt.title}\n")
+            append("Tanggal dibuat: ${dateFmt.format(Date(debt.createdAt))}\n")
+            if (debt.dueDate.isNotBlank()) append("Jatuh tempo: ${debt.dueDate}\n")
+            append("\nTotal hutang: ${money(debt.principal)}\n")
+            append("Sudah dibayar: ${money(debt.paid)}\n")
+            append("Sisa hutang: ${money(debt.remaining)}\n")
+            append("Status: ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}\n")
+            if (debt.note.isNotBlank()) append("Catatan: ${debt.note}\n")
+            append("\nRIWAYAT PEMBAYARAN\n$history")
+        }
+        val scroll = ScrollView(this)
+        scroll.addView(TextView(this).apply {
+            text = message; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(22), dp(8), dp(22), dp(12))
+        })
+        val builder = MaterialAlertDialogBuilder(this).setTitle("Detail hutang").setView(scroll).setNegativeButton("Tutup", null)
+        if (!debt.isPaid) {
+            builder.setNeutralButton("Catat angsuran", null).setPositiveButton("Lunasi", null)
+        }
+        builder.create().also { dialog ->
+            dialog.setOnShowListener {
+                if (!debt.isPaid) {
+                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, false) }
+                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, true) }
+                }
+            }
+            dialog.show()
+        }
+    }
+
+    private fun showDebtPaymentDialog(debtId: Long, settle: Boolean) {
+        val debt = debtStore.all().firstOrNull { it.id == debtId } ?: return
+        if (debt.isPaid) { toast("Hutang ini sudah lunas"); return }
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        val amount = EditText(this).apply {
+            hint = "Nominal pembayaran (Rp)"; inputType = InputType.TYPE_CLASS_NUMBER
+            setText(if (settle) debt.remaining.toString() else "")
+            isEnabled = !settle
+        }
+        val note = EditText(this).apply { hint = "Catatan pembayaran (opsional)" }
+        wrap.addView(TextView(this).apply {
+            text = "Sisa hutang: ${money(debt.remaining)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+        })
+        wrap.addView(amount); wrap.addView(note)
+        MaterialAlertDialogBuilder(this).setTitle(if (settle) "Pelunasan hutang" else "Catat angsuran")
+            .setView(wrap).setNegativeButton("Batal", null).setPositiveButton("Simpan pembayaran", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val value = parseNumber(amount.text?.toString())
+                        if (value == null || value <= 0L) { toast("Masukkan nominal pembayaran"); return@setOnClickListener }
+                        if (value > debt.remaining) { toast("Pembayaran melebihi sisa hutang ${money(debt.remaining)}"); return@setOnClickListener }
+                        runCatching { debtStore.addPayment(debt.id, value, note.text.toString().trim()) }
+                            .onSuccess { saved ->
+                                if (saved == null) toast("Pembayaran gagal disimpan") else {
+                                    refreshDebts(); dialog.dismiss()
+                                    toast(if (saved.isPaid) "Hutang berhasil dilunasi" else "Angsuran berhasil dicatat")
+                                }
+                            }.onFailure { toast("Gagal menyimpan pembayaran: ${it.message}") }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
     // ---------- Pelanggan ----------
 
     private fun setupCustomers() {
@@ -2700,6 +2894,8 @@ class MainActivity : AppCompatActivity() {
             if (cu.phone.isNotBlank()) info += cu.phone
             info += if (stat == null) "Belum pernah belanja"
             else "${stat.transactions}x belanja • Rp ${ReceiptFormatter.rupiah(stat.total)}"
+            val debtBalance = debts.filter { it.customerId == cu.id }.sumOf { it.remaining }
+            if (debtBalance > 0L) info += "Sisa hutang ${money(debtBalance)}"
             row.txtCustomerInfo.text = info.joinToString(" • ")
             row.root.setOnClickListener { startShoppingFor(cu) }
             row.btnEditCustomer.setOnClickListener { showCustomerDialog(cu) }
