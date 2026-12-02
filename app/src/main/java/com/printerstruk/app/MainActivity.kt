@@ -19,6 +19,7 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -1057,14 +1058,36 @@ class MainActivity : AppCompatActivity() {
         outer.addView(addButton)
         addButton.setOnClickListener { addLine() }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(outer) }
+        // Tombol aksi ditempatkan di footer tetap di luar area scroll agar selalu terlihat.
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(d(16), d(4), d(16), d(8))
+        }
+        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val actionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, d(8), 0, 0)
+        }
+        val cancelButton = Button(this).apply {
+            text = "Batal"
+            isAllCaps = false
+        }
+        val saveButton = Button(this).apply {
+            text = "Simpan stok & pengeluaran"
+            isAllCaps = false
+        }
+        actionBar.addView(cancelButton, LinearLayout.LayoutParams(0, d(48), 1f).apply { marginEnd = d(8) })
+        actionBar.addView(saveButton, LinearLayout.LayoutParams(0, d(48), 1.7f))
+        dialogContent.addView(actionBar, LinearLayout.LayoutParams(-1, -2))
+        val dialogHeight = (resources.displayMetrics.heightPixels * 0.78f).toInt().coerceAtMost(d(640))
+        dialogContent.layoutParams = LinearLayout.LayoutParams(-1, dialogHeight)
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Periksa struk pembelian")
-            .setView(scroll)
-            .setNegativeButton("Batal", null)
-            .setPositiveButton("Simpan stok & pengeluaran", null)
+            .setView(dialogContent)
             .create()
-        dialog.setOnShowListener {
-            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        cancelButton.setOnClickListener { dialog.dismiss() }
+        saveButton.setOnClickListener {
                 val supplierName = supplier.text?.toString()?.trim().orEmpty()
                 if (supplierName.isBlank()) { supplier.error = "Masukkan nama supplier"; return@setOnClickListener }
                 val dateText = date.text?.toString()?.trim().orEmpty()
@@ -1122,13 +1145,22 @@ class MainActivity : AppCompatActivity() {
                     refreshHome()
                     LocalBackup.autoBackup(this)
                 }.onSuccess {
+                    // Laporkan pembelian stok ke Telegram setelah stok dan pengeluaran benar-benar tersimpan.
+                    val purchaseRows = lines.joinToString("\n") { line ->
+                        "${line.name} — ${line.qty} x Rp ${ReceiptFormatter.rupiah(line.total / line.qty)} = Rp ${ReceiptFormatter.rupiah(line.total)}"
+                    }
+                    val purchaseNotice = TelegramFormat.notice(
+                        "📥", "Pembelian stok", prefs.storeName,
+                        "Supplier: $supplierName\nTanggal: $dateText\n$purchaseRows\n\nTotal pembelian: Rp ${ReceiptFormatter.rupiah(totalPurchase)}\n${lines.size} jenis produk",
+                        nowText()
+                    )
+                    TelegramReporter.report(purchaseNotice)
                     dialog.dismiss()
                     MaterialAlertDialogBuilder(this)
                         .setTitle("Pembelian tersimpan")
                         .setMessage("Stok ${lines.size} produk berhasil diperbarui. Pengeluaran Rp ${ReceiptFormatter.rupiah(totalPurchase)} sudah dicatat.")
                         .setPositiveButton("OK", null).show()
                 }.onFailure { showError("Gagal menyimpan pembelian: ${it.message}") }
-            }
         }
         dialog.show()
     }
@@ -1148,12 +1180,96 @@ class MainActivity : AppCompatActivity() {
     private fun showExpenses() {
         val list = expenseStore.all().sortedByDescending { it.time }
         val total = list.sumOf { it.amount }
-        val summary = if (list.isEmpty()) "Belum ada pengeluaran." else list.take(25).joinToString("\n") {
-            "${SimpleDateFormat("dd/MM HH:mm", Locale("id", "ID")).format(Date(it.time))} · ${it.category} · Rp ${ReceiptFormatter.rupiah(it.amount)}${if (it.note.isBlank()) "" else "\n${it.note}"}"
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
         }
-        MaterialAlertDialogBuilder(this).setTitle("Pengeluaran toko · Total Rp ${ReceiptFormatter.rupiah(total)}")
-            .setMessage(summary).setPositiveButton("Tambah pengeluaran") { _, _ -> addExpenseDialog() }
-            .setNegativeButton("Tutup", null).show()
+        val summary = TextView(this).apply {
+            text = "TOTAL PENGELUARAN\nRp ${ReceiptFormatter.rupiah(total)}\n${list.size} transaksi tercatat"
+            textSize = 16f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = GradientDrawable().apply {
+                setColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+        root.addView(summary, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        val scroll = ScrollView(this)
+        val entries = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (list.isEmpty()) {
+            entries.addView(TextView(this).apply {
+                text = "Belum ada pengeluaran yang tercatat."
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(dp(8), dp(18), dp(8), dp(18))
+            })
+        } else {
+            list.take(100).forEachIndexed { index, expense ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12))
+                    background = GradientDrawable().apply {
+                        setColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.divider))
+                    }
+                }
+                val top = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                top.addView(TextView(this).apply {
+                    text = expense.category
+                    textSize = 14f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                top.addView(TextView(this).apply {
+                    text = "Rp ${ReceiptFormatter.rupiah(expense.amount)}"
+                    textSize = 14f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand))
+                })
+                card.addView(top)
+                val date = SimpleDateFormat("EEEE, dd MMM yyyy • HH:mm", Locale("id", "ID")).format(Date(expense.time))
+                card.addView(TextView(this).apply {
+                    text = date
+                    textSize = 11f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                    setPadding(0, dp(5), 0, dp(5))
+                })
+                if (expense.note.isNotBlank()) {
+                    val detail = expense.note.split(" • ").filter { it.isNotBlank() }
+                    detail.forEach { item ->
+                        card.addView(TextView(this).apply {
+                            text = "• $item"
+                            textSize = 12f
+                            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                            setPadding(0, dp(2), 0, 0)
+                        })
+                    }
+                }
+                entries.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(9)
+                })
+            }
+            if (list.size > 100) entries.addView(TextView(this).apply {
+                text = "Menampilkan 100 transaksi terbaru dari ${list.size} transaksi."
+                textSize = 11f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            })
+        }
+        scroll.addView(entries)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(420)))
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pengeluaran toko")
+            .setView(root)
+            .setPositiveButton("Tambah pengeluaran") { _, _ -> addExpenseDialog() }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     private fun addExpenseDialog() {
