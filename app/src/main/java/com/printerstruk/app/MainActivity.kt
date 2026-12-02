@@ -1470,7 +1470,21 @@ class MainActivity : AppCompatActivity() {
                         rows += ArchiveTableRow("PENGELUARAN", p[1], p[2], cleanNote, p[4])
                     }
                 }
-                p.size >= 6 && p[0] == "RIWAYAT STOK" -> rows += ArchiveTableRow(p[0], p[1], p[2], p.drop(3).joinToString(" | "), "")
+                p.size >= 6 && p[0] == "RIWAYAT STOK" -> {
+                    // Setiap pergerakan stok memiliki waktu sendiri dan kolom JUMLAH
+                    // menampilkan stok produk saat ini, bukan total gabungan seluruh produk.
+                    val currentStock = productStore.all().firstOrNull {
+                        it.name.equals(p[2].trim(), ignoreCase = true)
+                    }?.let { if (it.trackStock) it.stock else it.stock }
+                    val movement = p.getOrElse(4) { "" }.trim()
+                    val note = p.getOrElse(5) { "" }.trim()
+                    val detail = buildList {
+                        if (movement.isNotBlank()) add(movement)
+                        if (note.isNotBlank()) add(note)
+                    }.joinToString("\n")
+                    val quantityLabel = currentStock?.let { "$it pcs (stok sekarang)" } ?: "Tidak tersedia"
+                    rows += ArchiveTableRow("RIWAYAT STOK", p[1].trim(), p[2].trim(), detail, quantityLabel)
+                }
                 else -> rows += ArchiveTableRow("RIWAYAT", "", raw, "", "")
             }
         }
