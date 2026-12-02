@@ -1091,8 +1091,19 @@ class MainActivity : AppCompatActivity() {
                 val supplierName = supplier.text?.toString()?.trim().orEmpty()
                 if (supplierName.isBlank()) { supplier.error = "Masukkan nama supplier"; return@setOnClickListener }
                 val dateText = date.text?.toString()?.trim().orEmpty()
+                // Tanggal mengikuti tanggal pembelian yang dipilih, sedangkan jam mengikuti
+                // jam lokal saat tombol Simpan Stok ditekan (bukan otomatis 00:00).
                 val purchaseTime = runCatching {
-                    SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).apply { isLenient = false }.parse(dateText)?.time
+                    val parsedDate = SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).apply {
+                        isLenient = false
+                    }.parse(dateText) ?: return@runCatching null
+                    val purchaseCalendar = Calendar.getInstance().apply { time = parsedDate }
+                    val currentCalendar = Calendar.getInstance()
+                    purchaseCalendar.set(Calendar.HOUR_OF_DAY, currentCalendar.get(Calendar.HOUR_OF_DAY))
+                    purchaseCalendar.set(Calendar.MINUTE, currentCalendar.get(Calendar.MINUTE))
+                    purchaseCalendar.set(Calendar.SECOND, currentCalendar.get(Calendar.SECOND))
+                    purchaseCalendar.set(Calendar.MILLISECOND, 0)
+                    purchaseCalendar.timeInMillis
                 }.getOrNull()
                 if (purchaseTime == null) { date.error = "Gunakan format dd/MM/yyyy"; return@setOnClickListener }
                 data class ValidLine(val name: String, val qty: Int, val total: Long, val selling: Long)
