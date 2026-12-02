@@ -1570,8 +1570,24 @@ class MainActivity : AppCompatActivity() {
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, 0)
         }
-        val searchButton = Button(this).apply { text = "Ubah pencarian" }
-        val downloadButton = Button(this).apply { text = "Download PDF" }
+        // Ukuran teks diperkecil dan kapitalisasi default dimatikan agar kedua
+        // label tetap satu baris pada layar ponsel yang sempit.
+        val searchButton = Button(this).apply {
+            text = "Ubah pencarian"
+            textSize = 12f
+            isAllCaps = false
+            maxLines = 1
+            minWidth = 0
+            setPadding(dp(2), 0, dp(2), 0)
+        }
+        val downloadButton = Button(this).apply {
+            text = "Download PDF"
+            textSize = 12f
+            isAllCaps = false
+            maxLines = 1
+            minWidth = 0
+            setPadding(dp(2), 0, dp(2), 0)
+        }
         actionBar.addView(searchButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
         actionBar.addView(downloadButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         dialogContent.addView(actionBar)
