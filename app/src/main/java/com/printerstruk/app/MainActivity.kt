@@ -1416,27 +1416,106 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildArchivePdf(start: Long, end: Long, query: String): ByteArray {
+        data class ArchiveTableRow(val category: String, val time: String, val subject: String, val detail: String, val amount: String)
         val document = PdfDocument()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; color = android.graphics.Color.BLACK }
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 16f; typeface = Typeface.DEFAULT_BOLD; color = android.graphics.Color.BLACK }
-        val lines = archiveLines(start, end, query)
-        var pageNo = 1; var page = document.startPage(PdfDocument.PageInfo.Builder(595,842,pageNo).create()); var y = 48f
-        fun header(canvas: android.graphics.Canvas) {
-            canvas.drawText("ARSIP RIWAYAT KASIM", 32f, 34f, titlePaint)
-            canvas.drawText("Periode ${SimpleDateFormat("dd/MM/yyyy",Locale.US).format(Date(start))} - ${SimpleDateFormat("dd/MM/yyyy",Locale.US).format(Date(end))}",32f,55f,paint)
-            canvas.drawText("Pencarian: ${query.ifBlank { "Semua data" }}",32f,70f,paint)
-        }
-        header(page.canvas)
-        lines.forEach { raw ->
-            val chunks = raw.chunked(92)
-            chunks.forEach { line ->
-                if (y > 805f) { document.finishPage(page); pageNo++; page=document.startPage(PdfDocument.PageInfo.Builder(595,842,pageNo).create()); y=48f; header(page.canvas) }
-                page.canvas.drawText(line,32f,y,paint); y += 15f
+        val pageWidth = 595
+        val pageHeight = 842
+        val left = 28f
+        val widths = floatArrayOf(94f, 76f, 112f, 178f, 79f)
+        val headers = listOf("KATEGORI", "WAKTU", "NAMA / KETERANGAN", "RINCIAN", "JUMLAH")
+        val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.5f; color = android.graphics.Color.rgb(35, 42, 52) }
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8f; typeface = Typeface.DEFAULT_BOLD; color = android.graphics.Color.WHITE }
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 17f; typeface = Typeface.DEFAULT_BOLD; color = android.graphics.Color.rgb(25, 45, 70) }
+        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = android.graphics.Color.rgb(75, 85, 99) }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(210, 216, 224); strokeWidth = 0.7f; style = Paint.Style.STROKE }
+        val cellFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; style = Paint.Style.FILL }
+        val altFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(246, 248, 251); style = Paint.Style.FILL }
+        val tableHeadFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(42, 62, 86); style = Paint.Style.FILL }
+        val rows = archiveLines(start, end, query).map { raw ->
+            val p = raw.split(" | ")
+            when {
+                raw.startsWith("  - ") -> ArchiveTableRow("RINCIAN PENJUALAN", "", "Item penjualan", raw.removePrefix("  - ").trim(), "")
+                p.size >= 5 && p[0] == "PENJUALAN" -> ArchiveTableRow(p[0], p[1], p[2], p[3], p[4])
+                p.size >= 5 && p[0] == "PENGELUARAN/PEMBELIAN" -> ArchiveTableRow(p[0], p[1], p[2], p[3], p[4])
+                p.size >= 6 && p[0] == "RIWAYAT STOK" -> ArchiveTableRow(p[0], p[1], p[2], p.drop(3).joinToString(" | "), "")
+                else -> ArchiveTableRow("RIWAYAT", "", raw, "", "")
             }
         }
-        if (lines.isEmpty()) page.canvas.drawText("Tidak ada data pada periode dan pencarian ini.",32f,y,paint)
-        document.finishPage(page)
-        val output = ByteArrayOutputStream(); document.writeTo(output); document.close(); return output.toByteArray()
+        val output = ByteArrayOutputStream()
+        var pageNo = 0
+        var page: PdfDocument.Page? = null
+        var y = 0f
+        var rowIndex = 0
+        fun wrap(text: String, paint: Paint, maxWidth: Float): List<String> {
+            if (text.isBlank()) return listOf("")
+            val result = mutableListOf<String>()
+            text.split("\n").forEach { paragraph ->
+                var rest = paragraph
+                while (rest.isNotEmpty()) {
+                    val count = paint.breakText(rest, true, maxWidth, null).coerceAtLeast(1)
+                    var cut = count
+                    if (count < rest.length) {
+                        val space = rest.lastIndexOf(' ', count - 1)
+                        if (space > 0) cut = space
+                    }
+                    result += rest.substring(0, cut).trim()
+                    rest = rest.substring(cut).trimStart()
+                }
+            }
+            return result.ifEmpty { listOf("") }
+        }
+        fun drawTableHeader(canvas: Canvas) {
+            var x = left
+            val h = 23f
+            canvas.drawRect(left, y, left + widths.sum(), y + h, tableHeadFill)
+            headers.forEachIndexed { i, label ->
+                canvas.drawText(label, x + 5f, y + 15f, headerPaint)
+                x += widths[i]
+            }
+            y += h
+        }
+        fun newPage() {
+            if (page != null) document.finishPage(page!!)
+            pageNo++
+            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNo).create())
+            val c = page!!.canvas
+            c.drawText("ARSIP RIWAYAT KASIM", left, 34f, titlePaint)
+            c.drawText("Periode: ${SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(start))} - ${SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(end))}", left, 53f, metaPaint)
+            c.drawText("Pencarian: ${query.ifBlank { "Semua data" }}     |     Total: ${rows.size} baris", left, 68f, metaPaint)
+            y = 84f
+            drawTableHeader(c)
+        }
+        newPage()
+        rows.forEach { row ->
+            val values = listOf(row.category, row.time, row.subject, row.detail, row.amount)
+            val wrapped = values.mapIndexed { i, value -> wrap(value, bodyPaint, widths[i] - 10f) }
+            val lineCount = wrapped.maxOf { it.size }
+            val rowHeight = maxOf(25f, lineCount * 11f + 12f)
+            if (y + rowHeight > pageHeight - 34f) newPage()
+            val c = page!!.canvas
+            val fill = if (rowIndex % 2 == 0) cellFill else altFill
+            c.drawRect(left, y, left + widths.sum(), y + rowHeight, fill)
+            var x = left
+            wrapped.forEachIndexed { col, lines ->
+                lines.forEachIndexed { lineNo, line ->
+                    c.drawText(line, x + 5f, y + 14f + lineNo * 11f, bodyPaint)
+                }
+                x += widths[col]
+            }
+            c.drawRect(left, y, left + widths.sum(), y + rowHeight, borderPaint)
+            x = left
+            widths.dropLast(1).forEach { w -> x += w; c.drawLine(x, y, x, y + rowHeight, borderPaint) }
+            y += rowHeight
+            rowIndex++
+        }
+        if (rows.isEmpty()) {
+            page!!.canvas.drawText("Tidak ada data pada periode dan pencarian ini.", left + 5f, y + 18f, bodyPaint)
+        }
+        page!!.canvas.drawText("Dokumen arsip KasIm • Halaman $pageNo", left, pageHeight - 16f, metaPaint)
+        document.finishPage(page!!)
+        document.writeTo(output)
+        document.close()
+        return output.toByteArray()
     }
 
     private fun deleteArchivedHistory(start: Long, end: Long, query: String) {
