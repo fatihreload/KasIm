@@ -25,6 +25,7 @@ class ExpenseStore(context: Context) {
         val all = all() + e
         write(all); return e
     }
+    @Synchronized fun deleteBetween(start: Long, end: Long, query: String = ""): Int { val q=query.lowercase(); val old=all(); val keep=old.filterNot { it.time in start..end && (q.isBlank() || "${it.category} ${it.note}".lowercase().contains(q)) }; val removed=old.size-keep.size; write(keep); return removed }
     private fun write(list: List<Expense>) {
         val tmp = File(file.parentFile, "expenses.tmp")
         tmp.writeText(list.joinToString("\n") { "${it.id}\t${it.time}\t${clean(it.category)}\t${clean(it.note)}\t${it.amount}" })
@@ -52,6 +53,7 @@ class StockMovementStore(context: Context) {
         tmp.writeText(rows.sortedBy { it.time }.joinToString("\n") { listOf(it.id,it.time,it.productId,clean(it.productName),clean(it.type),it.quantity,it.before,it.after,clean(it.note)).joinToString("\t") })
         if(!tmp.renameTo(file)){file.writeText(tmp.readText());tmp.delete()}
     }
+    @Synchronized fun deleteBetween(start: Long, end: Long, query: String = ""): Int { val q=query.lowercase(); val old = all(); val keep = old.filterNot { it.time in start..end && (q.isBlank() || "${it.productName} ${it.type} ${it.note}".lowercase().contains(q)) }; val removed = old.size - keep.size; val tmp=File(file.parentFile,"stock_history.tmp"); tmp.writeText(keep.sortedBy { it.time }.joinToString("\n") { listOf(it.id,it.time,it.productId,clean(it.productName),clean(it.type),it.quantity,it.before,it.after,clean(it.note)).joinToString("\t") }); if(!tmp.renameTo(file)){file.writeText(tmp.readText());tmp.delete()}; return removed }
     private fun clean(s:String)=s.replace('\t',' ').replace('\n',' ').replace('\r',' ').trim()
 }
 
