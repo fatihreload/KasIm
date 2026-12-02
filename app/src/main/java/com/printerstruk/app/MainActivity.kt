@@ -37,6 +37,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -180,6 +181,7 @@ class MainActivity : AppCompatActivity() {
     private var archiveStart: Long = 0L
     private var archiveEnd: Long = 0L
     private var archiveQuery: String = ""
+    private var archiveKind: String = "ALL"
 
     /** Halaman yang sedang dibuka; elemen pertama = menu bawah yang aktif. */
     private val pageStack = ArrayList<Page>()
@@ -258,12 +260,12 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
             if (uri == null) { toast("Download dibatalkan. Tidak ada data yang dihapus."); return@registerForActivityResult }
             runCatching {
-                val bytes = buildArchivePdf(archiveStart, archiveEnd, archiveQuery)
+                val bytes = buildArchivePdf(archiveStart, archiveEnd, archiveQuery, archiveKind)
                 contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Tidak dapat menyimpan PDF")
             }.onSuccess {
                 MaterialAlertDialogBuilder(this).setTitle("PDF berhasil disimpan")
-                    .setMessage("Arsip PDF sudah tersimpan. Apakah riwayat yang tercakup dalam PDF ingin dihapus sekarang? Data produk, pelanggan, dan stok saat ini tidak dihapus.")
-                    .setPositiveButton("Hapus riwayat") { _, _ -> deleteArchivedHistory(archiveStart, archiveEnd, archiveQuery) }
+                    .setMessage("Arsip PDF kategori ${archiveKindLabel(archiveKind)} sudah tersimpan. Hapus hanya riwayat kategori ini pada periode terpilih? Kategori lain, produk, pelanggan, dan stok saat ini tetap aman.")
+                    .setPositiveButton("Hapus kategori ini") { _, _ -> deleteArchivedHistory(archiveStart, archiveEnd, archiveQuery, archiveKind) }
                     .setNegativeButton("Jangan hapus", null).show()
             }.onFailure { showError("Gagal membuat PDF: ${it.message}. Data tetap aman.") }
         }
@@ -1370,14 +1372,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun archiveKindLabel(kind: String): String = when (kind) {
+        "SALES" -> "Penjualan"
+        "EXPENSE" -> "Pengeluaran / Pembelian"
+        "STOCK" -> "Riwayat stok"
+        else -> "Semua riwayat"
+    }
+
     private fun showArchiveHistory() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
         val start = EditText(this).apply { hint = "Tanggal awal (dd/MM/yyyy)"; setText(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(System.currentTimeMillis() - 6L*86400000L))) }
         val end = EditText(this).apply { hint = "Tanggal akhir (dd/MM/yyyy)"; setText(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())) }
-        val search = EditText(this).apply { hint = "Cari produk, pelanggan, supplier, kategori, keterangan…" }
-        box.addView(TextView(this).apply { text = "Pilih rentang tanggal dan kata kunci. Semua riwayat penjualan, pengeluaran/pembelian supplier, serta pergerakan stok akan masuk PDF."; textSize = 13f })
-        box.addView(start); box.addView(end); box.addView(search)
-        MaterialAlertDialogBuilder(this).setTitle("Arsip & hapus riwayat") .setView(box)
+        val kind = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Semua riwayat", "Penjualan saja", "Pengeluaran/pembelian saja", "Riwayat stok saja"))
+            setSelection(listOf("ALL", "SALES", "EXPENSE", "STOCK").indexOf(archiveKind).coerceAtLeast(0))
+        }
+        val search = EditText(this).apply { hint = "Cari produk, pelanggan, supplier, kategori, keterangan…"; setText(archiveQuery) }
+        box.addView(TextView(this).apply { text = "Pilih kategori yang ingin diunduh atau dihapus. PDF dan penghapusan hanya mencakup kategori terpilih."; textSize = 13f })
+        box.addView(TextView(this).apply { text = "Kategori arsip"; textSize = 12f; setPadding(0, dp(10), 0, dp(2)) })
+        box.addView(kind); box.addView(start); box.addView(end); box.addView(search)
+        MaterialAlertDialogBuilder(this).setTitle("Arsip & hapus riwayat").setView(box)
             .setPositiveButton("Cari & lanjut") { _, _ ->
                 val fmt = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
                 val a = runCatching { fmt.parse(start.text.toString().trim())?.time }.getOrNull()
@@ -1385,37 +1399,38 @@ class MainActivity : AppCompatActivity() {
                 if (a == null || b == null || b < a) { showError("Tanggal tidak valid. Gunakan dd/MM/yyyy dan pastikan tanggal akhir tidak lebih awal."); return@setPositiveButton }
                 val cal = Calendar.getInstance().apply { timeInMillis = b; set(Calendar.HOUR_OF_DAY,23); set(Calendar.MINUTE,59); set(Calendar.SECOND,59); set(Calendar.MILLISECOND,999) }
                 archiveStart = a; archiveEnd = cal.timeInMillis; archiveQuery = search.text.toString().trim()
+                archiveKind = listOf("ALL", "SALES", "EXPENSE", "STOCK")[kind.selectedItemPosition.coerceIn(0,3)]
                 showArchivePreview()
             }.setNegativeButton("Batal", null).show()
     }
 
-    private fun archiveLines(start: Long, end: Long, query: String): List<String> {
+    private fun archiveLines(start: Long, end: Long, query: String, kind: String = "ALL"): List<String> {
         val q = query.lowercase(Locale.ROOT)
         val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id","ID"))
         val rows = mutableListOf<String>()
-        saleStore.all().filter { it.time in start..end && (q.isBlank() || listOf(it.receiptNo,it.cashier,it.customerName,it.items.joinToString(" ") { x -> x.name }).any { v -> v.lowercase(Locale.ROOT).contains(q) }) }.forEach { sale ->
+        if (kind == "ALL" || kind == "SALES") saleStore.all().filter { it.time in start..end && (q.isBlank() || listOf(it.receiptNo,it.cashier,it.customerName,it.items.joinToString(" ") { x -> x.name }).any { v -> v.lowercase(Locale.ROOT).contains(q) }) }.forEach { sale ->
             rows += "PENJUALAN | ${date.format(Date(sale.time))} | Struk ${sale.receiptNo} | ${sale.customerName} | Rp ${ReceiptFormatter.rupiah(sale.total)}"
             sale.items.forEach { rows += "  - ${it.name} x${it.qty} @ Rp ${ReceiptFormatter.rupiah(it.price)}" }
         }
-        expenseStore.all().filter { it.time in start..end && (q.isBlank() || "${it.category} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "PENGELUARAN/PEMBELIAN | ${date.format(Date(it.time))} | ${it.category} | ${it.note} | Rp ${ReceiptFormatter.rupiah(it.amount)}" }
-        stockMovementStore.all().filter { it.time in start..end && (q.isBlank() || "${it.productName} ${it.type} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "RIWAYAT STOK | ${date.format(Date(it.time))} | ${it.productName} | ${it.type} | ${it.before} → ${it.after} (${it.quantity}) | ${it.note}" }
+        if (kind == "ALL" || kind == "EXPENSE") expenseStore.all().filter { it.time in start..end && (q.isBlank() || "${it.category} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "PENGELUARAN/PEMBELIAN | ${date.format(Date(it.time))} | ${it.category} | ${it.note} | Rp ${ReceiptFormatter.rupiah(it.amount)}" }
+        if (kind == "ALL" || kind == "STOCK") stockMovementStore.all().filter { it.time in start..end && (q.isBlank() || "${it.productName} ${it.type} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "RIWAYAT STOK | ${date.format(Date(it.time))} | ${it.productName} | ${it.type} | ${it.before} → ${it.after} (${it.quantity}) | ${it.note}" }
         return rows
     }
 
     private fun showArchivePreview() {
-        val rows = archiveLines(archiveStart, archiveEnd, archiveQuery)
+        val rows = archiveLines(archiveStart, archiveEnd, archiveQuery, archiveKind)
         val startText = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(archiveStart))
         val endText = SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(archiveEnd))
         MaterialAlertDialogBuilder(this).setTitle("Hasil pencarian arsip")
-            .setMessage("Periode: $startText sampai $endText\nKata kunci: ${archiveQuery.ifBlank { "Semua" }}\nDitemukan: ${rows.size} baris rincian.\n\n${rows.take(18).joinToString("\n").ifBlank { "Tidak ada riwayat yang cocok." }}${if(rows.size>18) "\n… dan ${rows.size-18} baris lainnya" else ""}\n\nDownload PDF harus berhasil sebelum penghapusan dapat dilakukan.")
+            .setMessage("Kategori: ${archiveKindLabel(archiveKind)}\nPeriode: $startText sampai $endText\nKata kunci: ${archiveQuery.ifBlank { "Semua" }}\nDitemukan: ${rows.size} baris rincian.\n\n${rows.take(18).joinToString("\n").ifBlank { "Tidak ada riwayat yang cocok." }}${if(rows.size>18) "\n… dan ${rows.size-18} baris lainnya" else ""}\n\nDownload PDF harus berhasil sebelum penghapusan dapat dilakukan.")
             .setPositiveButton("Download PDF") { _, _ ->
                 if (rows.isEmpty()) toast("Tidak ada data untuk diarsipkan")
-                else archivePdfLauncher.launch("KasIm-Arsip-${startText.replace('/','-')}-${endText.replace('/','-')}.pdf")
+                else archivePdfLauncher.launch("KasIm-${archiveKindLabel(archiveKind).replace(' ','-').replace('/','-')}-${startText.replace('/','-')}-${endText.replace('/','-')}.pdf")
             }.setNeutralButton("Ubah pencarian") { _, _ -> showArchiveHistory() }
             .setNegativeButton("Tutup", null).show()
     }
 
-    private fun buildArchivePdf(start: Long, end: Long, query: String): ByteArray {
+    private fun buildArchivePdf(start: Long, end: Long, query: String, kind: String): ByteArray {
         data class ArchiveTableRow(val category: String, val time: String, val subject: String, val detail: String, val amount: String)
         val document = PdfDocument()
         val pageWidth = 595
@@ -1431,7 +1446,7 @@ class MainActivity : AppCompatActivity() {
         val cellFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; style = Paint.Style.FILL }
         val altFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(246, 248, 251); style = Paint.Style.FILL }
         val tableHeadFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(42, 62, 86); style = Paint.Style.FILL }
-        val rows = archiveLines(start, end, query).map { raw ->
+        val rows = archiveLines(start, end, query, kind).map { raw ->
             val p = raw.split(" | ")
             when {
                 raw.startsWith("  - ") -> ArchiveTableRow("RINCIAN PENJUALAN", "", "Item penjualan", raw.removePrefix("  - ").trim(), "")
@@ -1479,7 +1494,7 @@ class MainActivity : AppCompatActivity() {
             pageNo++
             page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNo).create())
             val c = page!!.canvas
-            c.drawText("ARSIP RIWAYAT KASIM", left, 34f, titlePaint)
+            c.drawText("ARSIP RIWAYAT KASIM - ${archiveKindLabel(kind).uppercase(Locale.ROOT)}", left, 34f, titlePaint)
             c.drawText("Periode: ${SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(start))} - ${SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(end))}", left, 53f, metaPaint)
             c.drawText("Pencarian: ${query.ifBlank { "Semua data" }}     |     Total: ${rows.size} baris", left, 68f, metaPaint)
             y = 84f
@@ -1518,19 +1533,19 @@ class MainActivity : AppCompatActivity() {
         return output.toByteArray()
     }
 
-    private fun deleteArchivedHistory(start: Long, end: Long, query: String) {
+    private fun deleteArchivedHistory(start: Long, end: Long, query: String, kind: String) {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val q = query.lowercase(Locale.ROOT)
-                    val sales = saleStore.all().filter { it.time in start..end && (q.isBlank() || listOf(it.receiptNo,it.cashier,it.customerName,it.items.joinToString(" ") { x -> x.name }).any { v -> v.lowercase(Locale.ROOT).contains(q) }) }
-                    val salesDeleted = saleStore.delete(sales.map { it.id }.toSet())
-                    val expenseDeleted = expenseStore.deleteBetween(start,end,query)
-                    val stockDeleted = stockMovementStore.deleteBetween(start,end,query)
+                    val sales = if (kind == "ALL" || kind == "SALES") saleStore.all().filter { it.time in start..end && (q.isBlank() || listOf(it.receiptNo,it.cashier,it.customerName,it.items.joinToString(" ") { x -> x.name }).any { v -> v.lowercase(Locale.ROOT).contains(q) }) } else emptyList()
+                    val salesDeleted = if (kind == "ALL" || kind == "SALES") saleStore.delete(sales.map { it.id }.toSet()) else 0
+                    val expenseDeleted = if (kind == "ALL" || kind == "EXPENSE") expenseStore.deleteBetween(start,end,query) else 0
+                    val stockDeleted = if (kind == "ALL" || kind == "STOCK") stockMovementStore.deleteBetween(start,end,query) else 0
                     Triple(salesDeleted, expenseDeleted, stockDeleted)
                 }
             }
-            result.onSuccess { (s,e,h) -> LocalBackup.autoBackup(this@MainActivity); toast("Riwayat dihapus: $s penjualan, $e pengeluaran/pembelian, $h pergerakan stok. Stok saat ini tidak diubah."); refreshHistory() }
+            result.onSuccess { (s,e,h) -> LocalBackup.autoBackup(this@MainActivity); toast("Kategori ${archiveKindLabel(kind)} dihapus: $s penjualan, $e pengeluaran/pembelian, $h pergerakan stok. Kategori lain dan stok saat ini tidak diubah."); refreshHistory() }
                 .onFailure { showError("Penghapusan gagal: ${it.message}") }
         }
     }
