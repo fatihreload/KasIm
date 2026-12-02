@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kartu biru "Penjualan Hari Ini" dan ringkasan rekap -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:centerColor="#FF1C55EC"
+        android:endColor="#FF3B7BF8"
+        android:startColor="#FF0A36C9" />
+    <corners android:radius="22dp" />
+</shape>
