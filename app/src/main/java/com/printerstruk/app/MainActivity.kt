@@ -1074,7 +1074,7 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
         }
         val saveButton = Button(this).apply {
-            text = "Simpan stok & pengeluaran"
+            text = "Simpan Stok"
             isAllCaps = false
         }
         actionBar.addView(cancelButton, LinearLayout.LayoutParams(0, d(48), 1f).apply { marginEnd = d(8) })
@@ -1138,7 +1138,15 @@ class MainActivity : AppCompatActivity() {
                                 "Produk baru • Supplier: $supplierName • Tanggal: $dateText")
                         }
                     }
-                    expenseStore.add("Pembelian stok", "Supplier: $supplierName • Tanggal: $dateText • ${lines.size} item", totalPurchase, purchaseTime)
+                    val expenseItems = lines.joinToString(" ; ") { line ->
+                        "${line.name} (${line.qty} pcs, Rp ${ReceiptFormatter.rupiah(line.total)})"
+                    }
+                    expenseStore.add(
+                        "Pembelian stok",
+                        "Supplier: $supplierName • Tanggal: $dateText • ${lines.size} item • RINCIAN: $expenseItems",
+                        totalPurchase,
+                        purchaseTime
+                    )
                     purchaseImportStore.mark(fingerprint)
                     products = productStore.all()
                     renderProducts()
@@ -1146,12 +1154,12 @@ class MainActivity : AppCompatActivity() {
                     LocalBackup.autoBackup(this)
                 }.onSuccess {
                     // Laporkan pembelian stok ke Telegram setelah stok dan pengeluaran benar-benar tersimpan.
-                    val purchaseRows = lines.joinToString("\n") { line ->
-                        "${line.name} — ${line.qty} x Rp ${ReceiptFormatter.rupiah(line.total / line.qty)} = Rp ${ReceiptFormatter.rupiah(line.total)}"
-                    }
-                    val purchaseNotice = TelegramFormat.notice(
-                        "📥", "Pembelian stok", prefs.storeName,
-                        "Supplier: $supplierName\nTanggal: $dateText\n$purchaseRows\n\nTotal pembelian: Rp ${ReceiptFormatter.rupiah(totalPurchase)}\n${lines.size} jenis produk",
+                    val purchaseNotice = TelegramFormat.purchaseStock(
+                        prefs.storeName,
+                        supplierName,
+                        dateText,
+                        lines.map { Triple(it.name, it.qty, it.total) },
+                        totalPurchase,
                         nowText()
                     )
                     TelegramReporter.report(purchaseNotice)
@@ -1242,14 +1250,37 @@ class MainActivity : AppCompatActivity() {
                     setPadding(0, dp(5), 0, dp(5))
                 })
                 if (expense.note.isNotBlank()) {
-                    val detail = expense.note.split(" • ").filter { it.isNotBlank() }
-                    detail.forEach { item ->
+                    val noteParts = expense.note.split(" • ").filter { it.isNotBlank() }
+                    val detailPart = noteParts.firstOrNull { it.startsWith("RINCIAN:") }
+                    noteParts.filterNot { it.startsWith("RINCIAN:") }.forEach { item ->
                         card.addView(TextView(this).apply {
-                            text = "• $item"
+                            text = item
                             textSize = 12f
                             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
                             setPadding(0, dp(2), 0, 0)
                         })
+                    }
+                    if (detailPart != null) {
+                        val divider = View(this).apply {
+                            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider))
+                        }
+                        card.addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply {
+                            topMargin = dp(8); bottomMargin = dp(6)
+                        })
+                        card.addView(TextView(this).apply {
+                            text = "Rincian barang"
+                            textSize = 11f
+                            setTypeface(typeface, Typeface.BOLD)
+                            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                        })
+                        detailPart.removePrefix("RINCIAN:").split(" ; ").filter { it.isNotBlank() }.forEach { item ->
+                            card.addView(TextView(this).apply {
+                                text = "– $item"
+                                textSize = 12f
+                                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                                setPadding(0, dp(3), 0, 0)
+                            })
+                        }
                     }
                 }
                 entries.addView(card, LinearLayout.LayoutParams(-1, -2).apply {

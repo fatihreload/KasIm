@@ -120,6 +120,30 @@ object TelegramFormat {
         return sb.toString()
     }
 
+    /** Laporan pembelian stok dengan rincian terstruktur agar mudah dibaca di Telegram. */
+    fun purchaseStock(
+        store: String,
+        supplier: String,
+        purchaseDate: String,
+        items: List<Triple<String, Int, Long>>,
+        total: Long,
+        dateTime: String
+    ): String {
+        val sb = header("📥", "Pembelian stok", store)
+        sb.append("\nSupplier: ").append(esc(cut(supplier, 80)))
+        sb.append("\nTanggal beli: ").append(esc(purchaseDate))
+        sb.append("\n\n<b>Rincian barang</b>")
+        val rows = items.take(MAX_ITEM_LINES).mapIndexed { index, item ->
+            "${index + 1}. ${cut(item.first, MAX_NAME)}\n   ${item.second} pcs × ${rp(item.third / item.second.coerceAtLeast(1))} = ${rp(item.third)}"
+        }
+        if (rows.isNotEmpty()) sb.append("\n").append(rows.joinToString("\n"))
+        if (items.size > MAX_ITEM_LINES) sb.append("\n… dan ").append(items.size - MAX_ITEM_LINES).append(" item lainnya")
+        sb.append("\n\n<b>Total pembelian: ").append(rp(total)).append("</b>")
+        sb.append("\nJenis produk: ").append(items.size)
+        sb.append("\nWaktu catat: ").append(esc(dateTime))
+        return if (sb.length > MAX_MESSAGE) sb.substring(0, MAX_MESSAGE - 1) + "…" else sb.toString()
+    }
+
     /** Pesan pemberitahuan singkat (mode, PIN, aktif/nonaktif, tes). */
     fun notice(icon: String, title: String, store: String, body: String, dateTime: String): String {
         val sb = header(icon, title, store)
