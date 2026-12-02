@@ -292,3 +292,6 @@ kunci publik di aplikasi.
 - Backup ZIP manual (ekspor/impor melalui pemilih file Android) serta backup otomatis privat di folder internal aplikasi.
 
 Catatan: backup otomatis internal tidak melindungi data jika perangkat hilang/rusak. Ekspor backup manual ke penyimpanan lain secara berkala.
+
+## Arsip & hapus riwayat (khusus pemilik)
+Menu Manajemen Toko menyediakan Arsip & hapus riwayat. Akses dilindungi PIN pemilik. Pemilik dapat memilih rentang tanggal dan kata kunci, melihat pratinjau, lalu menyimpan PDF sebelum mengonfirmasi penghapusan. Arsip mencakup riwayat penjualan, pengeluaran/pembelian supplier, dan pergerakan stok. Penghapusan riwayat tidak mengubah jumlah stok produk saat ini serta tidak menghapus data produk/pelanggan.

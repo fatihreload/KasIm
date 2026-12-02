@@ -1,0 +1,9 @@
+FITUR BARU: ARSIP & HAPUS RIWAYAT
+- Hanya dapat dibuka setelah PIN pemilik diverifikasi.
+- Memilih tanggal awal dan akhir (dd/MM/yyyy).
+- Pencarian berdasarkan struk, produk, pelanggan, supplier/kategori, dan keterangan.
+- Mengunduh arsip PDF sebelum tombol penghapusan ditawarkan.
+- Mencakup riwayat penjualan, pengeluaran/pembelian supplier, dan pergerakan stok.
+- Produk, pelanggan, dan jumlah stok terkini tidak dihapus/diubah.
+- Jika PDF dibatalkan atau gagal disimpan, riwayat tidak dihapus.
+Catatan pengujian: sumber telah diperbarui dan pemeriksaan ZIP dilakukan. Build Android belum dapat dijalankan di lingkungan ini karena Gradle 8.9 perlu diunduh, sementara koneksi jaringan tidak tersedia.
