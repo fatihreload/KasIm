@@ -30,6 +30,10 @@
     <color name="on_hero_soft">#D6E2FF</color>
     <color name="on_hero_negative">#FFC9C2</color>
 
+    <!-- Warna adaptif untuk rincian arsip -->
+    <color name="archive_row">#F7F9FC</color>
+    <color name="archive_row_alt">#FFFFFF</color>
+    <color name="archive_row_stroke">#E1E6EC</color>
     <color name="paper">#FFFFFF</color>
     <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

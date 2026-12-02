@@ -1441,7 +1441,7 @@ class MainActivity : AppCompatActivity() {
         val summary = TextView(this).apply {
             text = "Kategori: ${archiveKindLabel(archiveKind)}\nPeriode: $startText sampai $endText\nKata kunci: ${archiveQuery.ifBlank { "Semua" }}\nDitemukan: ${rows.size} baris rincian"
             textSize = 13f
-            setTextColor(android.graphics.Color.rgb(65, 75, 88))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             setLineSpacing(dp(3).toFloat(), 1f)
             setPadding(0, 0, 0, dp(10))
         }
@@ -1463,16 +1463,16 @@ class MainActivity : AppCompatActivity() {
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(12), dp(9), dp(12), dp(9))
                     background = GradientDrawable().apply {
-                        setColor(if (index % 2 == 0) android.graphics.Color.rgb(247, 249, 252) else android.graphics.Color.WHITE)
+                        setColor(ContextCompat.getColor(this@MainActivity, if (index % 2 == 0) R.color.archive_row else R.color.archive_row_alt))
                         cornerRadius = dp(9).toFloat()
-                        setStroke(dp(1), android.graphics.Color.rgb(225, 230, 236))
+                        setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.archive_row_stroke))
                     }
                 }
                 val heading = TextView(this).apply {
                     text = parts.firstOrNull()?.removePrefix("-")?.trim().orEmpty().ifBlank { "Rincian" }
                     textSize = 13f
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(android.graphics.Color.rgb(35, 55, 78))
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
                 }
                 item.addView(heading)
                 val detailText = if (parts.firstOrNull()?.trim() == "PENGELUARAN/PEMBELIAN" && parts.size >= 5) {
@@ -1514,7 +1514,7 @@ class MainActivity : AppCompatActivity() {
                 item.addView(TextView(this).apply {
                     text = detailText
                     textSize = 12f
-                    setTextColor(android.graphics.Color.rgb(70, 78, 88))
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
                     setLineSpacing(dp(2).toFloat(), 1f)
                     setPadding(0, dp(4), 0, 0)
                 })
@@ -1524,14 +1524,14 @@ class MainActivity : AppCompatActivity() {
             if (rows.size > 80) preview.addView(TextView(this).apply {
                 text = "Menampilkan 80 dari ${rows.size} baris. Semua hasil tetap akan dimasukkan ke PDF."
                 textSize = 12f
-                setTextColor(android.graphics.Color.rgb(90, 100, 112))
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
                 setPadding(0, dp(10), 0, dp(4))
             })
         }
         preview.addView(TextView(this).apply {
             text = "Download PDF harus berhasil sebelum penghapusan dapat dilakukan."
             textSize = 12f
-            setTextColor(android.graphics.Color.rgb(90, 100, 112))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             setPadding(0, dp(12), 0, 0)
         })
         val scroll = ScrollView(this).apply {
@@ -1552,13 +1552,13 @@ class MainActivity : AppCompatActivity() {
             text = "Hasil pencarian arsip"
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(android.graphics.Color.rgb(30, 41, 59))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
         val closeButton = TextView(this).apply {
             text = "✕"
             textSize = 22f
             gravity = android.view.Gravity.CENTER
-            setTextColor(android.graphics.Color.rgb(80, 90, 105))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             contentDescription = "Tutup"
             setPadding(dp(10), dp(6), dp(6), dp(6))
         }
