@@ -1,0 +1,3626 @@
+package com.printerstruk.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.DialogInterface
+import android.content.Intent
+import android.database.Cursor
+import android.provider.OpenableColumns
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.print.PrintManager
+import android.text.InputFilter
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.datepicker.MaterialDatePicker
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.textfield.TextInputLayout
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanIntentResult
+import com.journeyapps.barcodescanner.ScanOptions
+import com.printerstruk.app.activation.ActivationActivity
+import com.printerstruk.app.activation.LicenseManager
+import com.printerstruk.app.customer.Customer
+import com.printerstruk.app.customer.CustomerSearch
+import com.printerstruk.app.customer.CustomerStats
+import com.printerstruk.app.customer.CustomerStatsCalc
+import com.printerstruk.app.customer.CustomerStore
+import com.printerstruk.app.management.ExpenseStore
+import com.printerstruk.app.management.StockMovementStore
+import com.printerstruk.app.management.LocalBackup
+import com.printerstruk.app.databinding.ActivityMainBinding
+import com.printerstruk.app.databinding.DialogCustomerBinding
+import com.printerstruk.app.databinding.DialogCustomerPickerBinding
+import com.printerstruk.app.databinding.ItemCustomerRowBinding
+import com.printerstruk.app.databinding.DialogProductBinding
+import com.printerstruk.app.databinding.DialogPinBinding
+import com.printerstruk.app.databinding.DialogProductPickerBinding
+import com.printerstruk.app.databinding.DialogTelegramBinding
+import com.printerstruk.app.databinding.ItemHistoryHeaderBinding
+import com.printerstruk.app.databinding.ItemProductRowBinding
+import com.printerstruk.app.databinding.ItemReceiptRowBinding
+import com.printerstruk.app.databinding.ItemRecentRowBinding
+import com.printerstruk.app.printer.Align
+import com.printerstruk.app.printer.BluetoothUtils
+import com.printerstruk.app.printer.CodeGenerator
+import com.printerstruk.app.printer.CodeType
+import com.printerstruk.app.printer.ImageUtils
+import com.printerstruk.app.printer.MonoImage
+import com.printerstruk.app.printer.Paper
+import com.printerstruk.app.printer.PrintJobs
+import com.printerstruk.app.printer.PrinterConnection
+import com.printerstruk.app.printer.TextSize
+import com.printerstruk.app.product.Product
+import com.printerstruk.app.product.ProductList
+import com.printerstruk.app.product.ProductSearch
+import com.printerstruk.app.product.ProductStore
+import com.printerstruk.app.product.StockOps
+import com.printerstruk.app.receipt.CartOps
+import com.printerstruk.app.receipt.ReceiptData
+import com.printerstruk.app.receipt.ReceiptFormatter
+import com.printerstruk.app.receipt.ReceiptItem
+import com.printerstruk.app.sales.Period
+import com.printerstruk.app.sales.PeriodKind
+import com.printerstruk.app.sales.Periods
+import com.printerstruk.app.sales.RecapFormatter
+import com.printerstruk.app.sales.Sale
+import com.printerstruk.app.sales.SaleStore
+import com.printerstruk.app.sales.SalesRecap
+import com.printerstruk.app.security.OwnerPin
+import com.printerstruk.app.security.OwnerPinManager
+import com.printerstruk.app.security.PinCheck
+import com.printerstruk.app.security.PrefsKeyValueStore
+import com.printerstruk.app.telegram.TelegramApi
+import com.printerstruk.app.telegram.TelegramFormat
+import com.printerstruk.app.telegram.TelegramMode
+import com.printerstruk.app.telegram.TelegramReporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.io.ByteArrayOutputStream
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var prefs: Prefs
+
+    private var bluetoothAdapter: BluetoothAdapter? = null
+    private var pairedDevices: List<BluetoothDevice> = emptyList()
+    private var busy = false
+
+    private val items = mutableListOf<ReceiptItem>()
+    private var logo: MonoImage? = null
+    private var sourceBitmap: Bitmap? = null
+    private var processedImage: MonoImage? = null
+    private var imageJob: Job? = null
+    private var printWebView: WebView? = null  // disimpan agar tidak terhapus selama proses cetak
+
+    private lateinit var productStore: ProductStore
+    private var products: List<Product> = emptyList()
+    private var scanCallback: ((String) -> Unit)? = null
+    private var pendingScanOptions: ScanOptions? = null
+
+    private lateinit var customerStore: CustomerStore
+    private var customers: List<Customer> = emptyList()
+    private var customerStats: Map<Long, CustomerStats> = emptyMap()
+    private var customersJob: Job? = null
+    /** Pelanggan yang sedang berbelanja (null = pelanggan umum). */
+    private var currentCustomer: Customer? = null
+
+    private lateinit var saleStore: SaleStore
+    private lateinit var expenseStore: ExpenseStore
+    private lateinit var stockMovementStore: StockMovementStore
+    private lateinit var ownerPin: OwnerPinManager
+    /** Penjualan yang sudah tersimpan untuk daftar barang saat ini (agar cetak ulang tidak tercatat dua kali). */
+    private var currentSale: Sale? = null
+    private var currentSaleKey: String? = null
+    private var historyKind = PeriodKind.TODAY
+    private var customPeriod: Period? = null
+    private var historyShown: List<Sale> = emptyList()
+    private var historyJob: Job? = null
+
+    /** Halaman yang sedang dibuka; elemen pertama = menu bawah yang aktif. */
+    private val pageStack = ArrayList<Page>()
+    private var syncingNav = false
+    private var homeJob: Job? = null
+
+    private val paper: Paper get() = prefs.paper
+
+    // ---------- Izin & hasil dari layar lain ----------
+
+    private val permissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                refreshDevices(requestIfNeeded = true)
+            } else {
+                setStatus("Izin Bluetooth ditolak. Izinkan di Pengaturan > Aplikasi > KasPin By Fatih.", R.color.status_error)
+            }
+        }
+
+    private val enableBluetoothLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            refreshDevices(requestIfNeeded = false)
+        }
+
+    private val pickImageLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+            if (uri != null) onImagePicked(uri)
+        }
+
+    /** Memilih PDF atau TXT melalui pemilih dokumen Android. */
+    private val pickDocumentLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) onDocumentPicked(uri)
+        }
+
+    /** Meminta lokasi penyimpanan PDF struk, lalu menawarkan berbagi ke WhatsApp. */
+    private var pendingReceiptPdf: ByteArray? = null
+    private var pendingReceiptPdfName: String = "Struk-KasPin.pdf"
+    private var pendingReceiptData: ReceiptData? = null
+    private val saveReceiptPdfLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+            val bytes = pendingReceiptPdf
+            val data = pendingReceiptData
+            pendingReceiptPdf = null
+            pendingReceiptData = null
+            if (uri == null || bytes == null || data == null) {
+                toast("Penyimpanan PDF dibatalkan. Transaksi belum disimpan.")
+                return@registerForActivityResult
+            }
+            runCatching {
+                contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: error("Tidak dapat membuka lokasi penyimpanan.")
+                recordSale(data, printed = false) { startNewTransaction() }
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = android.content.ClipData.newUri(contentResolver, pendingReceiptPdfName, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(share, "Kirim PDF struk"))
+            }.onFailure { toast("Gagal menyimpan PDF: ${it.message}") }
+        }
+
+    private val createBackupLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+            if (uri != null) runCatching { LocalBackup.export(this, uri); toast("Backup berhasil disimpan") }
+                .onFailure { showError("Backup gagal: ${it.message}") }
+        }
+
+    private val restoreBackupLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) MaterialAlertDialogBuilder(this)
+                .setTitle("Pulihkan backup?")
+                .setMessage("Data lokal akan diganti dengan data dari file backup. Sebaiknya buat backup kondisi sekarang terlebih dahulu.")
+                .setPositiveButton("Pulihkan") { _, _ ->
+                    runCatching { LocalBackup.restore(this, uri) }
+                        .onSuccess {
+                            toast("Restore berhasil. Aplikasi akan dibuka ulang.")
+                            android.os.Handler(mainLooper).postDelayed({
+                                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                                if (launch != null) {
+                                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                    startActivity(launch)
+                                }
+                                finishAffinity()
+                            }, 700L)
+                        }
+                        .onFailure { showError("Restore gagal: ${it.message}") }
+                }.setNegativeButton("Batal", null).show()
+        }
+
+    /** Hasil scan barcode dari kamera diteruskan ke [scanCallback]. */
+    private val scanLauncher =
+        registerForActivityResult(ScanContract()) { result: ScanIntentResult ->
+            val code = result.contents?.trim()
+            val callback = scanCallback
+            scanCallback = null
+            if (!code.isNullOrEmpty()) callback?.invoke(code)
+        }
+
+    private val cameraPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val options = pendingScanOptions
+            pendingScanOptions = null
+            if (granted && options != null) {
+                launchScanner(options)
+            } else {
+                scanCallback = null
+                showError(
+                    "Izin kamera ditolak, jadi scan barcode tidak bisa dipakai.\n\n" +
+                        "Untuk mengizinkan: Pengaturan HP > Aplikasi > KasPin By Fatih > Izin > Kamera."
+                )
+            }
+        }
+
+    // ---------- Siklus hidup ----------
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val savedTheme = getSharedPreferences("printer_struk", Context.MODE_PRIVATE)
+            .getString("theme_mode", "system") ?: "system"
+        AppCompatDelegate.setDefaultNightMode(when (savedTheme) {
+            "light" -> AppCompatDelegate.MODE_NIGHT_NO
+            "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+            else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        })
+        super.onCreate(savedInstanceState)
+        if (!LicenseManager.isActivated(this)) {
+            startActivity(Intent(this, ActivationActivity::class.java))
+            finish()
+            return
+        }
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        prefs = Prefs(this)
+        productStore = ProductStore(this)
+        products = productStore.all()
+        customerStore = CustomerStore(this)
+        customers = customerStore.all()
+        saleStore = SaleStore(this)
+        expenseStore = ExpenseStore(this)
+        stockMovementStore = StockMovementStore(this)
+        ownerPin = OwnerPinManager(PrefsKeyValueStore(this))
+        TelegramReporter.init(this)
+        TelegramReporter.onChanged = telegramListener
+
+        val manager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        bluetoothAdapter = manager?.adapter
+
+        setupPrinterCard()
+        setupNavigation()
+        setupReceipt()
+        setupProducts()
+        setupCustomers()
+        setupHistory()
+        setupText()
+        setupImage()
+        setupCode()
+        setupChrome()
+        setupDocument()
+
+        // Halaman terakhir dibuka (mis. setelah tampilan dibuat ulang oleh sistem).
+        val saved = savedInstanceState?.getStringArrayList(STATE_PAGES)
+            ?.mapNotNull { name -> Page.values().firstOrNull { it.name == name } }
+            .orEmpty()
+        pageStack.clear()
+        pageStack.addAll(if (saved.isNotEmpty()) saved else listOf(Page.HOME))
+        showPage(pageStack.last())
+
+        // Dibuka dari Pengaturan > Pencetakan > Tambahkan printer: langsung ke halaman Cetak dari Chrome.
+        if (savedInstanceState == null && intent?.component?.className?.endsWith("AddPrinterActivity") == true) {
+            openPage(Page.CHROME)
+        }
+
+        refreshDevices(requestIfNeeded = true)
+        updateConnectionUi()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Memperbarui daftar setelah pengguna memasangkan printer baru di pengaturan.
+        val adapter = bluetoothAdapter
+        if (adapter != null && hasBluetoothPermission() && adapter.isEnabled && !busy) {
+            loadPairedDevices(adapter)
+        }
+        updateConnectionUi()
+        TelegramReporter.onChanged = telegramListener
+        TelegramReporter.onAppResumed()
+        updateTelegramUi()
+        if (binding.scrollHome.isVisible) refreshHome()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(STATE_PAGES, ArrayList(pageStack.map { it.name }))
+    }
+
+    override fun onPause() {
+        super.onPause()
+        saveReceiptSettings()
+        LocalBackup.autoBackup(this)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (TelegramReporter.onChanged === telegramListener) TelegramReporter.onChanged = null
+        if (isFinishing) PrinterConnection.disconnect()
+    }
+
+    // ---------- Kartu printer ----------
+
+    private fun setupPrinterCard() {
+        binding.btnRefresh.setOnClickListener { refreshDevices(requestIfNeeded = true) }
+
+        // Printer yang dipilih disimpan, dipakai juga saat mencetak dari Chrome.
+        binding.spinnerPrinter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                pairedDevices.getOrNull(position)?.let { prefs.lastPrinter = it.address }
+                updateChromeInfo()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        binding.btnConnect.setOnClickListener {
+            if (PrinterConnection.isConnected) disconnectPrinter() else connectSelected()
+        }
+
+        binding.btnTestPrint.setOnClickListener {
+            val name = PrinterConnection.deviceName ?: selectedDeviceName() ?: "-"
+            val currentPaper = paper
+            printJob("Tes cetak") { PrintJobs.testPage(currentPaper, name) }
+        }
+
+        binding.togglePaper.check(if (paper == Paper.MM80) R.id.btnPaper80 else R.id.btnPaper58)
+        binding.togglePaper.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                prefs.paper = if (checkedId == R.id.btnPaper80) Paper.MM80 else Paper.MM58
+                updateImagePreview()
+                binding.sectionCode.imgCodePreview.isVisible = false
+            }
+        }
+
+        binding.btnBtSettings.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            } catch (e: ActivityNotFoundException) {
+                toast("Buka Pengaturan > Bluetooth secara manual.")
+            }
+            toast("Pasangkan printer (PIN biasanya 0000 atau 1234), lalu kembali ke aplikasi ini.")
+        }
+    }
+
+    private fun hasBluetoothPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Memastikan Bluetooth ada, diizinkan, dan menyala, lalu memuat printer yang sudah dipasangkan. */
+    private fun refreshDevices(requestIfNeeded: Boolean) {
+        val adapter = bluetoothAdapter
+        if (adapter == null) {
+            setStatus("HP ini tidak memiliki Bluetooth.", R.color.status_error)
+            return
+        }
+        if (!hasBluetoothPermission()) {
+            if (requestIfNeeded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                setStatus("Aplikasi butuh izin Bluetooth.", R.color.status_error)
+            }
+            return
+        }
+        if (!adapter.isEnabled) {
+            if (requestIfNeeded) {
+                try {
+                    enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                } catch (e: Exception) {
+                    setStatus("Nyalakan Bluetooth terlebih dahulu.", R.color.status_error)
+                }
+            } else {
+                setStatus("Bluetooth mati. Nyalakan lalu tekan tombol muat ulang.", R.color.status_error)
+            }
+            return
+        }
+        loadPairedDevices(adapter)
+        updateConnectionUi()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun loadPairedDevices(adapter: BluetoothAdapter) {
+        val previous = pairedDevices.getOrNull(binding.spinnerPrinter.selectedItemPosition)?.address
+        pairedDevices = try {
+            adapter.bondedDevices.orEmpty().sortedWith(
+                compareByDescending<BluetoothDevice> { looksLikePrinter(it) }.thenBy { it.name ?: "" }
+            )
+        } catch (e: SecurityException) {
+            emptyList()
+        }
+
+        val labels = if (pairedDevices.isEmpty()) {
+            listOf("Belum ada perangkat yang dipasangkan")
+        } else {
+            pairedDevices.map { "${it.name ?: "Tanpa nama"}  (${it.address.takeLast(5)})" }
+        }
+        val spinnerAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
+        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.spinnerPrinter.adapter = spinnerAdapter
+
+        val wanted = PrinterConnection.deviceAddress ?: previous ?: prefs.lastPrinter
+        val index = pairedDevices.indexOfFirst { it.address == wanted }
+        if (index >= 0) binding.spinnerPrinter.setSelection(index)
+        updateChromeInfo()
+    }
+
+    private fun looksLikePrinter(device: BluetoothDevice): Boolean = BluetoothUtils.looksLikePrinter(device)
+
+    private fun selectedDevice(): BluetoothDevice? =
+        pairedDevices.getOrNull(binding.spinnerPrinter.selectedItemPosition)
+
+    @SuppressLint("MissingPermission")
+    private fun selectedDeviceName(): String? = selectedDevice()?.let { it.name ?: it.address }
+
+    private fun connectSelected() {
+        if (busy) return
+        if (!hasBluetoothPermission() || bluetoothAdapter?.isEnabled != true) {
+            refreshDevices(requestIfNeeded = true)
+            return
+        }
+        val device = selectedDevice()
+        if (device == null) {
+            toast("Belum ada printer. Tekan \"Pasangkan printer\" dulu.")
+            return
+        }
+        val adapter = bluetoothAdapter
+        setBusy(true, "Menghubungkan ke ${selectedDeviceName()}…")
+        lifecycleScope.launch {
+            val result = withContext(PrinterConnection.dispatcher) {
+                runCatching { PrinterConnection.connect(adapter, device) }
+            }
+            setBusy(false)
+            result.onSuccess {
+                prefs.lastPrinter = device.address
+                toast("Printer terhubung")
+            }.onFailure {
+                showConnectionError()
+            }
+            updateConnectionUi()
+        }
+    }
+
+    private fun disconnectPrinter() {
+        if (busy) return
+        lifecycleScope.launch {
+            withContext(PrinterConnection.dispatcher) { PrinterConnection.disconnect() }
+            updateConnectionUi()
+        }
+    }
+
+    /**
+     * Menjalankan pekerjaan cetak di latar belakang.
+     * Jika printer belum terhubung, aplikasi otomatis menghubungkan printer yang dipilih.
+     * [buildData] dijalankan di thread latar, jadi baca semua isian layar SEBELUM memanggil fungsi ini.
+     */
+    private fun printJob(label: String, onSuccess: (() -> Unit)? = null, buildData: () -> ByteArray) {
+        if (busy) return
+        val needConnect = !PrinterConnection.isConnected
+        val device = if (needConnect) selectedDevice() else null
+        if (needConnect) {
+            if (!hasBluetoothPermission() || bluetoothAdapter?.isEnabled != true) {
+                refreshDevices(requestIfNeeded = true)
+                return
+            }
+            if (device == null) {
+                toast("Pilih printer terlebih dahulu.")
+                openPage(Page.PRINTER)
+                return
+            }
+        }
+        val adapter = bluetoothAdapter
+        setBusy(true, if (needConnect) "Menghubungkan & mencetak…" else "Mencetak $label…")
+
+        lifecycleScope.launch {
+            val result = withContext(PrinterConnection.dispatcher) {
+                runCatching {
+                    if (device != null) PrinterConnection.connect(adapter, device)
+                    val data = buildData()
+                    PrinterConnection.write(data)
+                }
+            }
+            val error = result.exceptionOrNull()
+            when {
+                error == null -> {
+                    device?.let { prefs.lastPrinter = it.address }
+                    toast("$label terkirim ke printer")
+                    onSuccess?.invoke()
+                }
+                error is IllegalArgumentException -> showError(error.message ?: "Data tidak valid.")
+                else -> {
+                    // Koneksi kemungkinan putus (printer mati / di luar jangkauan).
+                    withContext(PrinterConnection.dispatcher) { PrinterConnection.disconnect() }
+                    showConnectionError()
+                }
+            }
+            setBusy(false)
+            updateConnectionUi()
+        }
+    }
+
+    private fun setBusy(isBusy: Boolean, message: String? = null) {
+        busy = isBusy
+        binding.progress.isVisible = isBusy
+        listOf(
+            binding.btnConnect, binding.btnTestPrint, binding.btnRefresh,
+            binding.sectionReceipt.btnPrintReceipt, binding.sectionText.btnPrintText,
+            binding.sectionImage.btnPrintImage, binding.sectionCode.btnPrintCode,
+            binding.sectionHistory.btnPrintRecap
+        ).forEach { it.isEnabled = !isBusy }
+        if (isBusy && message != null) setStatus(message, R.color.status_off)
+    }
+
+    private fun updateConnectionUi() {
+        if (busy) return
+        if (PrinterConnection.isConnected) {
+            setStatus("Terhubung: ${PrinterConnection.deviceName}", R.color.status_ok)
+            binding.btnConnect.text = "Putuskan"
+        } else {
+            binding.btnConnect.text = "Hubungkan"
+            when {
+                bluetoothAdapter == null -> setStatus("HP ini tidak memiliki Bluetooth.", R.color.status_error)
+                !hasBluetoothPermission() -> setStatus("Aplikasi butuh izin Bluetooth.", R.color.status_error)
+                bluetoothAdapter?.isEnabled != true -> setStatus("Bluetooth mati.", R.color.status_error)
+                pairedDevices.isEmpty() -> setStatus("Pasangkan printer di pengaturan Bluetooth dulu.", R.color.status_off)
+                else -> setStatus("Belum terhubung. Pilih printer lalu tekan Hubungkan.", R.color.status_off)
+            }
+        }
+        updatePrinterBadges()
+    }
+
+    private fun setStatus(text: String, colorRes: Int) {
+        binding.txtStatus.text = text
+        binding.txtStatus.setTextColor(ContextCompat.getColor(this, colorRes))
+    }
+
+    private fun showConnectionError() {
+        showError(
+            "Tidak bisa terhubung ke printer.\n\n" +
+                "• Pastikan printer menyala dan kertas terpasang.\n" +
+                "• Pastikan printer sudah dipasangkan di pengaturan Bluetooth.\n" +
+                "• Printer tidak sedang terhubung ke HP lain.\n" +
+                "• Coba matikan-nyalakan printer, lalu ulangi."
+        )
+    }
+
+    private fun showStoreNameDialog() {
+        val input = EditText(this).apply {
+            setText(prefs.storeName)
+            hint = "Masukkan nama toko"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setSingleLine(true)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Ubah nama toko")
+            .setMessage("Nama ini akan tampil di Beranda dan pada struk penjualan.")
+            .setView(input)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan") { _, _ ->
+                prefs.storeName = input.text?.toString()?.trim().orEmpty()
+                binding.sectionHome.txtHomeStore.text = prefs.storeName.ifBlank { "Toko Saya" }
+                binding.sectionReceipt.inputStoreName.setText(prefs.storeName)
+                toast("Nama toko berhasil disimpan")
+            }
+            .show()
+    }
+
+    // ---------- Navigasi halaman ----------
+
+    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT }
+
+    private fun pageTitle(page: Page): String = when (page) {
+        Page.HOME -> "Beranda"
+        Page.RECEIPT -> "Buat Struk"
+        Page.PRODUCTS -> "Produk"
+        Page.CUSTOMERS -> "Pelanggan"
+        Page.MORE -> "Lainnya"
+        Page.HISTORY -> "Riwayat Penjualan"
+        Page.REPORT -> "Laporan & Rekap"
+        Page.TELEGRAM -> "Telegram"
+        Page.TEXT -> "Cetak Teks"
+        Page.IMAGE -> "Cetak Gambar"
+        Page.CODE -> "QR Code & Barcode"
+        Page.CHROME -> "Cetak dari Chrome"
+        Page.PRINTER -> "Printer Bluetooth"
+        Page.DOCUMENT -> "Upload Dokumen"
+    }
+
+    private fun pageSubtitle(page: Page): String? = when (page) {
+        Page.RECEIPT -> prefs.storeName.ifBlank { null }
+        Page.PRODUCTS -> "Daftar barang & stok toko"
+        Page.CUSTOMERS -> "Ketuk nama untuk mulai belanja"
+        Page.MORE -> "Semua menu & pengaturan"
+        Page.HISTORY -> "Semua transaksi tersimpan"
+        Page.REPORT -> "Ringkasan omzet dan penjualan"
+        Page.TELEGRAM -> "Pengaturan dan laporan melalui Telegram"
+        Page.TEXT -> "Tulisan bebas"
+        Page.IMAGE -> "Foto & logo struk"
+        Page.CODE -> "Link, WhatsApp, kode barang"
+        Page.CHROME -> "Halaman web, PDF & aplikasi lain"
+        Page.PRINTER -> "Koneksi & ukuran kertas"
+        Page.DOCUMENT -> "Pilih dokumen PDF atau TXT"
+        Page.HOME -> null
+    }
+
+    private fun navIdFor(root: Page): Int = when (root) {
+        Page.RECEIPT -> R.id.navReceipt
+        Page.PRODUCTS -> R.id.navProducts
+        Page.TELEGRAM -> R.id.navTelegram
+        Page.MORE -> R.id.navMore
+        else -> R.id.navHome
+    }
+
+    private fun rootForNav(itemId: Int): Page = when (itemId) {
+        R.id.navReceipt -> Page.RECEIPT
+        R.id.navProducts -> Page.PRODUCTS
+        R.id.navTelegram -> Page.TELEGRAM
+        R.id.navMore -> Page.MORE
+        else -> Page.HOME
+    }
+
+    private fun setupNavigation() {
+        // Ikon navigasi memakai warna masing-masing agar lebih mudah dikenali.
+        binding.bottomNav.itemIconTintList = null
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            if (!syncingNav) {
+                val root = rootForNav(item.itemId)
+                pageStack.clear()
+                pageStack.add(root)
+                showPage(root)
+            }
+            true
+        }
+        // Menekan menu yang sedang aktif: kembali ke halaman utamanya / ke atas.
+        binding.bottomNav.setOnItemReselectedListener { item ->
+            val root = rootForNav(item.itemId)
+            if (pageStack.size > 1) {
+                pageStack.clear()
+                pageStack.add(root)
+                showPage(root)
+            } else if (root == Page.HOME) {
+                binding.scrollHome.smoothScrollTo(0, 0)
+            } else {
+                binding.scrollView.smoothScrollTo(0, 0)
+            }
+        }
+        binding.btnBack.setOnClickListener { goBack() }
+        binding.chipTopPrinter.setOnClickListener { openPage(Page.PRINTER) }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!goBack()) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
+
+        // Beranda
+        val h = binding.sectionHome
+        h.cardHomePrinter.setOnClickListener { openPage(Page.PRINTER) }
+        h.cardHomeSales.setOnClickListener {
+            setHistoryPeriod(PeriodKind.TODAY)
+            openPage(Page.REPORT)
+        }
+        h.tileReceipt.setOnClickListener { selectRoot(Page.RECEIPT) }
+        h.tileProducts.setOnClickListener { selectRoot(Page.PRODUCTS) }
+        h.tileCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
+        h.tileHistory.setOnClickListener { openPage(Page.HISTORY) }
+        h.tileText.setOnClickListener { openPage(Page.TEXT) }
+        h.tileImage.setOnClickListener { openPage(Page.IMAGE) }
+        h.tileCode.setOnClickListener { openPage(Page.CODE) }
+        h.tileChrome.setOnClickListener { openPage(Page.CHROME) }
+        h.tileReport.setOnClickListener { openPage(Page.REPORT) }
+        h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
+        // Lainnya
+        val m = binding.sectionMore
+        m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
+        m.rowMoreHistory.setOnClickListener { openPage(Page.HISTORY) }
+        m.rowMoreCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
+        m.rowMoreReport.setOnClickListener { openPage(Page.REPORT) }
+        m.rowMoreText.setOnClickListener { openPage(Page.TEXT) }
+        m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
+        m.rowMoreImage.setOnClickListener { openPage(Page.IMAGE) }
+        m.rowMoreCode.setOnClickListener { openPage(Page.CODE) }
+        m.rowMoreChrome.setOnClickListener { openPage(Page.CHROME) }
+        m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
+        m.rowMorePin.setOnClickListener { manageOwnerPin() }
+        addManagementMenuRows()
+        setupMoreGroupCollapse()
+        m.rowContactWhatsApp.setOnClickListener {
+            openContactLink("https://wa.me/6289643667444")
+        }
+        m.rowContactTikTok.setOnClickListener {
+            openContactLink("https://www.tiktok.com/@fatihreload")
+        }
+
+        // Pilihan tema disimpan dan diterapkan langsung.
+        m.groupThemeMode.check(when (prefs.themeMode) {
+            "light" -> R.id.btnThemeLight
+            "dark" -> R.id.btnThemeDark
+            else -> R.id.btnThemeSystem
+        })
+        m.groupThemeMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (isChecked) {
+                prefs.themeMode = when (checkedId) {
+                    R.id.btnThemeLight -> "light"
+                    R.id.btnThemeDark -> "dark"
+                    else -> "system"
+                }
+                AppCompatDelegate.setDefaultNightMode(when (prefs.themeMode) {
+                    "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                    "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                })
+            }
+        }
+        val version = try {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        } catch (e: Exception) {
+            null
+        }
+        m.txtAppVersion.text = if (version.isNullOrBlank()) "KasPin By Fatih" else "KasPin By Fatih versi $version"
+
+        // Menu bawah disembunyikan saat keyboard terbuka, agar ruang isian lebih lega.
+        binding.rootLayout.viewTreeObserver.addOnGlobalLayoutListener {
+            val visible = Rect()
+            binding.rootLayout.getWindowVisibleDisplayFrame(visible)
+            val screen = binding.rootLayout.rootView.height
+            val keyboardOpen = screen > 0 && screen - visible.bottom > screen * 0.15
+            if (binding.bottomNav.isVisible == keyboardOpen) binding.bottomNav.isVisible = !keyboardOpen
+        }
+    }
+
+    private fun addManagementMenuRows() {
+        val root = binding.sectionMore.root as LinearLayout
+        val heading = TextView(this).apply {
+            id = View.generateViewId()
+            text = "🏪  Manajemen Toko"
+            textSize = 17f; setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(4), dp(18), dp(4), dp(8))
+            isClickable = true; isFocusable = true
+        }
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            id = View.generateViewId()
+            radius = dp(18).toFloat(); cardElevation = 0f
+            setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+            val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
+            addView(column)
+            managementRow(column, "Peringatan stok menipis", "Lihat produk hampir habis atau stok nol", "📦") { showLowStock() }
+            managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
+            managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
+            managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
+            managementRow(column, "Scan barcode stok masuk", "Scan produk lalu tambah jumlah stok", "📷") { scanForRestock() }
+            managementRow(column, "Backup & Restore", "Download atau upload file cadangan toko", "💾") { showBackupOptions() }
+        }
+        val contactHeading = root.findViewById<View>(R.id.headingContactFatih)
+        val insertAt = if (contactHeading != null) root.indexOfChild(contactHeading) else (root.childCount - 1).coerceAtLeast(0)
+        root.addView(heading, insertAt)
+        root.addView(card, insertAt + 1)
+        card.visibility = View.GONE
+        heading.setOnClickListener {
+            card.visibility = if (card.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun setupMoreGroupCollapse() {
+        val root = binding.sectionMore.root
+        val groups = listOf(
+            R.id.headingMoreMain to R.id.cardMoreMain,
+            R.id.headingMoreFeatures to R.id.cardMoreFeatures,
+            R.id.headingMoreSettings to R.id.cardMoreSettings
+        )
+        groups.forEach { (headingId, cardId) ->
+            val heading = root.findViewById<TextView>(headingId) ?: return@forEach
+            val card = root.findViewById<View>(cardId) ?: return@forEach
+            card.visibility = View.GONE
+            heading.isClickable = true
+            heading.isFocusable = true
+            heading.setOnClickListener {
+                card.visibility = if (card.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    private fun managementRow(parent: LinearLayout, title: String, subtitle: String, emoji: String, action: () -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(13), dp(4), dp(13)); isClickable = true; isFocusable = true
+            setOnClickListener { action() }
+        }
+        val icon = TextView(this).apply { text = emoji; textSize = 25f; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)) }
+        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) } }
+        textCol.addView(TextView(this).apply { text = title; textSize = 15f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setTypeface(typeface, Typeface.BOLD) })
+        textCol.addView(TextView(this).apply { text = subtitle; textSize = 12f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary) ) })
+        row.addView(icon); row.addView(textCol); row.addView(TextView(this).apply { text = "›"; textSize = 25f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_hint)) })
+        parent.addView(row)
+        parent.addView(View(this).apply { setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider)); layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
+    }
+
+    private fun showLowStock() {
+        val low = productStore.all().filter { it.trackStock && it.stock <= StockOps.LOW_STOCK }
+        val message = if (low.isEmpty()) "Semua produk memiliki stok di atas batas minimum (${StockOps.LOW_STOCK})."
+            else low.joinToString("\n") { "${it.name}: ${it.stock} ${if (it.stock <= 0) "(HABIS)" else "(MENIPIS)"}" }
+        MaterialAlertDialogBuilder(this).setTitle("Peringatan stok")
+            .setMessage(message).setPositiveButton("OK", null)
+            .setNeutralButton("Scan stok masuk") { _, _ -> scanForRestock() }.show()
+    }
+
+    private fun showExpenses() {
+        val list = expenseStore.all().sortedByDescending { it.time }
+        val total = list.sumOf { it.amount }
+        val summary = if (list.isEmpty()) "Belum ada pengeluaran." else list.take(25).joinToString("\n") {
+            "${SimpleDateFormat("dd/MM HH:mm", Locale("id", "ID")).format(Date(it.time))} · ${it.category} · Rp ${ReceiptFormatter.rupiah(it.amount)}${if (it.note.isBlank()) "" else "\n${it.note}"}"
+        }
+        MaterialAlertDialogBuilder(this).setTitle("Pengeluaran toko · Total Rp ${ReceiptFormatter.rupiah(total)}")
+            .setMessage(summary).setPositiveButton("Tambah pengeluaran") { _, _ -> addExpenseDialog() }
+            .setNegativeButton("Tutup", null).show()
+    }
+
+    private fun addExpenseDialog() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), 0) }
+        val category = EditText(this).apply { hint = "Kategori (contoh: Listrik)" }
+        val note = EditText(this).apply { hint = "Keterangan (opsional)" }
+        val amount = EditText(this).apply { hint = "Nominal pengeluaran"; inputType = InputType.TYPE_CLASS_NUMBER }
+        box.addView(category); box.addView(note); box.addView(amount)
+        MaterialAlertDialogBuilder(this).setTitle("Tambah pengeluaran").setView(box)
+            .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).show().also { dialog ->
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val cat = category.text.toString().trim(); val value = amount.text.toString().filter { it.isDigit() }.toLongOrNull()
+                    if (cat.isBlank()) { category.error = "Isi kategori"; return@setOnClickListener }
+                    if (value == null || value <= 0L) { amount.error = "Nominal tidak valid"; return@setOnClickListener }
+                    runCatching { expenseStore.add(cat, note.text.toString(), value); LocalBackup.autoBackup(this) }
+                        .onSuccess { dialog.dismiss(); toast("Pengeluaran disimpan"); showExpenses() }
+                        .onFailure { showError("Gagal menyimpan pengeluaran: ${it.message}") }
+                }
+            }
+    }
+
+    private fun showStockHistory() {
+        val rows = stockMovementStore.all().take(60)
+        val text = if (rows.isEmpty()) "Belum ada riwayat stok baru. Perubahan stok berikutnya akan tercatat di sini."
+            else rows.joinToString("\n\n") { row ->
+                "${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID")).format(Date(row.time))} · ${row.type}\n${row.productName}: ${row.before} → ${row.after} (perubahan ${if (row.quantity >= 0) "+" else ""}${row.quantity})${if (row.note.isBlank()) "" else "\n${row.note}"}"
+            }
+        MaterialAlertDialogBuilder(this).setTitle("Riwayat stok").setMessage(text).setPositiveButton("Tutup", null).show()
+    }
+
+    private fun scanForRestock() {
+        startScan("Scan barcode produk yang akan ditambah stoknya") { code ->
+            val p = ProductSearch.findByBarcode(productStore.all(), code)
+            if (p == null) MaterialAlertDialogBuilder(this).setTitle("Produk tidak ditemukan")
+                .setMessage("Barcode $code belum terdaftar. Daftarkan produk terlebih dahulu.")
+                .setPositiveButton("Daftarkan") { _, _ -> showProductDialog(null, code) }.setNegativeButton("Batal", null).show()
+            else showRestockDialog(p)
+        }
+    }
+
+    private fun showCashierManagement() {
+        requireOwnerPin("Masukkan PIN pemilik untuk membuka manajemen kasir.") {
+            val input = EditText(this).apply { hint = "Nama kasir/pemilik"; setText(prefs.cashier); inputType = InputType.TYPE_CLASS_TEXT }
+            MaterialAlertDialogBuilder(this).setTitle("Manajemen kasir")
+                .setMessage("Mode akun tunggal aktif. Akses pengaturan penting tetap dilindungi PIN pemilik.")
+                .setView(input).setPositiveButton("Simpan nama") { _, _ ->
+                    prefs.cashier = input.text.toString().trim()
+                    binding.sectionReceipt.inputCashier.setText(prefs.cashier)
+                    toast("Nama kasir diperbarui")
+                }.setNeutralButton("Kelola PIN") { _, _ -> manageOwnerPin() }
+                .setNegativeButton("Tutup", null).show()
+        }
+    }
+
+    private fun showBackupOptions() {
+        MaterialAlertDialogBuilder(this).setTitle("Backup & Restore")
+            .setMessage("Backup otomatis tersimpan di penyimpanan privat aplikasi. Buat file backup manual dan simpan di luar HP agar bisa dipulihkan jika HP rusak atau hilang.")
+            .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasPin-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
+            .setNeutralButton("Upload / Restore") { _, _ -> restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+            .setNegativeButton("Tutup", null).show()
+    }
+
+    /** Pindah ke salah satu menu bawah (Beranda, Transaksi, Produk, Lainnya). */
+    private fun selectRoot(root: Page) {
+        if (binding.bottomNav.selectedItemId == navIdFor(root) && pageStack.size <= 1) {
+            pageStack.clear()
+            pageStack.add(root)
+            showPage(root)
+        } else {
+            binding.bottomNav.selectedItemId = navIdFor(root)
+        }
+    }
+
+    /** Membuka halaman di atas halaman sekarang (tombol kembali menuju halaman sebelumnya). */
+    private fun openPage(page: Page) {
+        val index = pageStack.indexOf(page)
+        if (index >= 0) {
+            while (pageStack.size > index + 1) pageStack.removeAt(pageStack.size - 1)
+        } else {
+            pageStack.add(page)
+        }
+        showPage(page)
+    }
+
+    /** Kembali ke halaman sebelumnya. False = sudah di Beranda (aplikasi boleh ditutup). */
+    private fun goBack(): Boolean {
+        if (pageStack.size > 1) {
+            pageStack.removeAt(pageStack.size - 1)
+            showPage(pageStack.last())
+            return true
+        }
+        if (pageStack.firstOrNull() != Page.HOME) {
+            selectRoot(Page.HOME)
+            return true
+        }
+        return false
+    }
+
+    private fun showPage(page: Page) {
+        hideKeyboard()
+        val isHome = page == Page.HOME
+        binding.scrollHome.isVisible = isHome
+        binding.pageContainer.isVisible = !isHome
+        binding.pagePrinter.isVisible = page == Page.PRINTER
+        binding.sectionReceipt.root.isVisible = page == Page.RECEIPT
+        binding.sectionProducts.root.isVisible = page == Page.PRODUCTS
+        binding.sectionCustomers.root.isVisible = page == Page.CUSTOMERS
+        binding.sectionHistory.root.isVisible = page == Page.HISTORY || page == Page.REPORT
+        binding.sectionTelegram.root.isVisible = page == Page.TELEGRAM
+        binding.sectionText.root.isVisible = page == Page.TEXT
+        binding.sectionImage.root.isVisible = page == Page.IMAGE
+        binding.sectionCode.root.isVisible = page == Page.CODE
+        binding.sectionChrome.root.isVisible = page == Page.CHROME
+        binding.sectionMore.root.isVisible = page == Page.MORE
+        binding.sectionDocument.root.isVisible = page == Page.DOCUMENT
+
+        if (!isHome) {
+            val canGoBack = pageStack.size > 1
+            binding.btnBack.isVisible = canGoBack
+            binding.spaceTitleStart.isVisible = !canGoBack
+            binding.txtPageTitle.text = pageTitle(page)
+            val subtitle = pageSubtitle(page)
+            binding.txtPageSubtitle.text = subtitle
+            binding.txtPageSubtitle.isVisible = subtitle != null
+            binding.chipTopPrinter.isVisible = page != Page.PRINTER
+            binding.scrollView.scrollTo(0, 0)
+        }
+
+        when (page) {
+            Page.HOME -> {
+                binding.scrollHome.scrollTo(0, 0)
+                refreshHome()
+            }
+            Page.HISTORY, Page.REPORT -> {
+                binding.sectionHistory.groupHistory.isVisible = page == Page.HISTORY
+                binding.sectionHistory.groupReport.isVisible = page == Page.REPORT
+                refreshHistory()
+            }
+            Page.TELEGRAM -> updateTelegramUi()
+            Page.CUSTOMERS -> refreshCustomers()
+            else -> {}
+        }
+
+        // Menu bawah mengikuti halaman utama yang sedang dibuka.
+        val navId = navIdFor(pageStack.firstOrNull() ?: Page.HOME)
+        if (binding.bottomNav.selectedItemId != navId) {
+            syncingNav = true
+            binding.bottomNav.selectedItemId = navId
+            syncingNav = false
+        }
+    }
+
+    private fun hideKeyboard() {
+        val view = currentFocus ?: return
+        view.clearFocus()
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    /** Memilih periode rekap (dipakai saat kartu "Penjualan Hari Ini" ditekan). */
+    private fun setHistoryPeriod(kind: PeriodKind) {
+        if (kind == PeriodKind.CUSTOM) return
+        historyKind = kind
+        binding.sectionHistory.chipGroupPeriod.check(chipIdFor(kind))
+    }
+
+    // ---------- Beranda ----------
+
+    private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+        in 4..10 -> "Selamat pagi!"
+        in 11..14 -> "Selamat siang!"
+        in 15..17 -> "Selamat sore!"
+        else -> "Selamat malam!"
+    }
+
+    private fun refreshHome() {
+        val h = binding.sectionHome
+        saveReceiptSettings()
+        h.txtGreeting.text = greeting()
+        h.txtHomeStore.text = prefs.storeName.trim().ifBlank { "Toko Saya" }
+        updatePrinterBadges()
+
+        homeJob?.cancel()
+        homeJob = lifecycleScope.launch {
+            val all = withContext(Dispatchers.IO) { runCatching { saleStore.all() }.getOrNull() }
+                ?: return@launch
+            val today = SalesRecap.filter(
+                all, Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
+            )
+            val recap = SalesRecap.summarize(today)
+            h.txtHomeSales.text = "Rp ${ReceiptFormatter.rupiah(recap.revenue)}"
+            h.txtHomeTxCount.text = "${recap.transactions} Transaksi"
+
+            h.recentContainer.removeAllViews()
+            val recent = all.sortedByDescending { it.time }.take(RECENT_ROWS)
+            val timeFormat = SimpleDateFormat("d MMM yyyy, HH:mm", localeId)
+            recent.forEachIndexed { index, sale ->
+                if (index > 0) {
+                    val divider = View(this@MainActivity)
+                    divider.setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider))
+                    val lp = android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+                    )
+                    lp.marginStart = dp(72)
+                    lp.marginEnd = dp(16)
+                    h.recentContainer.addView(divider, lp)
+                }
+                val row = ItemRecentRowBinding.inflate(layoutInflater, h.recentContainer, false)
+                row.txtRecentTitle.text = if (sale.customerName.isBlank()) "No. ${sale.receiptNo}"
+                else "${sale.customerName} · No. ${sale.receiptNo}"
+                row.txtRecentTime.text = "${timeFormat.format(Date(sale.time))} · ${sale.qty} barang"
+                row.txtRecentTotal.text = "Rp ${ReceiptFormatter.rupiah(sale.total)}"
+                row.root.setOnClickListener { showSaleDetail(sale) }
+                h.recentContainer.addView(row.root)
+            }
+            h.txtRecentEmpty.isVisible = recent.isEmpty()
+        }
+    }
+
+    /** Membuka tautan kontak resmi Fatih melalui aplikasi yang tersedia atau browser. */
+    private fun openContactLink(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            toast("Tidak ada aplikasi untuk membuka tautan ini")
+        } catch (e: Exception) {
+            toast("Tautan tidak dapat dibuka: ${e.message}")
+        }
+    }
+
+    /** Status printer di Beranda, bilah judul, dan halaman Lainnya. */
+    private fun updatePrinterBadges() {
+        val h = binding.sectionHome
+        val connected = PrinterConnection.isConnected
+        val problem: String? = when {
+            connected -> null
+            bluetoothAdapter == null -> "Tidak ada Bluetooth"
+            !hasBluetoothPermission() -> "Perlu izin Bluetooth"
+            bluetoothAdapter?.isEnabled != true -> "Bluetooth mati"
+            pairedDevices.isEmpty() -> "Belum ada printer"
+            else -> null
+        }
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val offColor = ContextCompat.getColor(this, R.color.status_off)
+        val errorColor = ContextCompat.getColor(this, R.color.status_error)
+        val chosen = if (connected) PrinterConnection.deviceName else selectedDeviceName()
+
+        val statusText: String
+        val color: Int
+        when {
+            connected -> {
+                statusText = "Terhubung"
+                color = okColor
+                h.pillHomePrinter.setBackgroundResource(R.drawable.bg_pill_ok)
+                h.imgHomePrinterStatus.setImageResource(R.drawable.ic_status_ok)
+                h.imgHomePrinterStatus.clearColorFilter()
+            }
+            problem != null -> {
+                statusText = problem
+                color = errorColor
+                h.pillHomePrinter.setBackgroundResource(R.drawable.bg_pill_error)
+                h.imgHomePrinterStatus.setImageResource(R.drawable.ic_status_off)
+                h.imgHomePrinterStatus.setColorFilter(errorColor)
+            }
+            else -> {
+                statusText = "Belum terhubung"
+                color = offColor
+                h.pillHomePrinter.setBackgroundResource(R.drawable.bg_pill_off)
+                h.imgHomePrinterStatus.setImageResource(R.drawable.ic_status_off)
+                h.imgHomePrinterStatus.clearColorFilter()
+            }
+        }
+        h.txtHomePrinterStatus.text = statusText
+        h.txtHomePrinterStatus.setTextColor(color)
+        h.txtHomePrinterName.text = when {
+            connected -> chosen.orEmpty()
+            problem != null -> "Ketuk untuk mengatur printer"
+            chosen != null -> "$chosen · tersambung otomatis saat mencetak"
+            else -> "Ketuk untuk memilih printer"
+        }
+        h.txtHomePrinterName.isVisible = h.txtHomePrinterName.text.isNotBlank()
+
+        binding.txtTopPrinter.text = if (connected) "Terhubung" else "Printer"
+        binding.imgTopPrinterDot.setColorFilter(if (connected) okColor else if (problem != null) errorColor else 0xFFB9C3DA.toInt())
+        binding.sectionMore.txtMorePrinter.text = when {
+            connected -> "Terhubung: $chosen"
+            problem != null -> problem
+            chosen != null -> "Dipilih: $chosen"
+            else -> "Belum dipilih"
+        }
+    }
+
+    // ---------- Halaman Struk (Transaksi) ----------
+
+    private fun setupReceipt() {
+        val r = binding.sectionReceipt
+        r.inputStoreName.setText(prefs.storeName)
+        r.inputStoreInfo.setText(prefs.storeInfo)
+        r.inputCashier.setText(prefs.cashier)
+        r.inputFooter.setText(prefs.footer)
+        r.inputReceiptQr.setText(prefs.receiptQr)
+        r.checkPrintLogo.isChecked = prefs.printLogo
+        r.checkPrintQr.isChecked = prefs.printQr
+        r.layoutReceiptQr.isVisible = prefs.printQr
+
+        r.btnPickCustomer.setOnClickListener { showCustomerPicker() }
+        r.btnClearCustomer.setOnClickListener { setCurrentCustomer(null) }
+        r.btnPickProduct.setOnClickListener { showProductPicker() }
+        r.btnScanToCart.setOnClickListener { scanToCart() }
+        r.btnAddItem.setOnClickListener { addItemFromInputs() }
+        r.inputItemPrice.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                addItemFromInputs()
+                true
+            } else {
+                false
+            }
+        }
+        r.inputPaid.doAfterTextChanged {
+            updateTotals()
+            updateSaleStatus()
+        }
+        r.checkPrintQr.setOnCheckedChangeListener { _, checked -> r.layoutReceiptQr.isVisible = checked }
+
+        r.btnPreviewReceipt.setOnClickListener { showReceiptPreview() }
+        r.btnPrintReceipt.setOnClickListener { printReceipt() }
+        r.btnSaveSale.setOnClickListener {
+            val data = buildReceiptData()
+            if (validateReceipt(data)) {
+                guardSavedSaleChange {
+                    val pdf = createReceiptPdf(data)
+                    pendingReceiptPdf = pdf
+                    pendingReceiptData = data
+                    pendingReceiptPdfName = "Struk-${data.receiptNo}.pdf"
+                    saveReceiptPdfLauncher.launch(pendingReceiptPdfName)
+                }
+            }
+        }
+        r.btnClearItems.setOnClickListener {
+            if (items.isEmpty()) {
+                r.inputPaid.setText("")
+                return@setOnClickListener
+            }
+            if (isCartSaved()) {
+                startNewTransaction()
+                return@setOnClickListener
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Mulai transaksi baru?")
+                .setMessage("Daftar barang ini belum dicetak / disimpan ke Riwayat. Kosongkan saja?")
+                .setPositiveButton("Kosongkan") { _, _ -> startNewTransaction() }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+        r.btnRemoveLogo.setOnClickListener {
+            ImageUtils.deleteLogo(this)
+            logo = null
+            updateLogoInfo()
+            toast("Logo dihapus")
+        }
+
+        logo = try {
+            ImageUtils.loadLogo(this)
+        } catch (e: Exception) {
+            null
+        }
+        updateLogoInfo()
+        updateCustomerUi()
+        renderItems()
+    }
+
+    private fun addItemFromInputs() {
+        val r = binding.sectionReceipt
+        val name = r.inputItemName.text?.toString()?.trim().orEmpty()
+        val qty = r.inputItemQty.text?.toString()?.trim()?.toIntOrNull() ?: 1
+        val price = parseNumber(r.inputItemPrice.text?.toString())
+
+        if (name.isEmpty()) {
+            r.inputItemName.error = "Isi nama barang"
+            r.inputItemName.requestFocus()
+            return
+        }
+        if (qty <= 0) {
+            r.inputItemQty.error = "Minimal 1"
+            return
+        }
+        if (price == null) {
+            r.inputItemPrice.error = "Isi harga"
+            r.inputItemPrice.requestFocus()
+            return
+        }
+
+        CartOps.add(items, name, price, qty)
+        r.inputItemName.setText("")
+        r.inputItemQty.setText("1")
+        r.inputItemPrice.setText("")
+        r.inputItemName.requestFocus()
+        renderItems()
+    }
+
+    private fun renderItems() {
+        val r = binding.sectionReceipt
+        r.itemsContainer.removeAllViews()
+        items.forEachIndexed { index, item ->
+            val row = ItemReceiptRowBinding.inflate(layoutInflater, r.itemsContainer, false)
+            row.txtItemName.text = item.name
+            val stockProduct = productOf(item)
+            val stockNote = if (stockProduct != null && stockProduct.trackStock && item.qty > availableStock(stockProduct)) {
+                " • ⚠ stok ${availableStock(stockProduct).coerceAtLeast(0)}"
+            } else {
+                ""
+            }
+            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / pcs$stockNote"
+            row.txtItemSubtotal.text = "Rp ${ReceiptFormatter.rupiah(item.subtotal)}"
+            row.txtItemQty.text = item.qty.toString()
+            row.btnItemMinus.setOnClickListener {
+                CartOps.changeQty(items, index, -1)
+                renderItems()
+            }
+            row.btnItemPlus.setOnClickListener {
+                withStockCheck(item, item.qty + 1) {
+                    CartOps.changeQty(items, index, 1)
+                    renderItems()
+                }
+            }
+            row.txtItemQty.setOnClickListener { askQuantity(index) }
+            row.btnRemoveItem.setOnClickListener {
+                if (index < items.size) items.removeAt(index)
+                renderItems()
+            }
+            r.itemsContainer.addView(row.root)
+        }
+        r.txtEmptyItems.isVisible = items.isEmpty()
+        if (items.isEmpty()) {
+            currentSale = null
+            currentSaleKey = null
+        }
+        updateTotals()
+        updateSaleStatus()
+    }
+
+    private fun updateTotals() {
+        val r = binding.sectionReceipt
+        val total = items.sumOf { it.subtotal }
+        val count = CartOps.totalQty(items)
+        r.txtTotalLabel.text = if (count > 0) "Total belanja · $count barang" else "Total belanja"
+        r.txtTotal.text = "Rp ${ReceiptFormatter.rupiah(total)}"
+        val paid = parseNumber(r.inputPaid.text?.toString())
+        r.txtChange.text = when {
+            paid == null -> "Kembalian: -"
+            paid < total -> "Uang bayar kurang Rp ${ReceiptFormatter.rupiah(total - paid)}"
+            else -> "Kembalian: Rp ${ReceiptFormatter.rupiah(paid - total)}"
+        }
+    }
+
+    /** Mengatur jumlah barang di keranjang (0 = dihapus). Barang baru ditambahkan bila belum ada. */
+    private fun setCartQty(name: String, price: Long, qty: Int, cost: Long, productId: Long = 0L) {
+        val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId }
+        if (index >= 0) {
+            CartOps.setQty(items, index, qty)
+        } else if (qty > 0) {
+            CartOps.add(items, name, price, qty, cost, productId)
+        }
+    }
+
+    /** Ketuk angka jumlah di daftar barang → ketik jumlah langsung. */
+    private fun askQuantity(index: Int) {
+        val item = items.getOrNull(index) ?: return
+        askNumber("Jumlah ${item.name}", item.qty) { qty ->
+            withStockCheck(item, qty) {
+                setCartQty(item.name, item.price, qty, item.cost, item.productId)
+                renderItems()
+            }
+        }
+    }
+
+    private fun askNumber(
+        title: String,
+        initial: Int,
+        message: String = "Isi 0 untuk menghapus barang dari daftar.",
+        onResult: (Int) -> Unit
+    ) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(5))
+            setText(initial.toString())
+            selectAll()
+        }
+        val pad = dp(24)
+        val container = FrameLayout(this).apply {
+            setPadding(pad, dp(8), pad, 0)
+            addView(input)
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setView(container)
+            .setPositiveButton("OK") { _, _ ->
+                val value = input.text?.toString()?.trim()?.toIntOrNull()
+                if (value != null) onResult(value)
+            }
+            .setNegativeButton("Batal", null)
+            .create()
+        input.setOnEditorActionListener { _, _, _ ->
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.performClick()
+            true
+        }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
+        input.requestFocus()
+    }
+
+    /** Pilih produk dari daftar: ketuk = tambah 1, tekan lama = ketik jumlah. */
+    private fun showProductPicker() {
+        if (products.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Belum ada produk")
+                .setMessage(
+                    "Masukkan dulu produk toko di menu Produk. Setelah itu, saat ada pembeli " +
+                        "cukup pilih produknya di sini tanpa mengetik lagi."
+                )
+                .setPositiveButton("Buka Produk") { _, _ -> selectRoot(Page.PRODUCTS) }
+                .setNegativeButton("Nanti", null)
+                .show()
+            return
+        }
+
+        val pkb = DialogProductPickerBinding.inflate(layoutInflater)
+        var shown: List<Product> = emptyList()
+        val adapter = object : ArrayAdapter<Product>(this, R.layout.row_product_picker, mutableListOf()) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val view = convertView ?: layoutInflater.inflate(R.layout.row_product_picker, parent, false)
+                val p = getItem(position)
+                if (p != null) {
+                    val inCart = CartOps.qtyOf(items, p.name, p.price, p.id)
+                    val remaining = (availableStock(p) - inCart).coerceAtLeast(0)
+                    val name = view.findViewById<TextView>(R.id.txtPickerProductName)
+                    val price = view.findViewById<TextView>(R.id.txtPickerProductPrice)
+                    val stock = view.findViewById<TextView>(R.id.txtPickerProductStock)
+                    val cart = view.findViewById<TextView>(R.id.txtPickerProductCart)
+                    name.text = p.name
+                    price.text = "Rp ${ReceiptFormatter.rupiah(p.price)}"
+                    stock.text = if (p.trackStock) "Stok: $remaining" else "Stok tidak dibatasi"
+                    stock.visibility = View.VISIBLE
+                    cart.text = if (inCart > 0) "Di keranjang: ×$inCart" else ""
+                    cart.visibility = if (inCart > 0) View.VISIBLE else View.GONE
+                    val low = p.trackStock && remaining <= StockOps.LOW_STOCK
+                    stock.setTextColor(ContextCompat.getColor(this@MainActivity,
+                        if (low) R.color.status_error else R.color.text_secondary))
+                    view.alpha = 1f
+                }
+                return view
+            }
+        }
+        pkb.listPicker.adapter = adapter
+
+        fun refresh() {
+            shown = ProductSearch.filter(products, pkb.inputPickerSearch.text?.toString().orEmpty())
+            adapter.clear()
+            adapter.addAll(shown)
+            pkb.txtPickerEmpty.isVisible = shown.isEmpty()
+            val count = CartOps.totalQty(items)
+            pkb.txtPickerInfo.text = if (count == 0) {
+                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah"
+            } else {
+                "Keranjang: $count barang  •  Total Rp ${ReceiptFormatter.rupiah(items.sumOf { it.subtotal })}"
+            }
+        }
+
+        pkb.listPicker.setOnItemClickListener { _, _, position, _ ->
+            val p = shown.getOrNull(position) ?: return@setOnItemClickListener
+            val current = CartOps.qtyOf(items, p.name, p.price, p.id)
+            withStockCheck(p, current, current + 1) {
+                CartOps.add(items, p.name, p.price, 1, p.cost, p.id)
+                renderItems()
+                refresh()
+            }
+        }
+        pkb.listPicker.setOnItemLongClickListener { _, _, position, _ ->
+            val p = shown.getOrNull(position) ?: return@setOnItemLongClickListener false
+            val current = CartOps.qtyOf(items, p.name, p.price, p.id)
+            askNumber("Jumlah ${p.name}", if (current > 0) current else 1) { qty ->
+                withStockCheck(p, current, qty) {
+                    setCartQty(p.name, p.price, qty, p.cost, p.id)
+                    renderItems()
+                    refresh()
+                }
+            }
+            true
+        }
+        pkb.inputPickerSearch.doAfterTextChanged { refresh() }
+        refresh()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pilih produk")
+            .setView(pkb.root)
+            .setPositiveButton("Selesai", null)
+            .show()
+    }
+
+    /** Scan barcode barang dengan kamera HP lalu masukkan ke daftar belanja. */
+    private fun scanToCart() {
+        startScan("Arahkan kamera ke barcode barang") { code ->
+            val product = ProductSearch.findByBarcode(products, code)
+            if (product != null) {
+                addScannedToCart(product)
+            } else {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Barcode belum terdaftar")
+                    .setMessage("Barcode $code belum ada di daftar produk.\nDaftarkan sebagai produk baru sekarang?")
+                    .setPositiveButton("Daftarkan") { _, _ ->
+                        showProductDialog(null, code) { saved -> addScannedToCart(saved) }
+                    }
+                    .setNegativeButton("Batal", null)
+                    .show()
+            }
+        }
+    }
+
+    private fun addScannedToCart(product: Product) {
+        val current = CartOps.qtyOf(items, product.name, product.price, product.id)
+        withStockCheck(product, current, current + 1) {
+            val qty = CartOps.add(items, product.name, product.price, 1, product.cost, product.id)
+            renderItems()
+            Snackbar.make(binding.root, "${product.name} ditambahkan (jumlah: $qty)", Snackbar.LENGTH_LONG)
+                .setAction("Scan lagi") { scanToCart() }
+                .show()
+        }
+    }
+
+    // ---------- Scan barcode (kamera HP) ----------
+
+    private fun startScan(prompt: String, onResult: (String) -> Unit) {
+        val options = ScanOptions()
+            .setPrompt("$prompt\nTombol volume atas = senter nyala, bawah = mati")
+            .setBeepEnabled(true)
+            .setOrientationLocked(false)
+        scanCallback = onResult
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            launchScanner(options)
+        } else {
+            pendingScanOptions = options
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchScanner(options: ScanOptions) {
+        try {
+            scanLauncher.launch(options)
+        } catch (e: Exception) {
+            scanCallback = null
+            showError("Kamera tidak bisa dibuka: ${e.message}")
+        }
+    }
+
+    // ---------- Halaman Produk ----------
+
+    private fun setupProducts() {
+        val pr = binding.sectionProducts
+        pr.btnAddProduct.setOnClickListener { showProductDialog(null) }
+        pr.btnScanProduct.setOnClickListener {
+            startScan("Scan barcode produk yang mau didaftarkan") { code ->
+                val existing = ProductSearch.findByBarcode(products, code)
+                if (existing != null) {
+                    toast("Produk ini sudah terdaftar: ${existing.name}")
+                    showProductDialog(existing)
+                } else {
+                    showProductDialog(null, code)
+                }
+            }
+        }
+        pr.inputProductSearch.doAfterTextChanged { renderProducts() }
+        renderProducts()
+    }
+
+    private fun renderProducts() {
+        val pr = binding.sectionProducts
+        val query = pr.inputProductSearch.text?.toString().orEmpty()
+        val found = ProductSearch.filter(products, query)
+        pr.productsContainer.removeAllViews()
+        found.take(MAX_PRODUCT_ROWS).forEach { p ->
+            val prow = ItemProductRowBinding.inflate(layoutInflater, pr.productsContainer, false)
+            prow.txtProductName.text = p.name
+            val costInfo = if (p.hasCost) {
+                val profit = p.profitPerUnit
+                val profitText = if (profit >= 0) "untung Rp ${ReceiptFormatter.rupiah(profit)}"
+                else "RUGI Rp ${ReceiptFormatter.rupiah(-profit)}"
+                "Modal Rp ${ReceiptFormatter.rupiah(p.cost)} • $profitText"
+            } else {
+                "Modal belum diisi"
+            }
+            val barcodeInfo = if (p.barcode.isEmpty()) "Tanpa barcode" else "Barcode: ${p.barcode}"
+            val stockText = StockOps.label(p)
+            prow.txtProductInfo.text = if (stockText.isEmpty()) "$costInfo\n$barcodeInfo" else "$costInfo\n$barcodeInfo\n$stockText"
+            if (StockOps.isLow(p)) {
+                val alertRed = android.graphics.Color.rgb(198, 40, 40)
+                prow.txtProductName.setTextColor(alertRed)
+                prow.txtProductInfo.setTextColor(alertRed)
+                prow.txtProductPrice.setTextColor(alertRed)
+                prow.imgRowIcon.setColorFilter(alertRed)
+            }
+            prow.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(p.price)}"
+            prow.root.setOnClickListener { showProductDialog(p) }
+            prow.root.setOnLongClickListener {
+                showRestockDialog(p)
+                true
+            }
+            pr.productsContainer.addView(prow.root)
+        }
+
+        var countText = if (query.isBlank()) "${products.size} produk" else "${found.size} dari ${products.size} produk"
+        val lowCount = products.count { StockOps.isLow(it) }
+        if (lowCount > 0) countText += " • $lowCount stok menipis/habis"
+        if (found.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
+        pr.txtProductCount.text = countText
+
+        pr.txtEmptyProducts.isVisible = found.isEmpty()
+        pr.txtEmptyProducts.text = if (products.isEmpty()) {
+            "Belum ada produk.\nTekan \"+ Tambah produk\" atau scan barcode barang untuk mulai."
+        } else {
+            "Produk tidak ditemukan."
+        }
+    }
+
+    /** Dialog tambah / ubah produk. [onSaved] dipanggil setelah produk tersimpan. */
+    private fun showProductDialog(
+        existing: Product?,
+        prefillBarcode: String? = null,
+        onSaved: ((Product) -> Unit)? = null
+    ) {
+        val pdb = DialogProductBinding.inflate(layoutInflater)
+        if (existing != null) {
+            pdb.inputProductName.setText(existing.name)
+            pdb.inputProductPrice.setText(existing.price.toString())
+            if (existing.hasCost) pdb.inputProductCost.setText(existing.cost.toString())
+            pdb.inputProductBarcode.setText(existing.barcode)
+        }
+        val profitHint = pdb.txtProductProfit.text
+        fun updateProfit() {
+            val price = parseNumber(pdb.inputProductPrice.text?.toString())
+            val cost = parseNumber(pdb.inputProductCost.text?.toString())
+            pdb.txtProductProfit.text = when {
+                price == null || cost == null || cost == 0L -> profitHint
+                price >= cost -> "Untung per pcs: Rp ${ReceiptFormatter.rupiah(price - cost)}"
+                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per pcs)"
+            }
+        }
+        pdb.inputProductPrice.doAfterTextChanged { updateProfit() }
+        pdb.inputProductCost.doAfterTextChanged { updateProfit() }
+        updateProfit()
+        if (!prefillBarcode.isNullOrEmpty()) pdb.inputProductBarcode.setText(prefillBarcode)
+        pdb.checkTrackStock.isChecked = existing?.trackStock == true
+        if (existing != null && existing.trackStock) {
+            pdb.inputProductStock.setText(existing.stock.coerceAtLeast(0).toString())
+        }
+        fun updateStockUi() {
+            val on = pdb.checkTrackStock.isChecked
+            pdb.layoutProductStock.isVisible = on
+            pdb.txtProductStockHint.isVisible = on
+        }
+        pdb.checkTrackStock.setOnCheckedChangeListener { _, _ -> updateStockUi() }
+        updateStockUi()
+        pdb.layoutProductBarcode.setEndIconOnClickListener {
+            startScan("Scan barcode produk") { code ->
+                pdb.inputProductBarcode.setText(code)
+                pdb.inputProductBarcode.error = null
+            }
+        }
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) "Tambah produk" else "Ubah produk")
+            .setView(pdb.root)
+            .setPositiveButton("Simpan", null)  // diatur di bawah agar dialog tidak tertutup bila isian salah
+            .setNegativeButton("Batal", null)
+        if (existing != null) builder.setNeutralButton("Hapus", null)
+        val dialog = builder.create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val name = pdb.inputProductName.text?.toString()?.trim().orEmpty()
+                val price = parseNumber(pdb.inputProductPrice.text?.toString())
+                val cost = parseNumber(pdb.inputProductCost.text?.toString()) ?: 0L
+                val barcode = pdb.inputProductBarcode.text?.toString()?.trim().orEmpty()
+                val track = pdb.checkTrackStock.isChecked
+                val stock = if (track) {
+                    (parseNumber(pdb.inputProductStock.text?.toString()) ?: 0L).coerceIn(0L, 999_999L).toInt()
+                } else {
+                    0
+                }
+
+                if (name.isEmpty()) {
+                    pdb.inputProductName.error = "Isi nama produk"
+                    pdb.inputProductName.requestFocus()
+                    return@setOnClickListener
+                }
+                if (price == null) {
+                    pdb.inputProductPrice.error = "Isi harga jual"
+                    pdb.inputProductPrice.requestFocus()
+                    return@setOnClickListener
+                }
+                val owner = ProductList.barcodeOwner(products, barcode, existing?.id)
+                if (owner != null) {
+                    pdb.inputProductBarcode.error = "Barcode sudah dipakai: ${owner.name}"
+                    return@setOnClickListener
+                }
+
+                val saved = try {
+                    productStore.save(Product(existing?.id ?: 0L, name, price, barcode, cost, track, stock))
+                } catch (e: Exception) {
+                    showError("Gagal menyimpan produk: ${e.message}")
+                    return@setOnClickListener
+                }
+                products = productStore.all()
+                renderProducts()
+                LocalBackup.autoBackup(this)
+                dialog.dismiss()
+                toast(if (existing == null) "Produk disimpan" else "Produk diperbarui")
+                onSaved?.invoke(saved)
+            }
+
+            if (existing != null) {
+                dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+                    MaterialAlertDialogBuilder(this)
+                        .setMessage("Hapus produk \"${existing.name}\" dari daftar?")
+                        .setPositiveButton("Hapus") { _, _ ->
+                            try {
+                                productStore.delete(existing.id)
+                            } catch (e: Exception) {
+                                showError("Gagal menghapus produk: ${e.message}")
+                                return@setPositiveButton
+                            }
+                            products = productStore.all()
+                            renderProducts()
+                            dialog.dismiss()
+                            toast("Produk dihapus")
+                        }
+                        .setNegativeButton("Batal", null)
+                        .show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    // ---------- Stok produk ----------
+
+    /** Produk di daftar untuk barang belanja ini (null = barang manual atau produknya sudah dihapus). */
+    private fun productOf(item: ReceiptItem): Product? =
+        if (item.productId > 0L) products.firstOrNull { it.id == item.productId } else null
+
+    /**
+     * Stok yang masih bisa dijual untuk [p]. Jika keranjang ini sudah tersimpan di Riwayat,
+     * stoknya sudah dikurangi, jadi jumlah di transaksi itu dihitung kembali.
+     */
+    private fun availableStock(p: Product): Int {
+        val reserved = currentSale?.let { StockOps.qtyByProduct(it.items)[p.id] } ?: 0
+        return p.stock + reserved
+    }
+
+    /**
+     * Menjalankan [proceed]. Jika jumlah belanja baru melewati stok, tanya dulu
+     * (hanya saat pertama kali melewati, bukan setiap kali tombol + ditekan).
+     */
+    private fun withStockCheck(p: Product, currentQty: Int, wantedQty: Int, proceed: () -> Unit) {
+        val fresh = products.firstOrNull { it.id == p.id } ?: p
+        val available = availableStock(fresh)
+        val exceeds = fresh.trackStock && wantedQty > available && wantedQty > currentQty && currentQty <= available
+        if (!exceeds) {
+            proceed()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Stok tidak cukup")
+            .setMessage(
+                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)}, sedangkan jumlah belanja menjadi $wantedQty.\n\n" +
+                    "Tetap tambahkan? (stok di Produk bisa disetel ulang kapan saja)"
+            )
+            .setPositiveButton("Tetap tambahkan") { _, _ -> proceed() }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun withStockCheck(item: ReceiptItem, wantedQty: Int, proceed: () -> Unit) {
+        val p = productOf(item)
+        if (p == null) proceed() else withStockCheck(p, item.qty, wantedQty, proceed)
+    }
+
+    /** Tekan lama produk = tambah stok masuk. */
+    private fun showRestockDialog(p: Product) {
+        if (!p.trackStock) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Stok belum dihitung")
+                .setMessage(
+                    "Stok ${p.name} belum dihitung. Buka Ubah produk, centang \"Hitung stok produk ini\", " +
+                        "lalu isi stok awalnya."
+                )
+                .setPositiveButton("Ubah produk") { _, _ -> showProductDialog(p) }
+                .setNegativeButton("Batal", null)
+                .show()
+            return
+        }
+        askNumber("Tambah stok ${p.name}", 1, "Stok sekarang: ${p.stock}. Isi jumlah barang yang baru masuk.") { qty ->
+            if (qty <= 0) return@askNumber
+            try {
+                val before = productStore.all().firstOrNull { it.id == p.id }?.stock ?: p.stock
+                productStore.adjustStock(mapOf(p.id to qty))
+                val after = productStore.all().firstOrNull { it.id == p.id }?.stock ?: (before + qty)
+                runCatching { stockMovementStore.add(p.id, p.name, "Stok masuk", qty, before, after, "Tambah stok manual / barcode") }
+                LocalBackup.autoBackup(this)
+            } catch (e: Exception) {
+                showError("Gagal menambah stok: ${e.message}")
+                return@askNumber
+            }
+            products = productStore.all()
+            renderProducts()
+            val now = products.firstOrNull { it.id == p.id }?.stock ?: (p.stock + qty)
+            toast("Stok ${p.name} sekarang $now")
+        }
+    }
+
+    // ---------- Pelanggan ----------
+
+    private fun setupCustomers() {
+        val c = binding.sectionCustomers
+        c.btnAddCustomer.setOnClickListener { showCustomerDialog(null) }
+        c.inputCustomerSearch.doAfterTextChanged { renderCustomers() }
+        renderCustomers()
+    }
+
+    /** Menghitung ulang jumlah & total belanja tiap pelanggan dari Riwayat, lalu menampilkan daftar. */
+    private fun refreshCustomers() {
+        renderCustomers()
+        customersJob?.cancel()
+        customersJob = lifecycleScope.launch {
+            val stats = withContext(Dispatchers.IO) {
+                runCatching { CustomerStatsCalc.of(saleStore.all()) }.getOrNull()
+            } ?: return@launch
+            customerStats = stats
+            renderCustomers()
+        }
+    }
+
+    private fun customerInitial(name: String): String =
+        name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
+
+    private fun renderCustomers() {
+        val c = binding.sectionCustomers
+        val query = c.inputCustomerSearch.text?.toString().orEmpty()
+        val found = CustomerSearch.filter(customers, query)
+        c.customersContainer.removeAllViews()
+        found.take(MAX_CUSTOMER_ROWS).forEachIndexed { index, cu ->
+            if (index > 0) {
+                val divider = View(this)
+                divider.setBackgroundColor(ContextCompat.getColor(this, R.color.divider))
+                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
+                lp.marginStart = dp(66)
+                lp.marginEnd = dp(16)
+                c.customersContainer.addView(divider, lp)
+            }
+            val row = ItemCustomerRowBinding.inflate(layoutInflater, c.customersContainer, false)
+            row.txtCustomerInitial.text = customerInitial(cu.name)
+            row.txtCustomerName.text = cu.name
+            val stat = customerStats[cu.id]
+            val info = mutableListOf<String>()
+            if (cu.phone.isNotBlank()) info += cu.phone
+            info += if (stat == null) "Belum pernah belanja"
+            else "${stat.transactions}x belanja • Rp ${ReceiptFormatter.rupiah(stat.total)}"
+            row.txtCustomerInfo.text = info.joinToString(" • ")
+            row.root.setOnClickListener { startShoppingFor(cu) }
+            row.btnEditCustomer.setOnClickListener { showCustomerDialog(cu) }
+            c.customersContainer.addView(row.root)
+        }
+
+        var countText = if (query.isBlank()) "${customers.size} pelanggan" else "${found.size} dari ${customers.size} pelanggan"
+        if (found.size > MAX_CUSTOMER_ROWS) countText += " (tampil $MAX_CUSTOMER_ROWS, pakai pencarian)"
+        c.txtCustomerCount.text = countText
+        c.txtEmptyCustomers.isVisible = found.isEmpty()
+        c.txtEmptyCustomers.text = if (customers.isEmpty()) {
+            "Belum ada pelanggan.\nTekan \"Tambah pelanggan\" untuk mulai."
+        } else {
+            "Pelanggan tidak ditemukan."
+        }
+    }
+
+    /** Ketuk nama pelanggan → langsung ke menu Transaksi atas nama pelanggan itu. */
+    private fun startShoppingFor(customer: Customer) {
+        fun go() {
+            setCurrentCustomer(customer)
+            selectRoot(Page.RECEIPT)
+        }
+        when {
+            items.isEmpty() -> go()
+            currentCustomer?.id == customer.id -> go()
+            isCartSaved() -> {
+                startNewTransaction()
+                go()
+            }
+            else -> MaterialAlertDialogBuilder(this)
+                .setTitle("Ada belanjaan yang belum disimpan")
+                .setMessage(
+                    "Daftar belanja saat ini (${CartOps.totalQty(items)} barang) belum dicetak atau disimpan. " +
+                        "Pakai daftar ini untuk ${customer.name}, atau mulai transaksi baru?"
+                )
+                .setPositiveButton("Pakai daftar ini") { _, _ -> go() }
+                .setNegativeButton("Mulai baru") { _, _ ->
+                    startNewTransaction()
+                    go()
+                }
+                .setNeutralButton("Batal", null)
+                .show()
+        }
+    }
+
+    private fun setCurrentCustomer(customer: Customer?) {
+        currentCustomer = customer
+        updateCustomerUi()
+        updateSaleStatus()
+    }
+
+    private fun updateCustomerUi() {
+        val r = binding.sectionReceipt
+        val cu = currentCustomer
+        r.txtReceiptCustomer.text = cu?.name ?: "Pelanggan umum (tanpa nama)"
+        r.btnClearCustomer.isVisible = cu != null
+        r.btnPickCustomer.text = if (cu == null) "Pilih" else "Ganti"
+    }
+
+    /** Memilih pelanggan dari halaman Transaksi. */
+    private fun showCustomerPicker() {
+        if (customers.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Belum ada pelanggan")
+                .setMessage("Tambahkan pelanggan dulu, lalu pilih namanya di sini setiap kali ia berbelanja.")
+                .setPositiveButton("Tambah pelanggan") { _, _ ->
+                    showCustomerDialog(null) { saved -> setCurrentCustomer(saved) }
+                }
+                .setNegativeButton("Nanti", null)
+                .show()
+            return
+        }
+
+        val pkb = DialogCustomerPickerBinding.inflate(layoutInflater)
+        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, mutableListOf())
+        pkb.listCustomerPicker.adapter = adapter
+        var shown: List<Customer> = emptyList()
+
+        fun refresh() {
+            shown = CustomerSearch.filter(customers, pkb.inputCustomerPickerSearch.text?.toString().orEmpty())
+            adapter.clear()
+            adapter.addAll(shown.map { cu -> if (cu.phone.isBlank()) cu.name else "${cu.name} — ${cu.phone}" })
+            pkb.txtCustomerPickerEmpty.isVisible = shown.isEmpty()
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Pilih pelanggan")
+            .setView(pkb.root)
+            .setNeutralButton("Pelanggan baru") { _, _ ->
+                showCustomerDialog(null) { saved -> setCurrentCustomer(saved) }
+            }
+            .setNegativeButton("Batal", null)
+            .create()
+        pkb.listCustomerPicker.setOnItemClickListener { _, _, position, _ ->
+            val picked = shown.getOrNull(position) ?: return@setOnItemClickListener
+            setCurrentCustomer(picked)
+            dialog.dismiss()
+        }
+        pkb.inputCustomerPickerSearch.doAfterTextChanged { refresh() }
+        refresh()
+        dialog.show()
+    }
+
+    /** Dialog tambah / ubah pelanggan. [onSaved] dipanggil setelah data tersimpan. */
+    private fun showCustomerDialog(existing: Customer?, onSaved: ((Customer) -> Unit)? = null) {
+        val cdb = DialogCustomerBinding.inflate(layoutInflater)
+        if (existing != null) {
+            cdb.inputCustomerName.setText(existing.name)
+            cdb.inputCustomerPhone.setText(existing.phone)
+            cdb.inputCustomerAddress.setText(existing.address)
+            cdb.inputCustomerNote.setText(existing.note)
+        }
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) "Tambah pelanggan" else "Ubah pelanggan")
+            .setView(cdb.root)
+            .setPositiveButton("Simpan", null)  // diatur di bawah agar dialog tidak tertutup bila isian salah
+            .setNegativeButton("Batal", null)
+        if (existing != null) builder.setNeutralButton("Hapus", null)
+        val dialog = builder.create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val name = cdb.inputCustomerName.text?.toString()?.trim().orEmpty()
+                if (name.isEmpty()) {
+                    cdb.inputCustomerName.error = "Isi nama pelanggan"
+                    cdb.inputCustomerName.requestFocus()
+                    return@setOnClickListener
+                }
+                val saved = try {
+                    customerStore.save(
+                        Customer(
+                            id = existing?.id ?: 0L,
+                            name = name,
+                            phone = cdb.inputCustomerPhone.text?.toString()?.trim().orEmpty(),
+                            address = cdb.inputCustomerAddress.text?.toString()?.trim().orEmpty(),
+                            note = cdb.inputCustomerNote.text?.toString()?.trim().orEmpty()
+                        )
+                    )
+                } catch (e: Exception) {
+                    showError("Gagal menyimpan pelanggan: ${e.message}")
+                    return@setOnClickListener
+                }
+                customers = customerStore.all()
+                LocalBackup.autoBackup(this)
+                if (currentCustomer?.id == saved.id) {
+                    currentCustomer = saved
+                    updateCustomerUi()
+                }
+                renderCustomers()
+                dialog.dismiss()
+                toast(if (existing == null) "Pelanggan disimpan" else "Pelanggan diperbarui")
+                onSaved?.invoke(saved)
+            }
+
+            if (existing != null) {
+                dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+                    MaterialAlertDialogBuilder(this)
+                        .setMessage(
+                            "Hapus pelanggan \"${existing.name}\" dari daftar?\n\n" +
+                                "Riwayat belanjanya tetap tersimpan di Riwayat Penjualan."
+                        )
+                        .setPositiveButton("Hapus") { _, _ ->
+                            try {
+                                customerStore.delete(existing.id)
+                            } catch (e: Exception) {
+                                showError("Gagal menghapus pelanggan: ${e.message}")
+                                return@setPositiveButton
+                            }
+                            customers = customerStore.all()
+                            if (currentCustomer?.id == existing.id) setCurrentCustomer(null)
+                            renderCustomers()
+                            dialog.dismiss()
+                            toast("Pelanggan dihapus")
+                        }
+                        .setNegativeButton("Batal", null)
+                        .show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun updateLogoInfo() {
+        val r = binding.sectionReceipt
+        val current = logo
+        r.txtLogoInfo.text = if (current == null) {
+            "Belum ada logo. Buat di menu Cetak Gambar."
+        } else {
+            "Logo tersimpan (${current.width} x ${current.height} titik)."
+        }
+        r.checkPrintLogo.isEnabled = current != null
+        r.btnRemoveLogo.isVisible = current != null
+    }
+
+    private fun saveReceiptSettings() {
+        val r = binding.sectionReceipt
+        prefs.storeName = r.inputStoreName.text?.toString().orEmpty()
+        prefs.storeInfo = r.inputStoreInfo.text?.toString().orEmpty()
+        prefs.cashier = r.inputCashier.text?.toString().orEmpty()
+        prefs.footer = r.inputFooter.text?.toString().orEmpty()
+        prefs.receiptQr = r.inputReceiptQr.text?.toString().orEmpty()
+        prefs.printLogo = r.checkPrintLogo.isChecked
+        prefs.printQr = r.checkPrintQr.isChecked
+    }
+
+    private fun buildReceiptData(): ReceiptData {
+        saveReceiptSettings()
+        val r = binding.sectionReceipt
+        val now = Date()
+        return ReceiptData(
+            storeName = prefs.storeName,
+            storeInfo = prefs.storeInfo,
+            cashier = prefs.cashier,
+            items = items.toList(),
+            paid = parseNumber(r.inputPaid.text?.toString()),
+            footer = prefs.footer,
+            dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(now),
+            receiptNo = currentSale?.receiptNo ?: SimpleDateFormat("yyMMddHHmmss", Locale.US).format(now),
+            customer = currentCustomer?.name.orEmpty()
+        )
+    }
+
+    private fun validateReceipt(data: ReceiptData): Boolean {
+        if (data.items.isEmpty()) {
+            toast("Tambahkan minimal satu barang.")
+            return false
+        }
+        val paid = data.paid
+        if (paid != null && paid < data.total) {
+            showError("Uang bayar kurang dari total belanja.")
+            return false
+        }
+        return true
+    }
+
+    private fun monoImageToBitmap(image: MonoImage): Bitmap {
+        val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(image.width * image.height) { index ->
+            if (image.pixels[index]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        }
+        bitmap.setPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        return bitmap
+    }
+
+    private fun showReceiptPreview() {
+        val data = buildReceiptData()
+        if (!validateReceipt(data)) return
+        val currentPaper = paper
+        val r = binding.sectionReceipt
+        val body = ReceiptFormatter.toPreview(ReceiptFormatter.format(data, currentPaper.columns), currentPaper.columns)
+        val showLogo = r.checkPrintLogo.isChecked && logo != null
+        val bottom = if (r.checkPrintQr.isChecked && prefs.receiptQr.isNotBlank()) "\\n\\n[ QR CODE ]" else ""
+
+        val previewPad = dp(12)
+        // Lebar pratinjau harus mengikuti lebar kertas, bukan lebar layar/dialog.
+        // Lebar tetap ini mencegah TextView membungkus setiap beberapa karakter.
+        val previewTextSize = if (currentPaper == Paper.MM58) 12f else 10f
+        val receiptWidth = (currentPaper.columns * previewTextSize * 0.62f * resources.displayMetrics.scaledDensity).toInt()
+        val previewWidth = receiptWidth + previewPad * 2
+        val previewContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFFFFFFFF.toInt())
+            setPadding(previewPad, previewPad, previewPad, previewPad)
+            layoutParams = LinearLayout.LayoutParams(previewWidth, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        if (showLogo) {
+            val logoView = ImageView(this).apply {
+                setImageBitmap(monoImageToBitmap(logo!!))
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Logo toko"
+            }
+            // Logo dibuat lebih kecil agar tidak memenuhi lebar struk pada pratinjau.
+            val maxLogoWidth = (previewWidth * 0.42f).toInt().coerceAtLeast(dp(80))
+            val maxLogoHeight = dp(112)
+            previewContent.addView(logoView, LinearLayout.LayoutParams(maxLogoWidth, maxLogoHeight).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = (8 * resources.displayMetrics.density).toInt()
+            })
+        }
+        val textView = TextView(this).apply {
+            text = body + bottom
+            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, previewTextSize)
+            setTextColor(0xFF000000.toInt())
+            setBackgroundColor(0xFFFFFFFF.toInt())
+            setPadding(0, 0, 0, 0)
+            includeFontPadding = true
+        }
+        previewContent.addView(textView, LinearLayout.LayoutParams(receiptWidth, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val horizontal = HorizontalScrollView(this).apply {
+            isFillViewport = true
+            isHorizontalScrollBarEnabled = true
+            addView(previewContent, FrameLayout.LayoutParams(previewWidth, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val container = ScrollView(this).apply {
+            isFillViewport = true
+            addView(horizontal, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pratinjau struk")
+            .setView(container)
+            .setPositiveButton("Cetak") { _, _ -> printReceipt() }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    /** Membuat PDF struk mandiri agar bisa disimpan dan dibagikan lewat WhatsApp. */
+    private fun createReceiptPdf(data: ReceiptData): ByteArray {
+        val cols = paper.columns
+        val lines = ReceiptFormatter.format(data, cols)
+        val pageWidth = if (paper == Paper.MM58) 230 else 340
+        val margin = 16f
+        val lineHeight = 16f
+        val pageHeight = (margin * 2 + lines.size * lineHeight + 20).toInt().coerceAtLeast(420)
+        val document = PdfDocument()
+        val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+        val canvas: Canvas = page.canvas
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            textSize = if (paper == Paper.MM58) 9.5f else 10.5f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+        }
+        var y = margin + 12f
+        lines.forEach { line ->
+            paint.isFakeBoldText = line.bold
+            paint.textSize = when (line.size) {
+                // Baris TOTAL tetap memakai ukuran normal agar kolom nominal tidak melewati tepi PDF.
+                TextSize.TALL -> if (line.text.startsWith("TOTAL")) {
+                    if (paper == Paper.MM58) 9.5f else 10.5f
+                } else if (paper == Paper.MM58) 12f else 13f
+                TextSize.NORMAL -> if (paper == Paper.MM58) 9.5f else 10.5f
+                else -> if (paper == Paper.MM58) 8f else 9f
+            }
+            val x = when (line.align) {
+                Align.CENTER -> ((pageWidth - paint.measureText(line.text)) / 2f).coerceAtLeast(margin)
+                Align.RIGHT -> (pageWidth - margin - paint.measureText(line.text)).coerceAtLeast(margin)
+                else -> margin
+            }
+            canvas.drawText(line.text, x, y, paint)
+            y += lineHeight
+        }
+        document.finishPage(page)
+        val output = ByteArrayOutputStream()
+        document.writeTo(output)
+        document.close()
+        return output.toByteArray()
+    }
+
+    private fun printReceipt() {
+        val data = buildReceiptData()
+        if (!validateReceipt(data)) return
+        guardSavedSaleChange { sendReceipt(data) { recordSale(data, printed = true) { startNewTransaction() } } }
+    }
+
+    /** Mengirim struk ke printer (dengan logo & QR sesuai pilihan di tab Struk). */
+    private fun sendReceipt(data: ReceiptData, onSuccess: (() -> Unit)? = null) {
+        val r = binding.sectionReceipt
+        val currentPaper = paper
+        val lines = ReceiptFormatter.format(data, currentPaper.columns)
+        val logoImage = if (r.checkPrintLogo.isChecked) logo else null
+        val qrText = if (r.checkPrintQr.isChecked) r.inputReceiptQr.text?.toString()?.trim().orEmpty() else ""
+
+        printJob("Struk", onSuccess) {
+            val qr = if (qrText.isNotEmpty()) CodeGenerator.qr(qrText, currentPaper.dots / 2) else null
+            PrintJobs.receipt(lines, logoImage, qr, currentPaper)
+        }
+    }
+
+    // ---------- Simpan penjualan ----------
+
+    /** Kunci isi keranjang: bila sama, penjualan tidak perlu disimpan ulang. */
+    private fun cartKey(list: List<ReceiptItem>, paid: Long?, customerId: Long): String =
+        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.productId}" } + "#" + (paid ?: "") + "@" + customerId
+
+    private fun isCartSaved(): Boolean =
+        currentSale != null && currentSaleKey == cartKey(items, parseNumber(binding.sectionReceipt.inputPaid.text?.toString()), currentCustomer?.id ?: 0L)
+
+    /**
+     * Menyimpan penjualan ke Riwayat. Dipanggil otomatis setelah struk berhasil dicetak.
+     * Cetak ulang daftar yang sama tidak membuat catatan baru; bila daftar barang diubah lalu
+     * dicetak lagi, catatan yang lama diperbarui.
+     */
+    private class SaleResult(val sale: Sale, val lowStock: List<Product>, val stockFailed: Boolean)
+
+    private fun recordSale(data: ReceiptData, printed: Boolean, onSaved: (() -> Unit)? = null) {
+        val customer = currentCustomer
+        val key = cartKey(data.items, data.paid, customer?.id ?: 0L)
+        val existing = currentSale
+        if (existing != null && key == currentSaleKey) {
+            if (!printed) toast("Penjualan ini sudah tersimpan di Riwayat.")
+            return
+        }
+        val sale = Sale(
+            id = existing?.id ?: 0L,
+            time = existing?.time ?: System.currentTimeMillis(),
+            receiptNo = data.receiptNo,
+            cashier = data.cashier,
+            paid = data.paid,
+            items = data.items,
+            customerId = customer?.id ?: 0L,
+            customerName = customer?.name.orEmpty()
+        )
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    // Hitung selisih terhadap transaksi lama: transaksi baru mengurangi stok,
+                    // sedangkan perubahan jumlah/produk hanya menerapkan selisihnya.
+                    val deltas = StockOps.delta(existing?.items.orEmpty(), sale.items)
+                    val beforeProducts = productStore.all().associateBy { it.id }
+                    val changedProducts = productStore.adjustStock(deltas)
+                    try {
+                        val saved = if (existing != null) saleStore.update(sale) else saleStore.add(sale)
+                        changedProducts.forEach { changed ->
+                            val d = deltas[changed.id] ?: 0
+                            val before = beforeProducts[changed.id]?.stock ?: changed.stock - d
+                            runCatching { stockMovementStore.add(changed.id, changed.name, if (d < 0) "Penjualan" else "Penyesuaian transaksi", d, before, changed.stock, "Struk ${sale.receiptNo}") }
+                        }
+                        val low = changedProducts.filter { (deltas[it.id] ?: 0) < 0 && StockOps.isLow(it) }
+                        SaleResult(saved, low, false)
+                    } catch (e: Exception) {
+                        // Jangan biarkan stok berubah bila transaksi gagal disimpan.
+                        runCatching { productStore.adjustStock(deltas.mapValues { -it.value }) }
+                        throw e
+                    }
+                }
+            }
+            result.onSuccess { res ->
+                val saved = res.sale
+                products = productStore.all()
+                if (binding.sectionProducts.root.isVisible) renderProducts()
+                if (items.isNotEmpty()) {  // daftar belum dikosongkan selama menyimpan
+                    currentSale = saved
+                    currentSaleKey = key
+                }
+                updateSaleStatus()
+                reportSaleToTelegram(saved, previous = existing)
+                if (res.lowStock.isNotEmpty()) telegramNotice("📦", "Stok menipis", res.lowStock.joinToString("\n") { "${it.name}: ${it.stock}" })
+                LocalBackup.autoBackup(this@MainActivity)
+                if (binding.sectionHistory.root.isVisible) refreshHistory()
+                var message = if (existing != null) "Riwayat penjualan diperbarui" else "Penjualan tersimpan di Riwayat"
+                if (res.lowStock.isNotEmpty()) {
+                    message += "\nStok menipis: " +
+                        res.lowStock.joinToString(", ") { "${it.name} (${it.stock.coerceAtLeast(0)})" }
+                }
+                val bar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+                    .setAction("Transaksi baru") { startNewTransaction() }
+                // Pesan stok menipis bisa lebih dari dua baris.
+                bar.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.maxLines = 4
+                bar.show()
+                onSaved?.invoke()
+            }.onFailure { e ->
+                showError("Penjualan gagal disimpan ke Riwayat: ${e.message}")
+            }
+        }
+    }
+
+    private fun startNewTransaction() {
+        items.clear()
+        currentSale = null
+        currentSaleKey = null
+        currentCustomer = null
+        updateCustomerUi()
+        binding.sectionReceipt.inputPaid.setText("")
+        renderItems()
+    }
+
+    private fun updateSaleStatus() {
+        val r = binding.sectionReceipt
+        val sale = currentSale
+        r.txtSaleStatus.isVisible = sale != null
+        if (sale == null) return
+        if (isCartSaved()) {
+            r.txtSaleStatus.text = "✓ Tersimpan di Riwayat (No. ${sale.receiptNo})"
+            r.txtSaleStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
+        } else {
+            r.txtSaleStatus.text = "Data berubah sejak disimpan (barang atau pelanggan). Cetak atau simpan lagi untuk memperbarui Riwayat."
+            r.txtSaleStatus.setTextColor(ContextCompat.getColor(this, R.color.status_error))
+        }
+    }
+
+    // ---------- Halaman Riwayat & Laporan ----------
+
+    private val localeId = Locale("id", "ID")
+
+    private fun setupHistory() {
+        val h = binding.sectionHistory
+        h.chipGroupPeriod.setOnCheckedStateChangeListener { _, checkedIds ->
+            val kind = when (checkedIds.firstOrNull()) {
+                R.id.chipToday -> PeriodKind.TODAY
+                R.id.chipYesterday -> PeriodKind.YESTERDAY
+                R.id.chip7Days -> PeriodKind.LAST_7_DAYS
+                R.id.chipThisMonth -> PeriodKind.THIS_MONTH
+                R.id.chipLastMonth -> PeriodKind.LAST_MONTH
+                R.id.chipAll -> PeriodKind.ALL
+                else -> null  // "Pilih tanggal" diatur lewat pemilih tanggal
+            }
+            if (kind != null) {
+                historyKind = kind
+                refreshHistory()
+            }
+        }
+        h.chipCustom.setOnClickListener { showDateRangePicker() }
+        h.btnPrintRecap.setOnClickListener { printRecap() }
+        h.btnPinSettings.setOnClickListener { manageOwnerPin() }
+        updatePinStatus()
+        setupTelegram()
+        h.btnDeletePeriod.setOnClickListener {
+            if (historyShown.isEmpty()) return@setOnClickListener
+            val what = if (historyKind == PeriodKind.ALL) "SEMUA riwayat penjualan" else "Riwayat ${periodLabel(currentPeriod())}"
+            confirmDeleteSales(historyShown, what)
+        }
+    }
+
+    private fun chipIdFor(kind: PeriodKind): Int = when (kind) {
+        PeriodKind.TODAY -> R.id.chipToday
+        PeriodKind.YESTERDAY -> R.id.chipYesterday
+        PeriodKind.LAST_7_DAYS -> R.id.chip7Days
+        PeriodKind.THIS_MONTH -> R.id.chipThisMonth
+        PeriodKind.LAST_MONTH -> R.id.chipLastMonth
+        PeriodKind.ALL -> R.id.chipAll
+        PeriodKind.CUSTOM -> R.id.chipCustom
+    }
+
+    private fun currentPeriod(): Period {
+        val custom = customPeriod
+        return if (historyKind == PeriodKind.CUSTOM && custom != null) {
+            custom
+        } else {
+            Periods.of(historyKind, System.currentTimeMillis(), TimeZone.getDefault())
+        }
+    }
+
+    private fun showDateRangePicker() {
+        val picker = try {
+            MaterialDatePicker.Builder.dateRangePicker()
+                .setTitleText("Pilih rentang tanggal")
+                .build()
+        } catch (e: Exception) {
+            showError("Pemilih tanggal tidak bisa dibuka: ${e.message}")
+            binding.sectionHistory.chipGroupPeriod.check(chipIdFor(historyKind))
+            return
+        }
+        var picked = false
+        picker.addOnPositiveButtonClickListener { selection ->
+            val first = selection.first
+            val second = selection.second
+            if (first != null && second != null) {
+                picked = true
+                customPeriod = Periods.custom(first, second, TimeZone.getDefault())
+                historyKind = PeriodKind.CUSTOM
+                refreshHistory()
+            }
+        }
+        picker.addOnDismissListener {
+            // Dibatalkan: kembalikan pilihan chip sebelumnya.
+            if (!picked) binding.sectionHistory.chipGroupPeriod.check(chipIdFor(historyKind))
+        }
+        picker.show(supportFragmentManager, "rentang_tanggal")
+    }
+
+    /** Label periode (hanya huruf ASCII agar bisa dicetak). */
+    private fun periodLabel(period: Period): String {
+        val day = SimpleDateFormat("EEEE, d MMM yyyy", localeId)
+        val short = SimpleDateFormat("d MMM yyyy", localeId)
+        val month = SimpleDateFormat("MMMM yyyy", localeId)
+        val lastDay = Date(period.to - 1)
+        return when (period.kind) {
+            PeriodKind.TODAY -> "Hari ini, ${day.format(Date(period.from))}"
+            PeriodKind.YESTERDAY -> "Kemarin, ${day.format(Date(period.from))}"
+            PeriodKind.THIS_MONTH, PeriodKind.LAST_MONTH -> month.format(Date(period.from))
+            PeriodKind.ALL -> "Semua riwayat"
+            PeriodKind.LAST_7_DAYS, PeriodKind.CUSTOM -> {
+                val a = short.format(Date(period.from))
+                val b = short.format(lastDay)
+                if (a == b) day.format(Date(period.from)) else "$a - $b"
+            }
+        }
+    }
+
+    private fun refreshHistory() {
+        historyJob?.cancel()
+        historyJob = lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { saleStore.all() } }
+            result.onSuccess { renderHistory(it) }
+                .onFailure { showError("Riwayat tidak bisa dibaca: ${it.message}") }
+        }
+    }
+
+    private fun rupiahSigned(value: Long): String =
+        if (value < 0) "-Rp ${ReceiptFormatter.rupiah(-value)}" else "Rp ${ReceiptFormatter.rupiah(value)}"
+
+    private fun renderHistory(all: List<Sale>) {
+        val h = binding.sectionHistory
+        val period = currentPeriod()
+        val list = SalesRecap.filter(all, period)
+        historyShown = list
+        val recap = SalesRecap.summarize(list)
+
+        h.txtPeriodLabel.text = periodLabel(period)
+        h.txtProfit.text = rupiahSigned(recap.profit)
+        h.txtProfit.setTextColor(
+            ContextCompat.getColor(this, if (recap.profit < 0) R.color.on_hero_negative else R.color.on_hero)
+        )
+        h.txtRevenue.text = "Rp ${ReceiptFormatter.rupiah(recap.revenue)}"
+        h.txtCost.text = "Rp ${ReceiptFormatter.rupiah(recap.cost)}"
+        h.txtTxCount.text = recap.transactions.toString()
+        h.txtQtySold.text = "${recap.qty} pcs"
+        h.txtUnknownCost.isVisible = recap.unknownCostQty > 0
+        h.txtUnknownCost.text = "* ${recap.unknownCostQty} barang terjual (Rp ${ReceiptFormatter.rupiah(recap.unknownCostRevenue)}) " +
+            "belum ada modalnya, jadi tidak ikut dihitung dalam keuntungan. Isi modal di menu Produk " +
+            "agar penjualan berikutnya terhitung."
+        h.btnPrintRecap.isEnabled = list.isNotEmpty() && !busy
+        h.btnDeletePeriod.isEnabled = list.isNotEmpty()
+
+        // Produk terlaris
+        val top = SalesRecap.topProducts(list, 5)
+        h.cardTopProducts.isVisible = top.isNotEmpty()
+        h.topProductsContainer.removeAllViews()
+        top.forEachIndexed { index, p ->
+            val row = ItemProductRowBinding.inflate(layoutInflater, h.topProductsContainer, false)
+            row.txtProductName.text = "${index + 1}. ${p.name}"
+            row.txtProductInfo.text = when {
+                p.unknownCostQty >= p.qty -> "${p.qty} pcs terjual • modal belum diisi"
+                p.unknownCostQty > 0 -> "${p.qty} pcs terjual • untung ${rupiahSigned(p.profit)} (sebagian tanpa modal)"
+                else -> "${p.qty} pcs terjual • untung ${rupiahSigned(p.profit)}"
+            }
+            row.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(p.revenue)}"
+            row.root.isClickable = false
+            h.topProductsContainer.addView(row.root)
+        }
+
+        // Daftar transaksi, dikelompokkan per hari
+        h.salesContainer.removeAllViews()
+        val tz = TimeZone.getDefault()
+        val days = SalesRecap.byDay(list, tz).associateBy { it.dayStart }
+        val dayFormat = SimpleDateFormat("EEEE, d MMM yyyy", localeId)
+        val timeFormat = SimpleDateFormat("HH:mm", localeId)
+        var lastDay = Long.MIN_VALUE
+        list.take(MAX_SALE_ROWS).forEach { sale ->
+            val day = Periods.startOfDay(sale.time, tz)
+            if (day != lastDay) {
+                lastDay = day
+                val header = ItemHistoryHeaderBinding.inflate(layoutInflater, h.salesContainer, false)
+                val d = days[day]
+                header.txtDayHeader.text = if (d == null) dayFormat.format(Date(day)) else
+                    "${dayFormat.format(Date(day))}\n${d.transactions} transaksi • Rp ${ReceiptFormatter.rupiah(d.revenue)} • untung ${rupiahSigned(d.profit)}"
+                h.salesContainer.addView(header.root)
+            }
+            val row = ItemProductRowBinding.inflate(layoutInflater, h.salesContainer, false)
+            row.txtProductName.text = "${timeFormat.format(Date(sale.time))} • No. ${sale.receiptNo}"
+            val unknown = if (sale.hasUnknownCost) " (sebagian tanpa modal)" else ""
+            val who = if (sale.customerName.isBlank()) "" else "${sale.customerName} • "
+            row.txtProductInfo.text = "$who${sale.qty} barang • untung ${rupiahSigned(sale.profit)}$unknown"
+            row.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(sale.total)}"
+            row.imgRowIcon.setImageResource(R.drawable.ic_row_receipt)
+            row.root.setOnClickListener { showSaleDetail(sale) }
+            h.salesContainer.addView(row.root)
+        }
+
+        h.txtHistoryEmpty.isVisible = list.isEmpty()
+        h.cardSales.isVisible = list.isNotEmpty()
+        h.txtHistoryEmpty.text = if (all.isEmpty()) {
+            "Belum ada penjualan tersimpan.\nPenjualan tercatat otomatis setiap kali struk dicetak di menu Transaksi."
+        } else {
+            "Tidak ada penjualan pada periode ini."
+        }
+        h.txtHistoryMore.isVisible = list.size > MAX_SALE_ROWS
+        h.txtHistoryMore.text = "Menampilkan $MAX_SALE_ROWS transaksi terbaru dari ${list.size}. " +
+            "Rekap di atas tetap menghitung semuanya."
+    }
+
+    /** Data struk dari penjualan yang tersimpan (nama & alamat toko memakai pengaturan saat ini). */
+    private fun receiptDataOf(sale: Sale): ReceiptData {
+        saveReceiptSettings()
+        return ReceiptData(
+            storeName = prefs.storeName,
+            storeInfo = prefs.storeInfo,
+            cashier = sale.cashier,
+            items = sale.items,
+            paid = sale.paid,
+            footer = prefs.footer,
+            dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date(sale.time)),
+            receiptNo = sale.receiptNo,
+            customer = sale.customerName
+        )
+    }
+
+    private fun showSaleDetail(sale: Sale) {
+        val cols = paper.columns
+        val data = receiptDataOf(sale)
+        val receiptText = ReceiptFormatter.toPreview(ReceiptFormatter.format(data, cols), cols)
+        val pad = dp(16)
+
+        val info = TextView(this).apply {
+            text = buildString {
+                if (sale.customerName.isNotBlank()) append("Pelanggan: ${sale.customerName}\n")
+                append("Penjualan: Rp ${ReceiptFormatter.rupiah(sale.total)}\n")
+                append("Modal: Rp ${ReceiptFormatter.rupiah(sale.cost)}\n")
+                append("Keuntungan: ${rupiahSigned(sale.profit)}")
+                if (sale.hasUnknownCost) append("\n* Sebagian barang belum ada modalnya, tidak dihitung.")
+            }
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setPadding(pad, dp(8), pad, dp(8))
+        }
+        val receiptView = TextView(this).apply {
+            text = receiptText
+            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (paper == Paper.MM58) 12f else 10f)
+            setTextColor(0xFF000000.toInt())
+            setBackgroundColor(0xFFFFFFFF.toInt())
+            setPadding(pad, pad, pad, pad)
+        }
+        val column = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(info)
+            addView(HorizontalScrollView(this@MainActivity).apply { addView(receiptView) })
+        }
+        val title = SimpleDateFormat("EEEE, d MMM yyyy HH:mm", localeId).format(Date(sale.time))
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(ScrollView(this).apply { addView(column) })
+            .setPositiveButton("Cetak ulang") { _, _ -> sendReceipt(receiptDataOf(sale)) }
+            .setNeutralButton("Hapus") { _, _ -> confirmDeleteSales(listOf(sale), "Transaksi No. ${sale.receiptNo}") }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private fun confirmDeleteSales(sales: List<Sale>, what: String) {
+        if (sales.isEmpty()) return
+        val total = sales.sumOf { it.total }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus riwayat?")
+            .setMessage(
+                "$what akan dihapus permanen (${sales.size} transaksi, penjualan Rp ${ReceiptFormatter.rupiah(total)}).\\n\\n" +
+                    "Stok produk yang terkait akan otomatis dikembalikan. Data yang sudah dihapus tidak bisa dikembalikan."
+            )
+            .setPositiveButton("Hapus") { _, _ ->
+                requireOwnerPin("Masukkan PIN pemilik untuk menghapus riwayat.") {
+                    deleteSales(sales, what)
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun deleteSales(sales: List<Sale>, what: String) {
+        val ids = sales.map { it.id }.toSet()
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    // Ambil transaksi yang benar-benar masih tersimpan agar stok tidak
+                    // dikembalikan dua kali bila transaksi yang sama sudah pernah dihapus.
+                    val actuallyRemoving = saleStore.all().filter { it.id in ids }
+                    val deltas = StockOps.delta(actuallyRemoving.flatMap { it.items }, emptyList())
+                    productStore.adjustStock(deltas)
+                    try {
+                        val removed = saleStore.delete(ids)
+                        if (removed != actuallyRemoving.size) {
+                            productStore.adjustStock(deltas.mapValues { -it.value })
+                            error("Jumlah riwayat yang terhapus berubah. Stok dibatalkan agar tetap sesuai.")
+                        }
+                        Pair(removed, true)
+                    } catch (e: Exception) {
+                        // Jika penghapusan riwayat gagal, kembalikan stok ke kondisi semula.
+                        runCatching { productStore.adjustStock(deltas.mapValues { -it.value }) }
+                        throw e
+                    }
+                }
+            }
+            result.onSuccess { (removed, restored) ->
+                val cur = currentSale
+                if (cur != null && cur.id in ids) {
+                    currentSale = null
+                    currentSaleKey = null
+                    updateSaleStatus()
+                }
+                products = productStore.all()
+                LocalBackup.autoBackup(this@MainActivity)
+                if (binding.sectionProducts.root.isVisible) renderProducts()
+                toast("$removed transaksi dihapus" + if (restored) ", stok disesuaikan" else "")
+                if (binding.scrollHome.isVisible) refreshHome()
+                val tg = TelegramReporter.settings()
+                TelegramReporter.report(
+                    TelegramFormat.deleted(prefs.storeName, what, sales, nowText(), tg.showProfit),
+                    sendNow = true
+                )
+                refreshHistory()
+            }.onFailure { e ->
+                showError("Gagal menghapus riwayat: ${e.message}")
+                refreshHistory()
+            }
+        }
+    }
+
+    // ---------- Laporan Telegram ----------
+
+    private var updatingTelegramUi = false
+    private val telegramListener: () -> Unit = { updateTelegramUi() }
+
+    private fun nowText(): String = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date())
+
+    /** Pemberitahuan penting (PIN, hapus) langsung dikirim, walaupun mode Offline. */
+    private fun telegramNotice(icon: String, title: String, body: String, sendNow: Boolean = true) {
+        TelegramReporter.report(TelegramFormat.notice(icon, title, prefs.storeName, body, nowText()), sendNow)
+    }
+
+    private fun reportSaleToTelegram(sale: Sale, previous: Sale?) {
+        val tg = TelegramReporter.settings()
+        if (!tg.enabled) return
+        val store = prefs.storeName
+        val showProfit = tg.showProfit
+        val dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date(sale.time))
+        lifecycleScope.launch {
+            val today = withContext(Dispatchers.IO) {
+                runCatching {
+                    val period = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
+                    SalesRecap.summarize(SalesRecap.filter(saleStore.all(), period))
+                }.getOrNull()
+            }
+            // Transaksi yang diubah dengan PIN langsung dilaporkan, walaupun mode Offline.
+            TelegramReporter.report(
+                TelegramFormat.sale(store, sale, dateTime, today, showProfit, previous),
+                sendNow = previous != null
+            )
+            val stockProducts = withContext(Dispatchers.IO) { productStore.all() }
+            val stockNotice = TelegramFormat.stockSold(store, sale.items, stockProducts, dateTime)
+            if (stockNotice.isNotBlank()) TelegramReporter.report(stockNotice, sendNow = previous != null)
+        }
+    }
+
+    private fun setupTelegram() {
+        val h = binding.sectionTelegram
+        h.btnTelegramSettings.setOnClickListener {
+            requireOwnerPin("Masukkan PIN pemilik untuk membuka pengaturan Telegram.") { showTelegramSettings() }
+        }
+        h.toggleTelegramMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || updatingTelegramUi) return@addOnButtonCheckedListener
+            val mode = if (checkedId == R.id.btnModeOffline) TelegramMode.OFFLINE else TelegramMode.ONLINE
+            if (mode == TelegramReporter.settings().mode) return@addOnButtonCheckedListener
+            val notice = if (mode == TelegramMode.OFFLINE) {
+                TelegramFormat.notice(
+                    "📴", "Mode Offline diaktifkan", prefs.storeName,
+                    "Laporan berikutnya disimpan di HP dan dikirim saat kembali ke mode Online.", nowText()
+                )
+            } else {
+                TelegramFormat.notice(
+                    "📶", "Mode Online diaktifkan", prefs.storeName,
+                    "Laporan yang tertunda dikirim sekarang.", nowText()
+                )
+            }
+            TelegramReporter.setMode(mode, notice)
+            toast(
+                if (mode == TelegramMode.OFFLINE) "Mode Offline: laporan disimpan dulu di HP"
+                else "Mode Online: laporan langsung dikirim"
+            )
+            updateTelegramUi()
+        }
+        h.btnTelegramSendNow.setOnClickListener {
+            toast("Mengirim ${TelegramReporter.pending} laporan…")
+            TelegramReporter.sendPending()
+        }
+        h.btnTelegramRecap.setOnClickListener { sendRecapToTelegram() }
+        updateTelegramUi()
+    }
+
+    private fun updateTelegramUi() {
+        val h = binding.sectionTelegram
+        val tg = TelegramReporter.settings()
+        val pending = TelegramReporter.pending
+        h.layoutTelegramActive.isVisible = tg.enabled
+
+        updatingTelegramUi = true
+        h.toggleTelegramMode.check(if (tg.mode == TelegramMode.OFFLINE) R.id.btnModeOffline else R.id.btnModeOnline)
+        updatingTelegramUi = false
+
+        val status = StringBuilder()
+        if (!tg.enabled) {
+            status.append("Nonaktif. Tekan Pengaturan untuk mengaktifkan (perlu PIN pemilik).")
+        } else {
+            status.append("Aktif → ").append(tg.chatName.ifBlank { "belum terhubung" })
+            status.append(
+                if (tg.mode == TelegramMode.ONLINE) "\nMode Online: laporan langsung dikirim setiap transaksi."
+                else "\nMode Offline: laporan disimpan di HP, dikirim saat kembali ke mode Online."
+            )
+            if (pending > 0) {
+                status.append("\n⏳ $pending laporan menunggu dikirim")
+            } else if (tg.lastSentAt > 0L) {
+                val time = SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date(tg.lastSentAt))
+                status.append("\n✓ Semua laporan terkirim (terakhir $time)")
+            }
+            tg.lastError?.let { status.append("\n⚠ ").append(it) }
+        }
+        h.txtTelegramStatus.text = status
+        h.btnTelegramSendNow.isEnabled = tg.enabled && pending > 0
+    }
+
+    private fun sendRecapToTelegram() {
+        val tg = TelegramReporter.settings()
+        if (!tg.enabled) {
+            toast("Laporan Telegram belum aktif")
+            return
+        }
+        val list = historyShown
+        if (list.isEmpty()) {
+            toast("Tidak ada penjualan pada periode ini.")
+            return
+        }
+        val dayLabel = SimpleDateFormat("EEE dd/MM", localeId)
+        val text = TelegramFormat.recap(
+            store = prefs.storeName,
+            periodLabel = periodLabel(currentPeriod()),
+            recap = SalesRecap.summarize(list),
+            top = SalesRecap.topProducts(list, 10),
+            days = SalesRecap.byDay(list, TimeZone.getDefault()),
+            dayLabel = { dayLabel.format(Date(it)) },
+            showProfit = tg.showProfit
+        )
+        TelegramReporter.report(text, sendNow = true)
+        toast("Rekap dikirim ke Telegram")
+    }
+
+    private fun chatTypeLabel(type: String): String = when (type) {
+        "private" -> " (pribadi)"
+        "group", "supergroup" -> " (grup)"
+        "channel" -> " (channel)"
+        else -> ""
+    }
+
+    /** Pengaturan Telegram (dibuka setelah PIN pemilik benar). */
+    private fun showTelegramSettings() {
+        val tg = TelegramReporter.settings()
+        val tb = DialogTelegramBinding.inflate(layoutInflater)
+        var token = tg.token
+        var chatId = tg.chatId
+        var chatName = tg.chatName
+        var botName = tg.botName
+
+        tb.switchTelegram.isChecked = tg.enabled
+        tb.inputTelegramToken.setText(token)
+        tb.checkTelegramProfit.isChecked = tg.showProfit
+
+        fun showChat() {
+            tb.txtTelegramChat.text = when {
+                chatId.isNotBlank() ->
+                    "✓ Terhubung ke: $chatName" + if (botName.isNotBlank()) "\nBot: @$botName" else ""
+                botName.isNotBlank() ->
+                    "Bot @$botName ditemukan, tapi belum ada pesan untuknya. Buka t.me/$botName di Telegram, " +
+                        "tekan Start (atau kirim /start), lalu tekan Hubungkan lagi."
+                else -> "Belum terhubung."
+            }
+        }
+        showChat()
+
+        tb.btnTelegramConnect.setOnClickListener {
+            val typed = tb.inputTelegramToken.text?.toString()?.trim().orEmpty()
+            if (!TelegramFormat.isValidToken(typed)) {
+                tb.layoutTelegramToken.error = "Token tidak valid. Salin token lengkap dari @BotFather (contoh: 123456789:AAH…)."
+                return@setOnClickListener
+            }
+            tb.layoutTelegramToken.error = null
+            tb.btnTelegramConnect.isEnabled = false
+            tb.txtTelegramChat.text = "Menghubungkan…"
+            lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { TelegramApi.getMe(typed) to TelegramApi.findLatestChat(typed) }
+                }
+                tb.btnTelegramConnect.isEnabled = true
+                result.onSuccess { (bot, chat) ->
+                    if (typed != token) {  // token baru: chat lama tidak berlaku lagi
+                        chatId = ""
+                        chatName = ""
+                    }
+                    token = typed
+                    botName = bot
+                    if (chat != null) {
+                        chatId = chat.id
+                        chatName = chat.name + chatTypeLabel(chat.type)
+                    }
+                    showChat()
+                }.onFailure { e ->
+                    tb.txtTelegramChat.text = "Gagal menghubungkan: ${e.message}"
+                }
+            }
+        }
+
+        tb.btnTelegramTest.setOnClickListener {
+            if (chatId.isBlank()) {
+                toast("Tekan Hubungkan dulu")
+                return@setOnClickListener
+            }
+            val testToken = token
+            val testChat = chatId
+            val text = TelegramFormat.notice(
+                "✅", "Tes laporan KasPin By Fatih", prefs.storeName,
+                "Jika pesan ini masuk, laporan Telegram sudah siap dipakai.", nowText()
+            )
+            tb.btnTelegramTest.isEnabled = false
+            lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { TelegramReporter.sendTest(testToken, testChat, text) }
+                }
+                tb.btnTelegramTest.isEnabled = true
+                result.onSuccess { toast("Pesan tes terkirim. Cek Telegram Anda.") }
+                    .onFailure { e -> showError("Pesan tes gagal: ${e.message}") }
+            }
+        }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Laporan Telegram")
+            .setView(tb.root)
+            .setPositiveButton("Simpan", null)
+            .setNegativeButton("Batal", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val wantEnabled = tb.switchTelegram.isChecked
+                val typed = tb.inputTelegramToken.text?.toString()?.trim().orEmpty()
+                if (typed != token) {
+                    tb.layoutTelegramToken.error = "Token berubah. Tekan Hubungkan dulu."
+                    return@setOnClickListener
+                }
+                if (wantEnabled && (token.isBlank() || chatId.isBlank())) {
+                    tb.txtTelegramChat.text = "Belum terhubung. Isi token lalu tekan Hubungkan sampai muncul \"Terhubung ke\"."
+                    return@setOnClickListener
+                }
+                tg.token = token
+                tg.chatId = chatId
+                tg.chatName = chatName
+                tg.botName = botName
+                tg.showProfit = tb.checkTelegramProfit.isChecked
+
+                when {
+                    wantEnabled && !tg.enabled -> {
+                        val modeText = if (tg.mode == TelegramMode.ONLINE) "Online" else "Offline"
+                        TelegramReporter.setEnabled(
+                            true,
+                            TelegramFormat.notice(
+                                "🔔", "Laporan Telegram aktif", prefs.storeName,
+                                "Laporan setiap transaksi akan dikirim ke chat ini (mode $modeText).", nowText()
+                            )
+                        )
+                        toast("Laporan Telegram aktif")
+                    }
+                    !wantEnabled && tg.enabled -> {
+                        TelegramReporter.setEnabled(
+                            false,
+                            TelegramFormat.notice(
+                                "🔕", "Laporan Telegram dinonaktifkan", prefs.storeName,
+                                "Dinonaktifkan dengan PIN pemilik. Tidak ada laporan lagi sampai diaktifkan kembali.",
+                                nowText()
+                            )
+                        )
+                        toast("Laporan Telegram dinonaktifkan")
+                    }
+                    else -> {
+                        if (tg.enabled) TelegramReporter.onAppResumed()
+                        toast("Pengaturan Telegram disimpan")
+                    }
+                }
+                dialog.dismiss()
+                updateTelegramUi()
+            }
+        }
+        dialog.show()
+    }
+
+    // ---------- PIN pemilik ----------
+
+    private fun itemsKey(list: List<ReceiptItem>): String =
+        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}" }
+
+    /**
+     * Transaksi yang sudah tersimpan hanya boleh diubah (daftar barangnya) dengan PIN pemilik,
+     * agar nilai penjualan tidak bisa dikurangi diam-diam setelah struk dicetak.
+     * Mengubah uang bayar saja tetap boleh tanpa PIN.
+     */
+    private fun guardSavedSaleChange(proceed: () -> Unit) {
+        val sale = currentSale
+        if (sale == null || itemsKey(sale.items) == itemsKey(items)) {
+            proceed()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Transaksi sudah tersimpan")
+            .setMessage(
+                "Struk No. ${sale.receiptNo} sudah tercatat di Riwayat, lalu daftar barangnya diubah. " +
+                    "Mengubah transaksi yang sudah tersimpan hanya bisa dengan PIN pemilik.\n\n" +
+                    "Jika pembeli menambah barang: tekan \"Transaksi baru\", lalu masukkan barang tambahannya saja."
+            )
+            .setPositiveButton("Ubah dengan PIN") { _, _ ->
+                requireOwnerPin("Masukkan PIN pemilik untuk mengubah transaksi No. ${sale.receiptNo}.") { proceed() }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    /** Menjalankan [onGranted] hanya setelah PIN pemilik benar. Jika PIN belum ada, minta dibuat dulu. */
+    private fun requireOwnerPin(message: String, onGranted: () -> Unit) {
+        if (!ownerPin.isSet) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Buat PIN pemilik dulu")
+                .setMessage(
+                    "Menghapus atau mengubah riwayat penjualan hanya bisa dengan PIN pemilik toko, " +
+                        "tetapi PIN belum dibuat.\n\nSebaiknya PIN dibuat oleh pemilik toko sendiri."
+                )
+                .setPositiveButton("Buat PIN") { _, _ -> showCreatePin(changing = false, onDone = onGranted) }
+                .setNegativeButton("Batal", null)
+                .show()
+            return
+        }
+        showPinEntry(message, onGranted, onRecovered = onGranted)
+    }
+
+    private fun lockMessage(remainingMs: Long): String {
+        val minutes = ((remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+        val wait = if (minutes >= 120) "${(minutes + 59) / 60} jam" else "$minutes menit"
+        return "Terlalu banyak salah. Coba lagi dalam $wait."
+    }
+
+    /** Dialog PIN yang tidak tertutup saat isian salah. */
+    private fun pinDialog(
+        title: String,
+        pb: DialogPinBinding,
+        positive: String,
+        withForgot: Boolean,
+        onPositive: (dialog: androidx.appcompat.app.AlertDialog) -> Unit,
+        onForgot: (() -> Unit)? = null
+    ) {
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(pb.root)
+            .setPositiveButton(positive, null)
+            .setNegativeButton("Batal", null)
+        if (withForgot) builder.setNeutralButton("Lupa PIN?", null)
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener { onPositive(dialog) }
+            if (withForgot) {
+                dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+                    dialog.dismiss()
+                    onForgot?.invoke()
+                }
+            }
+        }
+        val done = TextView.OnEditorActionListener { _, _, _ ->
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.performClick()
+            true
+        }
+        pb.inputPin.setOnEditorActionListener(done)
+        pb.inputPinConfirm.setOnEditorActionListener(done)
+        dialog.show()
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        // Jangan biarkan konten dialog dikompresi saat keyboard angka tampil.
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.90f).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+        pb.root.isFocusableInTouchMode = true
+        pb.inputPin.requestFocus()
+    }
+
+    private fun showPinEntry(message: String, onGranted: () -> Unit, onRecovered: () -> Unit) {
+        val pb = DialogPinBinding.inflate(layoutInflater)
+        pb.txtPinMessage.text = message
+        pb.layoutPin.hint = "PIN pemilik"
+        pinDialog(
+            title = "PIN pemilik",
+            pb = pb,
+            positive = "OK",
+            withForgot = true,
+            onPositive = { dialog ->
+                when (val result = ownerPin.checkPin(pb.inputPin.text?.toString().orEmpty())) {
+                    PinCheck.Ok -> {
+                        dialog.dismiss()
+                        onGranted()
+                    }
+                    PinCheck.NotSet -> {
+                        dialog.dismiss()
+                        requireOwnerPin(message, onGranted)
+                    }
+                    is PinCheck.Wrong -> {
+                        pb.layoutPin.error = "PIN salah. Sisa ${result.attemptsLeft} kali percobaan."
+                        pb.inputPin.setText("")
+                    }
+                    is PinCheck.Locked -> {
+                        pb.layoutPin.error = lockMessage(result.remainingMs)
+                        pb.inputPin.setText("")
+                    }
+                }
+            },
+            onForgot = { showRecoveryEntry(onRecovered) }
+        )
+    }
+
+    /** Lupa PIN: masukkan kode pemulihan, lalu buat PIN baru. */
+    private fun showRecoveryEntry(onDone: () -> Unit) {
+        val pb = DialogPinBinding.inflate(layoutInflater)
+        pb.txtPinMessage.text = "Masukkan kode pemulihan yang dicatat saat PIN dibuat (contoh: K7QM-3XTP). " +
+            "Setelah itu Anda bisa membuat PIN baru."
+        pb.layoutPin.hint = "Kode pemulihan"
+        pb.layoutPin.endIconMode = TextInputLayout.END_ICON_NONE
+        pb.inputPin.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        pb.inputPin.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(12), InputFilter.AllCaps())
+        pinDialog(
+            title = "Lupa PIN",
+            pb = pb,
+            positive = "Lanjut",
+            withForgot = false,
+            onPositive = { dialog ->
+                when (val result = ownerPin.checkRecovery(pb.inputPin.text?.toString().orEmpty())) {
+                    PinCheck.Ok -> {
+                        dialog.dismiss()
+                        telegramNotice("⚠️", "Kode pemulihan PIN dipakai", "Jika ini bukan Anda, segera ganti PIN pemilik.")
+                        showCreatePin(changing = true, onDone = onDone)
+                    }
+                    PinCheck.NotSet -> {
+                        dialog.dismiss()
+                        showCreatePin(changing = false, onDone = onDone)
+                    }
+                    is PinCheck.Wrong -> pb.layoutPin.setError("Kode salah. Sisa ${result.attemptsLeft} kali percobaan.")
+                    is PinCheck.Locked -> pb.layoutPin.setError(lockMessage(result.remainingMs))
+                }
+            }
+        )
+    }
+
+    private fun showCreatePin(changing: Boolean, onDone: () -> Unit) {
+        val pb = DialogPinBinding.inflate(layoutInflater)
+        pb.txtPinMessage.text = "PIN ${OwnerPin.MIN_LENGTH}–${OwnerPin.MAX_LENGTH} angka, hanya pemilik toko yang boleh tahu. " +
+            "PIN dipakai untuk menghapus atau mengubah riwayat penjualan."
+        pb.layoutPin.hint = if (changing) "PIN baru" else "PIN pemilik"
+        pb.layoutPinConfirm.isVisible = true
+        pinDialog(
+            title = if (changing) "Buat PIN baru" else "Buat PIN pemilik",
+            pb = pb,
+            positive = "Simpan",
+            withForgot = false,
+            onPositive = { dialog ->
+                val first = pb.inputPin.text?.toString().orEmpty()
+                val second = pb.inputPinConfirm.text?.toString().orEmpty()
+                pb.layoutPin.error = null
+                pb.layoutPinConfirm.error = null
+                when {
+                    !OwnerPin.isValidPin(first) ->
+                        pb.layoutPin.setError("PIN harus ${OwnerPin.MIN_LENGTH}–${OwnerPin.MAX_LENGTH} angka.")
+                    OwnerPin.isWeak(first) ->
+                        pb.layoutPin.setError("PIN terlalu mudah ditebak (misalnya 1234 atau 1111). Pilih angka lain.")
+                    first != second -> {
+                        pb.layoutPinConfirm.error = "PIN tidak sama. Ketik ulang."
+                        pb.inputPinConfirm.setText("")
+                    }
+                    else -> {
+                        val code = try {
+                            ownerPin.setPin(first)
+                        } catch (e: Exception) {
+                            showError("PIN gagal disimpan: ${e.message}")
+                            return@pinDialog
+                        }
+                        dialog.dismiss()
+                        updatePinStatus()
+                        telegramNotice("🔑", if (changing) "PIN pemilik diganti" else "PIN pemilik dibuat", "")
+                        showRecoveryCode(code) {
+                            toast("PIN pemilik tersimpan")
+                            onDone()
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    /** Kode pemulihan hanya ditampilkan sekali, setelah PIN dibuat. */
+    private fun showRecoveryCode(code: String, onClose: () -> Unit) {
+        val pad = dp(24)
+        val codeView = TextView(this).apply {
+            text = code
+            typeface = Typeface.MONOSPACE
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextIsSelectable(true)
+            setPadding(pad, dp(16), pad, dp(8))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Catat kode pemulihan")
+            .setMessage(
+                "Kode ini dipakai jika Anda lupa PIN. Tulis di kertas dan simpan di tempat aman, " +
+                    "jangan diberitahukan ke karyawan.\n\nKode hanya ditampilkan sekali ini."
+            )
+            .setView(codeView)
+            .setCancelable(false)
+            .setPositiveButton("Sudah saya catat") { _, _ -> onClose() }
+            .show()
+    }
+
+    /** Tombol "Buat PIN" / "Ganti PIN" di tab Riwayat. */
+    private fun manageOwnerPin() {
+        if (!ownerPin.isSet) {
+            showCreatePin(changing = false) {}
+        } else {
+            showPinEntry("Masukkan PIN lama untuk mengganti PIN.", onGranted = {
+                showCreatePin(changing = true) {}
+            }, onRecovered = {})
+        }
+    }
+
+    private fun updatePinStatus() {
+        val h = binding.sectionHistory
+        if (ownerPin.isSet) {
+            h.txtPinStatus.text = "🔒 Hapus / ubah riwayat dilindungi PIN pemilik"
+            h.txtPinStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
+            h.btnPinSettings.text = "Ganti PIN"
+            binding.sectionMore.txtMorePin.text = "Aktif · hapus/ubah riwayat perlu PIN"
+        } else {
+            h.txtPinStatus.text = "PIN pemilik belum dibuat. Buat sekarang agar riwayat tidak bisa dihapus karyawan."
+            h.txtPinStatus.setTextColor(ContextCompat.getColor(this, R.color.status_error))
+            h.btnPinSettings.text = "Buat PIN"
+            binding.sectionMore.txtMorePin.text = "Belum dibuat · ketuk untuk membuat"
+        }
+    }
+
+    private fun printRecap() {
+        val list = historyShown
+        if (list.isEmpty()) {
+            toast("Tidak ada penjualan pada periode ini.")
+            return
+        }
+        saveReceiptSettings()
+        val currentPaper = paper
+        val tz = TimeZone.getDefault()
+        val days = SalesRecap.byDay(list, tz)
+        val dayLabel = SimpleDateFormat("EEE dd/MM/yy", localeId)
+        val lines = RecapFormatter.format(
+            storeName = prefs.storeName,
+            periodLabel = periodLabel(currentPeriod()),
+            recap = SalesRecap.summarize(list),
+            top = SalesRecap.topProducts(list, 10),
+            days = if (days.size <= 31) days else emptyList(),  // terlalu panjang untuk dicetak per hari
+            dayLabel = { dayLabel.format(Date(it)) },
+            printedAt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date()),
+            cols = currentPaper.columns
+        )
+        printJob("Rekap") { PrintJobs.receipt(lines, null, null, currentPaper) }
+    }
+
+    // ---------- Halaman Cetak Teks ----------
+
+    private fun setupText() {
+        val t = binding.sectionText
+        t.btnPrintText.setOnClickListener {
+            val text = t.inputFreeText.text?.toString().orEmpty()
+            if (text.isBlank()) {
+                toast("Ketik teks terlebih dahulu.")
+                return@setOnClickListener
+            }
+            val align = when (t.toggleAlign.checkedButtonId) {
+                R.id.btnAlignCenter -> Align.CENTER
+                R.id.btnAlignRight -> Align.RIGHT
+                else -> Align.LEFT
+            }
+            val size = when (t.toggleSize.checkedButtonId) {
+                R.id.btnSizeTall -> TextSize.TALL
+                R.id.btnSizeLarge -> TextSize.LARGE
+                else -> TextSize.NORMAL
+            }
+            val bold = t.checkBold.isChecked
+            val currentPaper = paper
+            printJob("Teks") { PrintJobs.text(text, align, size, bold, currentPaper) }
+        }
+    }
+
+    // ---------- Halaman Cetak Gambar ----------
+
+    private fun setupImage() {
+        val g = binding.sectionImage
+        g.btnPickImage.setOnClickListener {
+            try {
+                pickImageLauncher.launch("image/*")
+            } catch (e: ActivityNotFoundException) {
+                toast("Tidak ada aplikasi galeri.")
+            }
+        }
+        g.sliderImageWidth.addOnChangeListener { _, value, _ ->
+            g.txtImageWidth.text = "Lebar: ${value.toInt()}%"
+            updateImagePreview()
+        }
+        g.sliderBrightness.addOnChangeListener { _, value, _ ->
+            g.txtBrightness.text = "Kecerahan: ${value.toInt()}"
+            updateImagePreview()
+        }
+        g.switchDither.setOnCheckedChangeListener { _, _ -> updateImagePreview() }
+
+        g.btnPrintImage.setOnClickListener {
+            val img = processedImage
+            if (img == null) {
+                toast("Pilih gambar terlebih dahulu.")
+                return@setOnClickListener
+            }
+            val currentPaper = paper
+            printJob("Gambar") { PrintJobs.image(img, currentPaper) }
+        }
+
+        g.btnSaveLogo.setOnClickListener {
+            val img = processedImage
+            if (img == null) {
+                toast("Pilih gambar terlebih dahulu.")
+                return@setOnClickListener
+            }
+            try {
+                ImageUtils.saveLogo(this, img)
+                logo = img
+                binding.sectionReceipt.checkPrintLogo.isChecked = true
+                updateLogoInfo()
+                toast("Logo disimpan. Logo akan tercetak di atas struk.")
+            } catch (e: Exception) {
+                showError("Gagal menyimpan logo.")
+            }
+        }
+    }
+
+    private fun onImagePicked(uri: Uri) {
+        lifecycleScope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                try {
+                    ImageUtils.loadBitmap(this@MainActivity, uri)
+                } catch (e: Exception) {
+                    null
+                } catch (e: OutOfMemoryError) {
+                    null
+                }
+            }
+            if (bmp == null) {
+                showError("Gambar tidak bisa dibuka. Coba gambar lain (JPG/PNG).")
+                return@launch
+            }
+            sourceBitmap = bmp
+            updateImagePreview()
+        }
+    }
+
+    private fun updateImagePreview() {
+        val src = sourceBitmap ?: return
+        val g = binding.sectionImage
+        val percent = g.sliderImageWidth.value.toInt()
+        val brightness = g.sliderBrightness.value.toInt()
+        val dither = g.switchDither.isChecked
+        // Lebar dibulatkan ke kelipatan 8 titik (1 byte) agar rapi di printer.
+        val width = (paper.dots * percent / 100 / 8 * 8).coerceAtLeast(8)
+
+        imageJob?.cancel()
+        imageJob = lifecycleScope.launch {
+            val mono = withContext(Dispatchers.Default) { ImageUtils.toMono(src, width, dither, brightness) }
+            processedImage = mono
+            ImageUtils.show(g.imgPreview, mono)
+            g.imgPreview.isVisible = true
+            g.txtImageHint.isVisible = false
+        }
+    }
+
+    // ---------- Tab QR / Barcode ----------
+
+    private fun setupCode() {
+        val c = binding.sectionCode
+        c.toggleCodeType.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            c.txtCodeHint.text = when (checkedId) {
+                R.id.btnTypeCode128 -> "Barcode (Code 128) untuk kode barang: huruf dan angka, sebaiknya pendek."
+                R.id.btnTypeEan13 -> "EAN-13 untuk barcode produk retail: isi 12 atau 13 digit angka."
+                else -> "QR code bisa berisi link, teks, atau nomor WhatsApp."
+            }
+            c.imgCodePreview.isVisible = false
+        }
+        c.sliderCodeSize.addOnChangeListener { _, value, _ ->
+            c.txtCodeSize.text = "Ukuran: ${value.toInt()}%"
+        }
+        c.btnPreviewCode.setOnClickListener {
+            val img = buildCodeImage() ?: return@setOnClickListener
+            val copies = c.inputCodeCopies.text?.toString()?.trim()?.toIntOrNull()?.coerceIn(1, 200) ?: 1
+            val columns = if (c.toggleCodeColumns.checkedButtonId == R.id.btnCodeTwoColumns) 2 else 1
+            val preview = PrintJobs.codeCopiesPreview(img, paper, copies.coerceAtMost(12), columns)
+            ImageUtils.show(c.imgCodePreview, preview)
+            c.imgCodePreview.isVisible = true
+        }
+        c.btnPrintCode.setOnClickListener {
+            val img = buildCodeImage() ?: return@setOnClickListener
+            val copiesText = c.inputCodeCopies.text?.toString()?.trim().orEmpty()
+            val copies = copiesText.toIntOrNull()
+            if (copies == null || copies !in 1..200) {
+                c.inputCodeCopies.error = "Masukkan jumlah 1 sampai 200."
+                return@setOnClickListener
+            }
+            c.inputCodeCopies.error = null
+            val columns = if (c.toggleCodeColumns.checkedButtonId == R.id.btnCodeTwoColumns) 2 else 1
+            val caption = if (c.checkCodeText.isChecked) c.inputCodeContent.text?.toString() else null
+            val currentPaper = paper
+            val preview = PrintJobs.codeCopiesPreview(img, currentPaper, copies.coerceAtMost(12), columns)
+            ImageUtils.show(c.imgCodePreview, preview)
+            c.imgCodePreview.isVisible = true
+            printJob("$copies salinan kode (${columns} kolom)") {
+                PrintJobs.codeCopies(img, caption, currentPaper, copies, columns)
+            }
+        }
+    }
+
+    private fun buildCodeImage(): MonoImage? {
+        val c = binding.sectionCode
+        val type = when (c.toggleCodeType.checkedButtonId) {
+            R.id.btnTypeCode128 -> CodeType.CODE128
+            R.id.btnTypeEan13 -> CodeType.EAN13
+            else -> CodeType.QR
+        }
+        val content = c.inputCodeContent.text?.toString().orEmpty()
+        return try {
+            CodeGenerator.generate(type, content, paper, c.sliderCodeSize.value.toInt())
+        } catch (e: IllegalArgumentException) {
+            showError(e.message ?: "Isi kode tidak valid.")
+            null
+        }
+    }
+
+    // ---------- Tab Chrome (layanan cetak Android) ----------
+
+    // ---------- Upload dokumen PDF / TXT ----------
+
+    private fun setupDocument() {
+        binding.sectionDocument.btnPickDocument.setOnClickListener {
+            pickDocumentLauncher.launch(arrayOf("application/pdf", "text/plain"))
+        }
+    }
+
+    private fun onDocumentPicked(uri: Uri) {
+        val mime = contentResolver.getType(uri).orEmpty().lowercase(Locale.ROOT)
+        val name = queryDocumentName(uri)
+        binding.sectionDocument.txtDocumentInfo.text = "Dokumen dipilih: $name"
+        if (mime == "text/plain" || name.endsWith(".txt", true)) {
+            val content = runCatching {
+                contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+            if (content.isNullOrBlank()) {
+                showError("File TXT kosong atau tidak dapat dibaca.")
+                return
+            }
+            if (content.length > 200_000) {
+                showError("File TXT terlalu besar. Maksimal 200 KB agar dapat diproses dengan lancar.")
+                return
+            }
+            binding.sectionText.inputFreeText.setText(content)
+            openPage(Page.TEXT)
+            toast("Isi TXT dimuat ke halaman Cetak Teks. Periksa lalu tekan Cetak Teks.")
+        } else if (mime == "application/pdf" || name.endsWith(".pdf", true)) {
+            printPdfDocument(uri, name)
+        } else {
+            showError("Format tidak didukung. Pilih file PDF atau TXT.")
+        }
+    }
+
+
+    /**
+     * Kirim PDF asli ke Android Print Framework. Dengan demikian pengguna dapat memilih
+     * layanan printer yang aktif (termasuk layanan printer thermal KasPin) tanpa membuka
+     * aplikasi pembaca PDF eksternal terlebih dahulu.
+     */
+    private fun printPdfDocument(uri: Uri, displayName: String) {
+        val printManager = getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager
+        if (printManager == null) {
+            showError("Layanan cetak Android tidak tersedia di HP ini.")
+            return
+        }
+
+        val adapter = object : android.print.PrintDocumentAdapter() {
+            override fun onLayout(
+                oldAttributes: android.print.PrintAttributes?,
+                newAttributes: android.print.PrintAttributes?,
+                cancellationSignal: android.os.CancellationSignal,
+                callback: LayoutResultCallback,
+                extras: android.os.Bundle?
+            ) {
+                if (cancellationSignal.isCanceled) {
+                    callback.onLayoutCancelled()
+                    return
+                }
+                val info = android.print.PrintDocumentInfo.Builder(displayName)
+                    .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                    .setPageCount(android.print.PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+                    .build()
+                callback.onLayoutFinished(info, true)
+            }
+
+            override fun onWrite(
+                pages: Array<out android.print.PageRange>,
+                destination: android.os.ParcelFileDescriptor,
+                cancellationSignal: android.os.CancellationSignal,
+                callback: WriteResultCallback
+            ) {
+                Thread {
+                    try {
+                        contentResolver.openInputStream(uri).use { input ->
+                            requireNotNull(input) { "File PDF tidak dapat dibaca." }
+                            android.os.ParcelFileDescriptor.AutoCloseOutputStream(
+                                android.os.ParcelFileDescriptor.dup(destination.fileDescriptor)
+                            ).use { output ->
+                                val buffer = ByteArray(16 * 1024)
+                                while (true) {
+                                    if (cancellationSignal.isCanceled) {
+                                        callback.onWriteCancelled()
+                                        return@Thread
+                                    }
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    output.write(buffer, 0, count)
+                                }
+                                output.flush()
+                            }
+                        }
+                        callback.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+                    } catch (error: Exception) {
+                        callback.onWriteFailed(error.message ?: "Gagal membaca file PDF.")
+                    }
+                }.start()
+            }
+        }
+
+        try {
+            printManager.print(
+                "KasPin - $displayName",
+                adapter,
+                android.print.PrintAttributes.Builder()
+                    .setColorMode(android.print.PrintAttributes.COLOR_MODE_MONOCHROME)
+                    .build()
+            )
+        } catch (error: Exception) {
+            showError("Tidak dapat membuka layanan cetak: ${error.message}")
+        }
+    }
+
+    private fun queryDocumentName(uri: Uri): String {
+        var name = "Dokumen"
+        val cursor: Cursor? = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val index = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) name = it.getString(index) ?: name
+            }
+        }
+        return name
+    }
+
+    private fun setupChrome() {
+        val ch = binding.sectionChrome
+        ch.switchAutoCrop.isChecked = prefs.chromeAutoCrop
+        ch.switchChromeDither.isChecked = prefs.chromeDither
+        ch.switchAutoCrop.setOnCheckedChangeListener { _, checked -> prefs.chromeAutoCrop = checked }
+        ch.switchChromeDither.setOnCheckedChangeListener { _, checked -> prefs.chromeDither = checked }
+
+        ch.btnOpenPrintSettings.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_PRINT_SETTINGS))
+            } catch (e: ActivityNotFoundException) {
+                toast("Buka Pengaturan > Koneksi > Pencetakan secara manual.")
+            }
+        }
+        ch.btnTestSystemPrint.setOnClickListener {
+            if (selectedDevice() == null) {
+                toast("Pilih printer di bagian atas terlebih dahulu.")
+                return@setOnClickListener
+            }
+            testSystemPrint()
+        }
+        updateChromeInfo()
+    }
+
+    private fun updateChromeInfo() {
+        val device = selectedDevice()
+        binding.sectionChrome.txtChromePrinter.text = if (device == null) {
+            "Printer: belum dipilih"
+        } else {
+            "Printer: ${BluetoothUtils.displayName(device)}"
+        }
+    }
+
+    /** Membuka menu Cetak Android dengan halaman contoh, persis seperti mencetak dari Chrome. */
+    private fun testSystemPrint() {
+        val webView = try {
+            WebView(this)
+        } catch (e: Exception) {
+            showError("Komponen Android System WebView tidak tersedia. Perbarui lewat Play Store, lalu coba lagi.")
+            return
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                val manager = getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+                val jobName = "Tes KasPin By Fatih"
+                manager.print(jobName, view.createPrintDocumentAdapter(jobName), null)
+            }
+        }
+        webView.loadDataWithBaseURL(null, testHtml(), "text/html", "UTF-8", null)
+        printWebView = webView
+    }
+
+    private fun testHtml(): String {
+        val now = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date())
+        return """
+            <html><head><meta charset="utf-8"><style>
+            @page { margin: 0; }
+            body { font-family: sans-serif; font-size: 13px; margin: 0; padding: 6px; color: #000; }
+            h1 { font-size: 20px; text-align: center; margin: 4px 0; }
+            p { margin: 4px 0; }
+            .c { text-align: center; }
+            table { width: 100%; border-collapse: collapse; }
+            td.r { text-align: right; }
+            hr { border: 0; border-top: 1px dashed #000; }
+            </style></head><body>
+            <h1>TES CHROME</h1>
+            <p class="c">Dicetak lewat menu Cetak Android</p>
+            <hr>
+            <table>
+            <tr><td>Kopi Susu x2</td><td class="r">36.000</td></tr>
+            <tr><td>Roti Bakar x1</td><td class="r">22.000</td></tr>
+            <tr><td><b>TOTAL</b></td><td class="r"><b>58.000</b></td></tr>
+            </table>
+            <hr>
+            <p class="c">$now</p>
+            <p class="c">Jika tulisan ini tercetak rapi, printer siap dipakai dari Chrome.</p>
+            </body></html>
+        """.trimIndent()
+    }
+
+    // ---------- Bantuan ----------
+
+    private fun parseNumber(text: String?): Long? =
+        text?.filter { it.isDigit() }?.takeIf { it.isNotEmpty() }?.take(15)?.toLongOrNull()
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showError(message: String) {
+        if (isFinishing) return
+        MaterialAlertDialogBuilder(this)
+            .setMessage(message)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val STATE_PAGES = "pages"
+        private const val RECENT_ROWS = 3
+        private const val MAX_SALE_ROWS = 300
+        private const val MAX_PRODUCT_ROWS = 300
+        private const val MAX_CUSTOMER_ROWS = 300
+    }
+}

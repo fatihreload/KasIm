@@ -1,0 +1,64 @@
+package com.printerstruk.app
+
+import android.content.Context
+import com.printerstruk.app.printer.Paper
+
+/** Menyimpan pengaturan agar tidak perlu diisi ulang setiap membuka aplikasi. */
+class Prefs(context: Context) {
+
+    private val sp = context.getSharedPreferences("printer_struk", Context.MODE_PRIVATE)
+
+    var lastPrinter: String?
+        get() = sp.getString("last_printer", null)
+        set(value) = sp.edit().putString("last_printer", value).apply()
+
+    var paper: Paper
+        get() = if (sp.getBoolean("paper_80", false)) Paper.MM80 else Paper.MM58
+        set(value) = sp.edit().putBoolean("paper_80", value == Paper.MM80).apply()
+
+    var themeMode: String
+        get() = sp.getString("theme_mode", "system") ?: "system"
+        set(value) = sp.edit().putString("theme_mode", value).apply()
+
+    var storeName: String
+        get() = sp.getString("store_name", "") ?: ""
+        set(value) = sp.edit().putString("store_name", value).apply()
+
+    var storeInfo: String
+        get() = sp.getString("store_info", "") ?: ""
+        set(value) = sp.edit().putString("store_info", value).apply()
+
+    var cashier: String
+        get() = sp.getString("cashier", "") ?: ""
+        set(value) = sp.edit().putString("cashier", value).apply()
+
+    var footer: String
+        get() = sp.getString("footer", DEFAULT_FOOTER) ?: DEFAULT_FOOTER
+        set(value) = sp.edit().putString("footer", value).apply()
+
+    var printLogo: Boolean
+        get() = sp.getBoolean("print_logo", true)
+        set(value) = sp.edit().putBoolean("print_logo", value).apply()
+
+    var printQr: Boolean
+        get() = sp.getBoolean("print_qr", false)
+        set(value) = sp.edit().putBoolean("print_qr", value).apply()
+
+    var receiptQr: String
+        get() = sp.getString("receipt_qr", "") ?: ""
+        set(value) = sp.edit().putString("receipt_qr", value).apply()
+
+    /** Cetak dari Chrome: buang margin putih kiri-kanan agar tulisan lebih besar. */
+    var chromeAutoCrop: Boolean
+        get() = sp.getBoolean("chrome_auto_crop", true)
+        set(value) = sp.edit().putBoolean("chrome_auto_crop", value).apply()
+
+    /** Cetak dari Chrome: mode foto (dithering). Matikan untuk teks yang lebih tajam. */
+    var chromeDither: Boolean
+        get() = sp.getBoolean("chrome_dither", false)
+        set(value) = sp.edit().putBoolean("chrome_dither", value).apply()
+
+    companion object {
+        const val DEFAULT_FOOTER = "Terima kasih atas kunjungan Anda"
+    }
+}

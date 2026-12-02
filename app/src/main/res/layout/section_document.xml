@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="24dp">
+
+    <com.google.android.material.card.MaterialCardView style="@style/KasirCard">
+        <LinearLayout style="@style/KasirCardBody">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="Pilih dokumen" />
+
+            <TextView
+                style="@style/HintText"
+                android:text="Pilih file PDF atau TXT dari penyimpanan HP. Isi file TXT akan dimasukkan ke halaman Cetak Teks. PDF akan dikirim ke menu Cetak Android agar dapat dipilih printer Bluetooth yang tersedia." />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPickDocument"
+                style="@style/Widget.Kasir.Button.Big"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Pilih PDF / TXT" />
+
+            <TextView
+                android:id="@+id/txtDocumentInfo"
+                style="@style/HintText"
+                android:layout_marginTop="14dp"
+                android:text="Belum ada dokumen dipilih." />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

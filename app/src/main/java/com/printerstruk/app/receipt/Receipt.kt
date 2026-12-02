@@ -1,0 +1,150 @@
+package com.printerstruk.app.receipt
+
+import com.printerstruk.app.printer.Align
+import com.printerstruk.app.printer.TextSize
+import kotlin.math.abs
+
+/**
+ * Satu baris belanja. [cost] = modal per pcs (0 = tidak diketahui, tidak dicetak di struk).
+ * [productId] = id produk di daftar produk (0 = barang manual), dipakai untuk mengurangi stok.
+ */
+data class ReceiptItem(
+    val name: String,
+    val qty: Int,
+    val price: Long,
+    val cost: Long = 0L,
+    val productId: Long = 0L
+) {
+    val subtotal: Long get() = qty * price
+}
+
+data class ReceiptData(
+    val storeName: String,
+    val storeInfo: String,
+    val cashier: String,
+    val items: List<ReceiptItem>,
+    val paid: Long?,
+    val footer: String,
+    val dateTime: String,
+    val receiptNo: String,
+    /** Nama pelanggan (kosong = pelanggan umum, tidak dicetak). */
+    val customer: String = ""
+) {
+    val total: Long get() = items.sumOf { it.subtotal }
+}
+
+/** Satu baris yang akan dicetak beserta gayanya. */
+data class PrintLine(
+    val text: String,
+    val align: Align = Align.LEFT,
+    val bold: Boolean = false,
+    val size: TextSize = TextSize.NORMAL
+)
+
+object ReceiptFormatter {
+
+    fun format(data: ReceiptData, cols: Int): List<PrintLine> {
+        val lines = mutableListOf<PrintLine>()
+        val sep = PrintLine("-".repeat(cols))
+
+        if (data.storeName.isNotBlank()) {
+            wrap(data.storeName.trim(), cols).forEach {
+                lines += PrintLine(it, Align.CENTER, bold = true, size = TextSize.TALL)
+            }
+        }
+        if (data.storeInfo.isNotBlank()) {
+            wrap(data.storeInfo.trim(), cols).forEach { lines += PrintLine(it, Align.CENTER) }
+        }
+        lines += sep
+        lines += PrintLine("Tanggal : ${data.dateTime}")
+        lines += PrintLine("No.     : ${data.receiptNo}")
+        if (data.cashier.isNotBlank()) lines += PrintLine("Kasir   : ${data.cashier.trim()}")
+        if (data.customer.isNotBlank()) {
+            wrap("Pelanggan: ${data.customer.trim()}", cols).forEach { lines += PrintLine(it) }
+        }
+        lines += sep
+
+        for (item in data.items) {
+            wrap(item.name, cols).forEach { lines += PrintLine(it) }
+            twoCol("  ${item.qty} x ${rupiah(item.price)}", rupiah(item.subtotal), cols)
+                .forEach { lines += PrintLine(it) }
+        }
+        lines += sep
+
+        twoCol("TOTAL", "Rp ${rupiah(data.total)}", cols)
+            .forEach { lines += PrintLine(it, bold = true, size = TextSize.TALL) }
+        data.paid?.let { paid ->
+            twoCol("Bayar", rupiah(paid), cols).forEach { lines += PrintLine(it) }
+            twoCol("Kembali", rupiah(paid - data.total), cols).forEach { lines += PrintLine(it) }
+        }
+
+        if (data.footer.isNotBlank()) {
+            lines += sep
+            wrap(data.footer.trim(), cols).forEach { lines += PrintLine(it, Align.CENTER) }
+        }
+        return lines
+    }
+
+    /** 1500000 → "1.500.000" */
+    fun rupiah(value: Long): String {
+        val digits = abs(value).toString().reversed().chunked(3).joinToString(".").reversed()
+        return if (value < 0) "-$digits" else digits
+    }
+
+    /** Teks kiri dan kanan dalam satu baris; jika tidak muat, angka kanan pindah ke baris berikutnya. */
+    fun twoCol(left: String, right: String, cols: Int): List<String> {
+        val space = cols - left.length - right.length
+        return if (space >= 1) {
+            listOf(left + " ".repeat(space) + right)
+        } else {
+            wrap(left, cols) + right.padStart(cols)
+        }
+    }
+
+    /** Memotong teks per kata agar tidak melebihi [cols] karakter per baris. */
+    fun wrap(text: String, cols: Int): List<String> {
+        if (cols <= 0) return listOf(text)
+        val result = mutableListOf<String>()
+        for (paragraph in text.replace("\r", "").split('\n')) {
+            if (paragraph.length <= cols) {
+                result += paragraph.trimEnd()
+                continue
+            }
+            var line = StringBuilder()
+            for (word in paragraph.split(' ')) {
+                if (word.isEmpty()) continue
+                var w = word
+                while (w.length > cols) {
+                    if (line.isNotEmpty()) {
+                        result += line.toString()
+                        line = StringBuilder()
+                    }
+                    result += w.substring(0, cols)
+                    w = w.substring(cols)
+                }
+                if (w.isEmpty()) continue
+                when {
+                    line.isEmpty() -> line.append(w)
+                    line.length + 1 + w.length <= cols -> line.append(' ').append(w)
+                    else -> {
+                        result += line.toString()
+                        line = StringBuilder(w)
+                    }
+                }
+            }
+            if (line.isNotEmpty()) result += line.toString()
+        }
+        return result
+    }
+
+    /** Tampilan teks struk untuk pratinjau di layar. */
+    fun toPreview(lines: List<PrintLine>, cols: Int): String = lines.joinToString("\n") { l ->
+        val width = if (l.size.isWide) cols / 2 else cols
+        val t = l.text.take(width)
+        when (l.align) {
+            Align.LEFT -> t
+            Align.CENTER -> " ".repeat((width - t.length) / 2) + t
+            Align.RIGHT -> t.padStart(width)
+        }
+    }
+}

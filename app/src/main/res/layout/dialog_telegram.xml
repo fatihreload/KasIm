@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="24dp">
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switchTelegram"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Aktifkan laporan Telegram"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Cara menghubungkan:\n1. Di Telegram, buka @BotFather, kirim /newbot, lalu ikuti petunjuknya.\n2. Salin token bot dan tempel di bawah.\n3. Buka bot Anda di Telegram, tekan Start (atau kirim /start).\n   Untuk grup: masukkan bot ke grup, lalu kirim /start di grup.\n4. Tekan Hubungkan."
+            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/layoutTelegramToken"
+            style="@style/FieldLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Token bot"
+            app:endIconMode="password_toggle">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/inputTelegramToken"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textPassword|textNoSuggestions"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTelegramConnect"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Hubungkan" />
+
+        <TextView
+            android:id="@+id/txtTelegramChat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Belum terhubung."
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/checkTelegramProfit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:checked="true"
+            android:text="Tampilkan modal &amp; keuntungan di laporan" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTelegramTest"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Kirim pesan tes" />
+    </LinearLayout>
+</ScrollView>

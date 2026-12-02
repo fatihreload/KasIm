@@ -1,0 +1,97 @@
+package com.printerstruk.app.activation
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.net.Uri
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.printerstruk.app.MainActivity
+
+class ActivationActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (LicenseManager.isActivated(this)) { openApp(); return }
+        val pad = (22 * resources.displayMetrics.density).toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(pad, pad * 2, pad, pad)
+            setBackgroundColor(Color.rgb(245, 248, 253))
+        }
+        fun text(value: String, size: Float, color: Int = Color.rgb(25, 45, 75), bold: Boolean = false) =
+            TextView(this).apply {
+                text = value; textSize = size; setTextColor(color)
+                if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER
+            }
+        root.addView(text("KASPIN BY FATIH", 26f, Color.rgb(22, 91, 180), true),
+            LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(text("Aktivasi Lisensi Lifetime", 18f, Color.DKGRAY, true))
+        root.addView(text("Aktivasi hanya berlaku untuk perangkat ini.", 14f, Color.GRAY))
+        val id = LicenseManager.deviceId(this)
+        root.addView(text("ID PERANGKAT", 12f, Color.GRAY, true))
+        root.addView(text(id, 16f, Color.rgb(20, 65, 120), true))
+        val copy = Button(this).apply {
+            text = "SALIN ID PERANGKAT"
+            setOnClickListener {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("ID Perangkat", id))
+                Toast.makeText(this@ActivationActivity, "ID perangkat disalin", Toast.LENGTH_SHORT).show()
+            }
+        }
+        root.addView(copy)
+
+        // Tombol pembelian lisensi ditampilkan pada layar pertama saat aplikasi dibuka.
+        val buyActivation = Button(this).apply {
+            text = "BELI AKTIVASI APLIKASI"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(22, 91, 180))
+            setOnClickListener {
+                val message = Uri.encode("Hai, kak saya ingin membeli Lisensi KasPin")
+                val whatsapp = Uri.parse("https://wa.me/6289643667444?text=$message")
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, whatsapp))
+                } catch (_: Exception) {
+                    Toast.makeText(this@ActivationActivity, "Tidak dapat membuka WhatsApp atau browser.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        root.addView(buyActivation, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = (12 * resources.displayMetrics.density).toInt()
+        })
+
+        val input = EditText(this).apply {
+            hint = "Tempel kode aktivasi"
+            minLines = 2
+            gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+        }
+        root.addView(input, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = pad })
+        val activate = Button(this).apply {
+            text = "AKTIVASI SEKARANG"
+            setOnClickListener {
+                if (LicenseManager.activate(this@ActivationActivity, input.text.toString())) openApp()
+                else Toast.makeText(this@ActivationActivity, "Kode tidak valid atau bukan untuk perangkat ini.", Toast.LENGTH_LONG).show()
+            }
+        }
+        root.addView(activate, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(text("Hubungi penjual untuk mendapatkan kode aktivasi.", 13f, Color.GRAY))
+        setContentView(root)
+    }
+
+    private fun openApp() {
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
+    }
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/navHome"
+        android:icon="@drawable/ic_nav_home"
+        android:title="Beranda" />
+    <item
+        android:id="@+id/navReceipt"
+        android:icon="@drawable/ic_nav_cart"
+        android:title="Transaksi" />
+    <item
+        android:id="@+id/navProducts"
+        android:icon="@drawable/ic_nav_box"
+        android:title="Produk" />
+    <item
+        android:id="@+id/navTelegram"
+        android:icon="@drawable/ic_nav_telegram"
+        android:title="Telegram" />
+    <item
+        android:id="@+id/navMore"
+        android:icon="@drawable/ic_nav_more"
+        android:title="Lainnya" />
+</menu>

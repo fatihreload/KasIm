@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 8.1+: bilah navigasi putih dengan ikon gelap, menyatu dengan menu bawah. -->
+    <style name="Theme.Kasir" parent="Theme.PrinterStruk">
+        <item name="android:navigationBarColor">@color/card</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

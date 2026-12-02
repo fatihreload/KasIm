@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="24dp">
+    <com.google.android.material.card.MaterialCardView style="@style/KasirCard">
+
+        <LinearLayout style="@style/KasirCardBody">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="Cetak dari Chrome &amp; aplikasi lain" />
+
+            <TextView
+                android:id="@+id/txtChromePrinter"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Printer: -"
+                android:textColor="@color/brand"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/text_primary"
+                android:text="1. Pilih printer di menu Printer Bluetooth (ketuk label printer di kanan atas).\n2. Tekan &quot;Buka pengaturan cetak&quot;, pastikan Kasir Pintar dalam keadaan AKTIF.\n3. Di Chrome: tekan ⋮ &gt; Bagikan &gt; Cetak.\n4. Pilih printer Anda (keterangan: Kasir Pintar · Bluetooth), ukuran kertas &quot;Struk 58 mm&quot;, lalu tekan tombol cetak.\n\nUkuran kertas di Chrome:\n• Struk 58 mm: ukuran asli, cocok untuk kebanyakan halaman.\n• (pendek): untuk HP yang memorinya kecil.\n• (tulisan kecil): jika isi halaman masih turun ke baris bawah atau terpotong."
+                android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenPrintSettings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Buka pengaturan cetak" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnTestSystemPrint"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Coba cetak lewat menu Cetak" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Tombol di atas membuka menu Cetak yang sama dengan Chrome, untuk memastikan semuanya berjalan."
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.card.MaterialCardView style="@style/KasirCard">
+
+        <LinearLayout style="@style/KasirCardBody">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="Hasil cetak" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchAutoCrop"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Perbesar otomatis (buang margin putih di kiri-kanan)" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchChromeDither"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mode foto (dithering). Matikan agar tulisan lebih tajam." />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

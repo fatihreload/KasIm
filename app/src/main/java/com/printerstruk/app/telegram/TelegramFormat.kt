@@ -1,0 +1,193 @@
+package com.printerstruk.app.telegram
+
+import com.printerstruk.app.product.Product
+import com.printerstruk.app.product.StockOps
+import com.printerstruk.app.receipt.ReceiptFormatter
+import com.printerstruk.app.receipt.ReceiptItem
+import com.printerstruk.app.sales.DaySummary
+import com.printerstruk.app.sales.ProductSales
+import com.printerstruk.app.sales.Recap
+import com.printerstruk.app.sales.Sale
+import kotlin.math.abs
+
+enum class TelegramMode { ONLINE, OFFLINE }
+
+/** Isi pesan laporan Telegram (format HTML Telegram). */
+object TelegramFormat {
+
+    /** Batas aman panjang satu pesan (batas Telegram 4096 huruf). */
+    const val MAX_MESSAGE = 3800
+    private const val COLS = 30
+    private const val MAX_ITEM_LINES = 60
+    private const val MAX_NAME = 40
+
+    private val TOKEN_REGEX = Regex("^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$")
+
+    fun isValidToken(token: String): Boolean = TOKEN_REGEX.matches(token.trim())
+
+    fun esc(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    /** Menghapus tag HTML (dipakai bila Telegram menolak format HTML). */
+    fun toPlain(html: String): String = html.replace(Regex("<[^>]+>"), "")
+        .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+    private fun rp(v: Long): String = (if (v < 0) "-Rp " else "Rp ") + ReceiptFormatter.rupiah(abs(v))
+
+    private fun cut(s: String, max: Int): String = if (s.length <= max) s else s.take(max - 1) + "…"
+
+    fun itemLines(items: List<ReceiptItem>, cols: Int = COLS): List<String> = items.flatMap { item ->
+        val left = "${item.qty}x ${cut(item.name, MAX_NAME)}"
+        val right = ReceiptFormatter.rupiah(item.subtotal)
+        val space = cols - left.length - right.length
+        if (space >= 1) listOf(left + " ".repeat(space) + right)
+        else listOf(left, " ".repeat((cols - right.length).coerceAtLeast(0)) + right)
+    }
+
+    private fun header(icon: String, title: String, store: String): StringBuilder = StringBuilder().apply {
+        append(icon).append(" <b>").append(esc(title)).append("</b>")
+        if (store.isNotBlank()) append(" — ").append(esc(cut(store.trim(), 60)))
+    }
+
+    /** Laporan satu transaksi. [previous] diisi bila transaksi yang sudah tersimpan diubah. */
+    fun sale(
+        store: String,
+        sale: Sale,
+        dateTime: String,
+        today: Recap?,
+        showProfit: Boolean,
+        previous: Sale? = null
+    ): String {
+        val sb = if (previous == null) header("🧾", "Transaksi", store)
+        else header("✏️", "Transaksi diubah (dengan PIN pemilik)", store)
+        sb.append("\nNo. ").append(esc(sale.receiptNo)).append(" · ").append(esc(dateTime))
+        if (sale.cashier.isNotBlank()) sb.append("\nKasir: ").append(esc(cut(sale.cashier.trim(), 40)))
+        if (sale.customerName.isNotBlank()) sb.append("\nPelanggan: ").append(esc(cut(sale.customerName.trim(), 40)))
+
+        val lines = itemLines(sale.items)
+        val shown = if (lines.size > MAX_ITEM_LINES) {
+            lines.take(MAX_ITEM_LINES) + "… dan ${lines.size - MAX_ITEM_LINES} baris lagi"
+        } else lines
+        sb.append("\n<pre>").append(esc(shown.joinToString("\n"))).append("</pre>")
+
+        sb.append("\n<b>Total: ").append(rp(sale.total)).append("</b> (").append(sale.qty).append(" barang)")
+        sale.paid?.let { paid ->
+            sb.append("\nBayar: ").append(rp(paid)).append(" · Kembali: ").append(rp(paid - sale.total))
+        }
+        if (showProfit) {
+            sb.append("\nUntung: ").append(rp(sale.profit))
+            if (sale.cost > 0) sb.append(" (modal ").append(rp(sale.cost)).append(")")
+            if (sale.hasUnknownCost) sb.append("\n<i>* sebagian barang belum ada modalnya</i>")
+        }
+        if (previous != null) {
+            sb.append("\nSebelumnya: ").append(rp(previous.total)).append(" (").append(previous.qty).append(" barang)")
+                .append(" → sekarang ").append(rp(sale.total))
+        }
+        if (today != null) {
+            sb.append("\n📊 Hari ini: ").append(today.transactions).append(" transaksi · ").append(rp(today.revenue))
+            if (showProfit) sb.append(" · untung ").append(rp(today.profit))
+        }
+        return sb.toString()
+    }
+
+
+    /** Pemberitahuan stok setelah transaksi penjualan berhasil disimpan. */
+    fun stockSold(store: String, sold: List<ReceiptItem>, products: List<Product>, dateTime: String): String {
+        val qty = StockOps.qtyByProduct(sold)
+        val sb = header("📦", "Stok produk diperbarui", store)
+        val rows = products.filter { it.trackStock && (qty[it.id] ?: 0) > 0 }
+            .map { p -> "${cut(p.name, MAX_NAME)}: terjual ${qty[p.id]} · sisa ${p.stock}" }
+        if (rows.isEmpty()) return ""
+        sb.append("\n<pre>").append(esc(rows.joinToString("\n"))).append("</pre>")
+        val low = products.filter { it.trackStock && it.stock <= 5 && (qty[it.id] ?: 0) > 0 }
+        if (low.isNotEmpty()) sb.append("\n⚠️ Stok menipis/habis: ").append(esc(low.joinToString(", ") { it.name }))
+        sb.append("\nWaktu: ").append(esc(dateTime))
+        return sb.toString()
+    }
+
+    /** Pemberitahuan riwayat dihapus. */
+    fun deleted(store: String, what: String, sales: List<Sale>, dateTime: String, showProfit: Boolean): String {
+        val sb = header("🗑", "Riwayat penjualan dihapus (dengan PIN pemilik)", store)
+        sb.append("\n").append(esc(cut(what, 120)))
+        sb.append("\n").append(sales.size).append(" transaksi · ").append(rp(sales.sumOf { it.total }))
+        if (showProfit) sb.append(" · untung ").append(rp(sales.sumOf { it.profit }))
+        val sample = sales.sortedBy { it.time }.take(10)
+        if (sample.isNotEmpty()) {
+            val rows = sample.map { "No. ${it.receiptNo}  ${ReceiptFormatter.rupiah(it.total)}" }.toMutableList()
+            if (sales.size > sample.size) rows.add("… dan ${sales.size - sample.size} transaksi lagi")
+            sb.append("\n<pre>").append(esc(rows.joinToString("\n"))).append("</pre>")
+        }
+        sb.append("\nWaktu: ").append(esc(dateTime))
+        return sb.toString()
+    }
+
+    /** Pesan pemberitahuan singkat (mode, PIN, aktif/nonaktif, tes). */
+    fun notice(icon: String, title: String, store: String, body: String, dateTime: String): String {
+        val sb = header(icon, title, store)
+        if (body.isNotBlank()) sb.append("\n").append(esc(body))
+        sb.append("\nWaktu: ").append(esc(dateTime))
+        return sb.toString()
+    }
+
+    fun recap(
+        store: String,
+        periodLabel: String,
+        recap: Recap,
+        top: List<ProductSales>,
+        days: List<DaySummary>,
+        dayLabel: (Long) -> String,
+        showProfit: Boolean
+    ): String {
+        val sb = header("📊", "Rekap penjualan", store)
+        sb.append("\n").append(esc(periodLabel))
+        sb.append("\nTransaksi: ").append(recap.transactions)
+        sb.append("\nBarang terjual: ").append(recap.qty).append(" pcs")
+        sb.append("\nPenjualan (omzet): <b>").append(rp(recap.revenue)).append("</b>")
+        if (showProfit) {
+            sb.append("\nModal: ").append(rp(recap.cost))
+            sb.append("\nKeuntungan: <b>").append(rp(recap.profit)).append("</b>")
+            if (recap.unknownCostQty > 0) {
+                sb.append("\n<i>* ").append(recap.unknownCostQty).append(" barang (")
+                    .append(rp(recap.unknownCostRevenue)).append(") belum ada modalnya, tidak dihitung</i>")
+            }
+        }
+        if (top.isNotEmpty()) {
+            sb.append("\n\n<b>Produk terlaris</b>")
+            top.take(10).forEachIndexed { i, p ->
+                sb.append("\n").append(i + 1).append(". ").append(esc(cut(p.name, MAX_NAME)))
+                    .append(" — ").append(p.qty).append(" pcs · ").append(rp(p.revenue))
+            }
+        }
+        if (days.size > 1) {
+            sb.append("\n\n<b>Per hari</b>")
+            val rows = days.take(31).map { d ->
+                val left = "${dayLabel(d.dayStart)} ${d.transactions}x"
+                val right = ReceiptFormatter.rupiah(d.revenue)
+                left + " ".repeat((COLS - left.length - right.length).coerceAtLeast(1)) + right
+            }
+            sb.append("\n<pre>").append(esc(rows.joinToString("\n"))).append("</pre>")
+            if (days.size > 31) sb.append("\n<i>(hanya 31 hari terakhir yang ditampilkan)</i>")
+        }
+        return sb.toString()
+    }
+}
+
+/** Menggabungkan beberapa laporan yang menunggu menjadi satu pesan, agar tidak terlalu banyak pesan. */
+object ReportBatcher {
+
+    const val SEPARATOR = "\n\n— — —\n\n"
+
+    fun take(pending: List<QueuedReport>, maxLength: Int = TelegramFormat.MAX_MESSAGE): List<QueuedReport> {
+        if (pending.isEmpty()) return emptyList()
+        val batch = mutableListOf(pending.first())
+        var length = pending.first().text.length
+        for (report in pending.drop(1)) {
+            val next = length + SEPARATOR.length + report.text.length
+            if (next > maxLength) break
+            batch.add(report)
+            length = next
+        }
+        return batch
+    }
+
+    fun join(batch: List<QueuedReport>): String = batch.joinToString(SEPARATOR) { it.text }
+}

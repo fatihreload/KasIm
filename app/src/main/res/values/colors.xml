@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warna utama (biru Kasir Pintar) -->
+    <color name="brand">#1E4BD8</color>
+    <color name="brand_dark">#0B3AD0</color>
+    <color name="brand_light">#3D7BFF</color>
+    <color name="on_brand">#FFFFFF</color>
+    <color name="brand_container">#E3EBFF</color>
+    <color name="on_brand_container">#0A2A8F</color>
+
+    <!-- Latar & teks -->
+    <color name="app_bg">#EEF3FC</color>
+    <color name="card">#FFFFFF</color>
+    <color name="text_primary">#121B3A</color>
+    <color name="text_secondary">#5D6785</color>
+    <color name="text_hint">#8A94AD</color>
+    <color name="divider">#E7ECF5</color>
+    <color name="outline">#D3DBEA</color>
+
+    <!-- Status -->
+    <color name="status_ok">#1E9E4A</color>
+    <color name="status_ok_bg">#DDF6E5</color>
+    <color name="status_off">#6B7591</color>
+    <color name="status_off_bg">#EEF1F7</color>
+    <color name="status_error">#D93025</color>
+    <color name="status_error_bg">#FDE4E1</color>
+
+    <!-- Teks di atas kartu biru -->
+    <color name="on_hero">#FFFFFF</color>
+    <color name="on_hero_soft">#D6E2FF</color>
+    <color name="on_hero_negative">#FFC9C2</color>
+
+    <color name="paper">#FFFFFF</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
