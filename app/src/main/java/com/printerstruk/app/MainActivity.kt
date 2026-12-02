@@ -798,8 +798,11 @@ class MainActivity : AppCompatActivity() {
         h.tileText.setOnClickListener { openPage(Page.TEXT) }
         h.tileImage.setOnClickListener { openPage(Page.IMAGE) }
         h.tileCode.setOnClickListener { openPage(Page.CODE) }
-        h.tileChrome.setOnClickListener { openPage(Page.CHROME) }
         h.tileReport.setOnClickListener { openPage(Page.REPORT) }
+        h.tileDebts.setOnClickListener { openPage(Page.DEBTS) }
+        h.tilePurchaseScan.setOnClickListener { choosePurchaseReceiptSource() }
+        h.tileArchive.setOnClickListener { requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.") { showArchiveHistory() } }
+        h.tileBackup.setOnClickListener { showBackupOptions() }
         h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
         // Lainnya
         val m = binding.sectionMore

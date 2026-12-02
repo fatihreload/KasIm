@@ -291,116 +291,43 @@
             </FrameLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Menu -->
+        <!-- Menu Beranda: 4 kolom x 3 baris -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="-6dp"
-            android:layout_marginTop="10dp"
-            android:layout_marginEnd="-6dp"
+            android:layout_marginStart="-3dp"
+            android:layout_marginEnd="-3dp"
             android:orientation="horizontal">
-
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileReceipt"
-                style="@style/HomeTile">
-
+                style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_receipt" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Buat\nStruk" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_receipt" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Buat Struk" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileProducts"
-                style="@style/HomeTile">
-
+                style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_box" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Produk" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_box" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Produk" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/tileHistory"
-                style="@style/HomeTile">
-
-                <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_history" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Riwayat" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="-6dp"
-            android:layout_marginEnd="-6dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/tileText"
-                style="@style/HomeTile">
-
-                <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_text" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Cetak\nTeks" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/tileImage"
-                style="@style/HomeTile">
-
-                <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_image" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Cetak\nGambar" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileCustomers"
-                style="@style/HomeTile">
-
+                style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_customer" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Pelanggan" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_customer" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Pelanggan" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/tileDebts"
+                style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_customer" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Hutang" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
@@ -408,55 +335,79 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="-6dp"
-            android:layout_marginEnd="-6dp"
+            android:layout_marginStart="-3dp"
+            android:layout_marginEnd="-3dp"
             android:orientation="horizontal">
-
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/tileChrome"
-                style="@style/HomeTile">
-
+                android:id="@+id/tilePurchaseScan"
+                style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_web" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Cetak dari\nChrome" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_receipt" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Scan Struk Pembelian" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/tileArchive"
+                style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_history" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Arsip" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/tileBackup"
+                style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_web" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Backup &amp; Restore" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileReport"
-                style="@style/HomeTile">
-
+                style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_report" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="Laporan" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_report" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Laporan" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-3dp"
+            android:layout_marginEnd="-3dp"
+            android:orientation="horizontal">
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/tileHistory"
+                style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_history" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Riwayat" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/tileText"
+                style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_text" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Cetak Teks" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/tileImage"
+                style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_image" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Cetak Gambar" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileCode"
-                style="@style/HomeTile">
-
+                style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-
-                    <ImageView
-                        style="@style/HomeTileIcon"
-                        android:src="@drawable/tile_qr" />
-
-                    <TextView
-                        style="@style/HomeTileLabel"
-                        android:text="QR /\nBarcode" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_qr" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="QR / Barcode" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
