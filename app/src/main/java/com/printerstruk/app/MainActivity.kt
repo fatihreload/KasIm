@@ -1538,14 +1538,55 @@ class MainActivity : AppCompatActivity() {
             isFillViewport = true
             addView(preview)
         }
-        MaterialAlertDialogBuilder(this).setTitle("Hasil pencarian arsip").setView(scroll)
-            .setPositiveButton("Download PDF") { _, _ ->
-                if (rows.isEmpty()) toast("Tidak ada data untuk diarsipkan")
-                else archivePdfLauncher.launch("KasIm-${archiveKindLabel(archiveKind).replace(' ','-').replace('/','-')}-${startText.replace('/','-')}-${endText.replace('/','-')}.pdf")
-            }.setNeutralButton("Ubah pencarian") { _, _ -> showArchiveHistory() }
-            .setNegativeButton("Tutup", null).show().also { dialog ->
-                dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), dp(620))
-            }
+        // Dialog hasil arsip: tombol pencarian di kiri bawah, unduh PDF di kanan bawah,
+        // dan tombol tutup berbentuk X di pojok kanan atas.
+        val dialogContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(12))
+        }
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        topBar.addView(TextView(this).apply {
+            text = "Hasil pencarian arsip"
+            textSize = 18f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(android.graphics.Color.rgb(30, 41, 59))
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val closeButton = TextView(this).apply {
+            text = "✕"
+            textSize = 22f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(android.graphics.Color.rgb(80, 90, 105))
+            contentDescription = "Tutup"
+            setPadding(dp(10), dp(6), dp(6), dp(6))
+        }
+        topBar.addView(closeButton, LinearLayout.LayoutParams(dp(44), dp(48)))
+        dialogContent.addView(topBar)
+        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val actionBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        val searchButton = Button(this).apply { text = "Ubah pencarian" }
+        val downloadButton = Button(this).apply { text = "Download PDF" }
+        actionBar.addView(searchButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
+        actionBar.addView(downloadButton, LinearLayout.LayoutParams(0, dp(48), 1f))
+        dialogContent.addView(actionBar)
+        val resultDialog = MaterialAlertDialogBuilder(this).setView(dialogContent).create()
+        closeButton.setOnClickListener { resultDialog.dismiss() }
+        searchButton.setOnClickListener {
+            resultDialog.dismiss()
+            showArchiveHistory()
+        }
+        downloadButton.setOnClickListener {
+            if (rows.isEmpty()) toast("Tidak ada data untuk diarsipkan")
+            else archivePdfLauncher.launch("KasIm-${archiveKindLabel(archiveKind).replace(' ','-').replace('/','-')}-${startText.replace('/','-')}-${endText.replace('/','-')}.pdf")
+        }
+        resultDialog.show()
+        resultDialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), dp(620))
     }
 
     private fun buildArchivePdf(start: Long, end: Long, query: String, kind: String): ByteArray {
