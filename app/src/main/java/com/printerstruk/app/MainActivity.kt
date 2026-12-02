@@ -971,18 +971,18 @@ class MainActivity : AppCompatActivity() {
         val ignored = Regex("(?i)total|subtotal|tunai|kembali|diskon|ppn|tanggal|invoice|nota|faktur|supplier|sales|alamat|telp|terima kasih")
         fun amountOf(value: String): Long? = value.filter(Char::isDigit).toLongOrNull()?.takeIf { it > 0L }
         fun add(nameRaw: String, qtyRaw: String, amountRaw: String) {
-            val name = nameRaw.trim().replace(Regex("\\\s+"), " ").trim('-', ':', '.', '|')
+            val name = nameRaw.trim().replace(Regex("\\s+"), " ").trim('-', ':', '.', '|')
             val qty = qtyRaw.filter(Char::isDigit).toIntOrNull() ?: return
             val amount = amountOf(amountRaw) ?: return
             if (name.length >= 2 && name.any(Char::isLetter) && qty in 1..100000) {
                 result += Triple(name, qty, amount)
             }
         }
-        val lines = ocrText.lines().map { it.trim().replace(Regex("\\\s+"), " ") }.filter { it.isNotBlank() }
+        val lines = ocrText.lines().map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotBlank() }
         val patterns = listOf(
-            Regex("(?i)^\\\s*(\\\d{1,5})\\\s*[xX×]?\\\s+(.+?)\\\s+(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$"),
-            Regex("(?i)^\\\s*(.+?)\\\s+[xX×]?\\\s*(\\\d{1,5})\\\s+(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$"),
-            Regex("(?i)^\\\s*(.+?)\\\s+(\\\d{1,5})\\\s*[xX×]\\\s*(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$")
+            Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]?\\s+(.+?)\\s+(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$"),
+            Regex("(?i)^\\s*(.+?)\\s+[xX×]?\\s*(\\d{1,5})\\s+(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$"),
+            Regex("(?i)^\\s*(.+?)\\s+(\\d{1,5})\\s*[xX×]\\s*(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$")
         )
         lines.forEachIndexed { index, line ->
             if (ignored.containsMatchIn(line)) return@forEachIndexed
@@ -998,7 +998,7 @@ class MainActivity : AppCompatActivity() {
             // Angka setelah x adalah harga satuan; kolom review menyimpan total beli (qty x harga satuan).
             val nextLine = lines.getOrNull(index + 1)
             val qtyUnitPrice = nextLine?.let {
-                Regex("(?i)^\\\s*(\\\d{1,5})\\\s*[xX×]\\\s*(?:rp\\\.?\\\s*)?([0-9][0-9.,]*)\\\s*$").find(it)
+                Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]\\s*(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$").find(it)
             }
             if (qtyUnitPrice != null && !ignored.containsMatchIn(line) && line.any(Char::isLetter)) {
                 val qty = qtyUnitPrice.groupValues[1].toIntOrNull()
