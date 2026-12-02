@@ -1485,10 +1485,16 @@ class MainActivity : AppCompatActivity() {
                     if (supplier.isNotBlank()) fields += "Supplier: $supplier"
                     if (purchaseDate.isNotBlank()) fields += "Tanggal pembelian: $purchaseDate"
                     val detail = Regex("RINCIAN:\\s*(.*)$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).find(note)?.groupValues?.getOrNull(1).orEmpty()
-                    val items = detail.split(Regex("\\s*;\\s*")).filter { it.isNotBlank() }
+                    val items = detail.split(Regex("\\s*;\\s*")).mapNotNull { item ->
+                        val m = Regex("(.+?)\\s*\\((\\d+)\\s*pcs,\\s*Rp\\s*([\\d.]+)\\)", RegexOption.IGNORE_CASE).matchEntire(item.trim())
+                        if (m == null) null else Triple(m.groupValues[1].trim(), m.groupValues[2].toLongOrNull() ?: 0L, m.groupValues[3].replace(".", "").toLongOrNull() ?: 0L)
+                    }
                     if (items.isNotEmpty()) {
                         fields += "Rincian barang:"
-                        items.forEach { fields += "• ${it.trim()}" }
+                        items.forEach { (name, qty, lineTotal) ->
+                            val unitPrice = if (qty > 0) lineTotal / qty else 0L
+                            fields += "• $name × $qty pcs @ Rp ${ReceiptFormatter.rupiah(unitPrice)} /pcs = Rp ${ReceiptFormatter.rupiah(lineTotal)}"
+                        }
                     } else {
                         val clean = note.substringBefore(" • RINCIAN:").replace(" • ", "\n")
                         if (clean.isNotBlank()) fields += "Keterangan: $clean"
@@ -1576,7 +1582,16 @@ class MainActivity : AppCompatActivity() {
                     }
                     val subject = listOf(p[2], supplier.takeIf { it.isNotBlank() }?.let { "Supplier: $it" }, purchaseDate.takeIf { it.isNotBlank() }?.let { "Tanggal: $it" }).filterNotNull().joinToString("\n")
                     if (items.isNotEmpty()) {
-                        items.forEach { (name, qty, amount) -> rows += ArchiveTableRow("PENGELUARAN", p[1], subject, "$name\nQty: $qty pcs", "Rp $amount") }
+                        items.forEach { (name, qty, amount) ->
+                            val quantity = qty.toLongOrNull() ?: 0L
+                            val lineTotal = amount.replace(".", "").toLongOrNull() ?: 0L
+                            val unitPrice = if (quantity > 0) lineTotal / quantity else 0L
+                            rows += ArchiveTableRow(
+                                "PENGELUARAN", p[1], subject,
+                                "$name\nQty: $qty pcs\n@ Rp ${ReceiptFormatter.rupiah(unitPrice)} /pcs",
+                                "Rp $amount"
+                            )
+                        }
                         rows += ArchiveTableRow("PENGELUARAN", p[1], "TOTAL PEMBELIAN", "${items.size} item", p[4])
                     } else {
                         val cleanNote = note.substringBefore(" • RINCIAN:")
