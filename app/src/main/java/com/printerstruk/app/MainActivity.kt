@@ -973,11 +973,18 @@ class MainActivity : AppCompatActivity() {
                 else add(a, b, match.groupValues[3])
                 return@forEachIndexed
             }
-            // Be tolerant when OCR separates the item/quantity and its price onto adjacent lines.
-            val itemQty = Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]?\\s+(.+?)\\s*$").find(line)
-            val priceLine = lines.getOrNull(index + 1)
-            if (itemQty != null && priceLine != null && Regex("(?i)^(?:rp\\.?\\s*)?[0-9][0-9.,]*$").matches(priceLine)) {
-                add(itemQty.groupValues[2], itemQty.groupValues[1], priceLine)
+            // Struk supplier dapat menulis nama produk pada satu baris, lalu "6 x 2.000" pada baris berikutnya.
+            // Angka setelah x adalah harga satuan; kolom review menyimpan total beli (qty x harga satuan).
+            val nextLine = lines.getOrNull(index + 1)
+            val qtyUnitPrice = nextLine?.let {
+                Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]\\s*(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$").find(it)
+            }
+            if (qtyUnitPrice != null && !ignored.containsMatchIn(line) && line.any(Char::isLetter)) {
+                val qty = qtyUnitPrice.groupValues[1].toIntOrNull()
+                val unitPrice = amountOf(qtyUnitPrice.groupValues[2])
+                if (qty != null && unitPrice != null && qty in 1..100000 && unitPrice <= Long.MAX_VALUE / qty) {
+                    add(line, qty.toString(), (qty * unitPrice).toString())
+                }
             }
         }
         return result.distinctBy { "${it.first.lowercase()}|${it.second}|${it.third}" }
