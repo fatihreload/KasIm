@@ -1953,7 +1953,7 @@ class MainActivity : AppCompatActivity() {
     private fun showBackupOptions() {
         MaterialAlertDialogBuilder(this).setTitle("Backup & Restore")
             .setMessage("Backup otomatis tersimpan di penyimpanan privat aplikasi. Buat file backup manual dan simpan di luar HP agar bisa dipulihkan jika HP rusak atau hilang.")
-            .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasPin-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
+            .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasIm-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
             .setNeutralButton("Upload / Restore") { _, _ -> restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
             .showWithTopClose("Backup & Restore")
     }

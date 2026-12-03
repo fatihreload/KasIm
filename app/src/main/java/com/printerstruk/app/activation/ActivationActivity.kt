@@ -37,7 +37,28 @@ class ActivationActivity : ComponentActivity() {
                 if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
                 gravity = Gravity.CENTER
             }
-        root.addView(text("KASPIN BY FATIH", 26f, Color.rgb(22, 91, 180), true),
+        // Branding mengikuti ikon aplikasi: Kas berwarna biru, Im berwarna emas.
+        val brandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val brandTypeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.BOLD_ITALIC)
+        brandRow.addView(TextView(this).apply {
+            text = "Kas"
+            textSize = 30f
+            setTextColor(Color.rgb(22, 91, 180))
+            typeface = brandTypeface
+            gravity = Gravity.CENTER
+        })
+        brandRow.addView(TextView(this).apply {
+            text = "Im"
+            textSize = 30f
+            setTextColor(Color.rgb(245, 166, 25))
+            typeface = brandTypeface
+            gravity = Gravity.CENTER
+        })
+        root.addView(brandRow, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(text("Kasir Impian", 17f, Color.rgb(22, 91, 180), true),
             LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(text("Aktivasi Lisensi Lifetime", 18f, Color.DKGRAY, true))
         root.addView(text("Aktivasi hanya berlaku untuk perangkat ini.", 14f, Color.GRAY))
@@ -97,7 +118,7 @@ class ActivationActivity : ComponentActivity() {
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.rgb(22, 91, 180))
             setOnClickListener {
-                val message = Uri.encode("Hai, kak saya ingin membeli Lisensi KasPin")
+                val message = Uri.encode("Hai, kak saya ingin membeli Lisensi KasIm")
                 val whatsapp = Uri.parse("https://wa.me/6289643667444?text=$message")
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, whatsapp))
