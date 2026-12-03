@@ -1,0 +1,6 @@
+Perubahan menu KasPin:
+- Ikon Arsip kini menggunakan ilustrasi folder arsip 3D yang berbeda dari Riwayat.
+- Ikon Riwayat tetap memakai ilustrasi jam/riwayat 3D.
+- Label menu Buat Struk dan tombol Cetak Struk diubah menjadi Transaksi.
+- Ikon pada menu Lainnya dan Manajemen Toko diganti dengan ilustrasi 3D.
+- Aksi dan navigasi menu dipertahankan.
