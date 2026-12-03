@@ -890,8 +890,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupMoreGroupCollapse() {
         val root = binding.sectionMore.root
-        val groups = listOf(
-            R.id.headingMoreMain to R.id.cardMoreMain,
+        // Hanya gunakan grup yang memang tersedia di section_more.xml.
+        // headingMoreMain/cardMoreMain tidak didefinisikan pada layout.
+        val groups: List<Pair<Int, Int>> = listOf(
             R.id.headingMoreFeatures to R.id.cardMoreFeatures,
             R.id.headingMoreSettings to R.id.cardMoreSettings
         )
