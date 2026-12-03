@@ -9,6 +9,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.app.AlarmManager
+import android.app.DatePickerDialog
+import android.app.PendingIntent
 import android.graphics.BitmapFactory
 import android.database.Cursor
 import android.provider.OpenableColumns
@@ -373,6 +376,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        ensureDebtReminderNotifications()
         prefs = Prefs(this)
         productStore = ProductStore(this)
         products = productStore.all()
@@ -381,6 +385,7 @@ class MainActivity : AppCompatActivity() {
         saleStore = SaleStore(this)
         debtStore = DebtStore(this)
         debts = debtStore.all()
+        DebtReminderScheduler.scheduleAll(this)
         expenseStore = ExpenseStore(this)
         stockMovementStore = StockMovementStore(this)
         purchaseImportStore = PurchaseImportStore(this)
@@ -2789,7 +2794,8 @@ class MainActivity : AppCompatActivity() {
             titleRow.addView(customerFace)
             titleRow.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
             val details = TextView(this).apply {
-                text = "${debt.title}\nTotal: ${money(debt.principal)}  •  Terbayar: ${money(debt.paid)}\nSisa: ${money(debt.remaining)}" +
+                val createdLabel = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID")).format(Date(debt.createdAt))
+                text = "${debt.title}\nDicatat: $createdLabel\nTotal: ${money(debt.principal)}  •  Terbayar: ${money(debt.paid)}\nSisa: ${money(debt.remaining)}" +
                     (if (debt.dueDate.isNotBlank()) "\nJatuh tempo: ${debt.dueDate}" else "")
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
@@ -2987,13 +2993,53 @@ class MainActivity : AppCompatActivity() {
         val title = field("Keperluan / nama hutang (contoh: Belanja sembako)")
         val amount = field("Nominal hutang (Rp)", InputType.TYPE_CLASS_NUMBER)
         formatRupiahInput(amount)
-        val due = field("Tanggal jatuh tempo (opsional, contoh: 15/12/2026)")
+        val due = field("Pilih tanggal jatuh tempo (opsional)")
+        due.isFocusable = false
+        due.isClickable = true
+        due.inputType = InputType.TYPE_NULL
+        val dueRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        due.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val chooseDue = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Pilih tanggal"
+            textSize = 11f
+            setOnClickListener {
+                val now = Calendar.getInstance()
+                DatePickerDialog(this@MainActivity, { _, year, month, day ->
+                    due.setText(String.format(Locale("id", "ID"), "%02d/%02d/%04d", day, month + 1, year))
+                }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
+                    datePicker.minDate = System.currentTimeMillis() - 1000L
+                }.show()
+            }
+        }
+        val clearDue = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Hapus"
+            textSize = 11f
+            setOnClickListener { due.setText("") }
+        }
+        dueRow.addView(due)
+        dueRow.addView(chooseDue)
+        dueRow.addView(clearDue)
         val note = field("Catatan tambahan (opsional)")
         // Foto bukti khusus untuk catatan hutang ini; tidak mengambil foto barang/KTP dari profil pelanggan.
         val debtEvidence = arrayOf("", "", "")
         wrap.addView(TextView(this).apply { text = "Pilih pelanggan"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(0, dp(8), 0, dp(4)) })
         wrap.addView(customerSpinner)
-        listOf(title, amount, due, note).forEach { wrap.addView(it) }
+        listOf(title, amount, note).forEach { wrap.addView(it) }
+        wrap.addView(TextView(this).apply {
+            text = "Tanggal jatuh tempo (opsional)"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(0, dp(8), 0, dp(2))
+        })
+        wrap.addView(dueRow)
+        wrap.addView(TextView(this).apply {
+            text = "Pengingat otomatis: 1 hari sebelum dan pada hari jatuh tempo (jika tanggal dipilih)."
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, dp(2), 0, dp(8))
+        })
         addEvidencePhotoControls(wrap, debtEvidence) { index, path -> debtEvidence[index] = path }
         val debtFormScroll = ScrollView(this).apply {
             isFillViewport = true
@@ -3014,12 +3060,34 @@ class MainActivity : AppCompatActivity() {
                             debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
                                 System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim(),
                                 facePhoto = debtEvidence[0], itemPhoto = debtEvidence[1], idPhoto = debtEvidence[2]))
-                        }.onSuccess { refreshDebts(); dialog.dismiss(); toast("Hutang berhasil dicatat") }
+                        }.onSuccess { savedDebt ->
+                            if (savedDebt.dueDate.isNotBlank()) DebtReminderScheduler.schedule(this@MainActivity, savedDebt)
+                            refreshDebts()
+                            dialog.dismiss()
+                            toast(if (savedDebt.dueDate.isBlank()) "Hutang berhasil dicatat" else "Hutang tersimpan. Pengingat jatuh tempo diaktifkan")
+                        }
                             .onFailure { toast("Gagal menyimpan hutang: ${it.message}") }
                     }
                 }
                 dialog.show()
             }
+    }
+
+    private fun ensureDebtReminderNotifications() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            val channel = android.app.NotificationChannel(
+                DebtReminderReceiver.CHANNEL_ID,
+                "Pengingat jatuh tempo hutang",
+                android.app.NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Pengingat satu hari sebelum dan pada tanggal jatuh tempo hutang" }
+            manager.createNotificationChannel(channel)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7401)
+        }
     }
 
     private fun showDebtDetails(debtId: Long) {
