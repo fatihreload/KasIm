@@ -36,4 +36,18 @@
     <color name="archive_row_stroke">#E1E6EC</color>
     <color name="paper">#FFFFFF</color>
     <color name="ic_launcher_background">#FFFFFF</color>
+
+    <!-- Efek neon: palet warna. Efeknya hanya tampil di mode malam. -->
+    <color name="neon_cyan">#00E5FF</color>
+    <color name="neon_pink">#FF3DDB</color>
+    <color name="neon_violet">#A56BFF</color>
+    <color name="neon_green">#39FF88</color>
+    <color name="neon_amber">#FFB938</color>
+    <color name="neon_blue">#4D8DFF</color>
+    <!-- Nilai siang sengaja netral (sama seperti tampilan sebelumnya / tak terlihat). -->
+    <color name="neon_line">#E7ECF5</color>
+    <color name="neon_shadow">#FF000000</color>
+    <color name="neon_text_glow">#00000000</color>
+    <color name="neon_indicator">#E3EBFF</color>
+    <color name="neon_nav_line">#00000000</color>
 </resources>

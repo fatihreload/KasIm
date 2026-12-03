@@ -31,4 +31,11 @@
     <color name="archive_row_stroke">#46566D</color>
     <color name="paper">#202B3A</color>
     <color name="ic_launcher_background">#0A3CE6</color>
+
+    <!-- Efek neon (mode malam) -->
+    <color name="neon_line">#9900E5FF</color>
+    <color name="neon_shadow">#FF00E5FF</color>
+    <color name="neon_text_glow">#CC00E5FF</color>
+    <color name="neon_indicator">#3300E5FF</color>
+    <color name="neon_nav_line">#CC00E5FF</color>
 </resources>

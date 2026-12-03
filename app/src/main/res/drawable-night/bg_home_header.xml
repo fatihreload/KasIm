@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Mode malam: latar header Beranda biru tua dengan garis & lingkaran neon -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="360dp"
@@ -15,8 +16,22 @@
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M0,250 L360,92 L360,150 L0,312 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.055" />
-    <path android:pathData="M150,440 L360,268 L360,300 L205,440 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.045" />
-    <path android:pathData="M220,205 A118,118 0 1 0 456,205 A118,118 0 1 0 220,205 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.045" />
-    <path android:pathData="M-34,178 A54,54 0 1 0 74,178 A54,54 0 1 0 -34,178 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.035" />
+    <path android:pathData="M0,250 L360,92 L360,150 L0,312 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.04" />
+    <path android:pathData="M150,440 L360,268 L360,300 L205,440 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.03" />
+
+    <!-- Garis neon cyan (cahaya lebar di bawah, garis tipis di atas) -->
+    <path android:pathData="M0,250 L360,92" android:strokeColor="#FF00E5FF" android:strokeAlpha="0.10" android:strokeWidth="10" />
+    <path android:pathData="M0,250 L360,92" android:strokeColor="#FF00E5FF" android:strokeAlpha="0.22" android:strokeWidth="5" />
+    <path android:pathData="M0,250 L360,92" android:strokeColor="#FF00E5FF" android:strokeAlpha="0.85" android:strokeWidth="1.6" />
+
+    <!-- Garis neon merah muda -->
+    <path android:pathData="M0,312 L360,150" android:strokeColor="#FFFF3DDB" android:strokeAlpha="0.10" android:strokeWidth="10" />
+    <path android:pathData="M0,312 L360,150" android:strokeColor="#FFFF3DDB" android:strokeAlpha="0.22" android:strokeWidth="5" />
+    <path android:pathData="M0,312 L360,150" android:strokeColor="#FFFF3DDB" android:strokeAlpha="0.8" android:strokeWidth="1.6" />
+
+    <!-- Lingkaran neon ungu di kanan atas -->
+    <path android:pathData="M410,60 A78,78 0 1 0 254,60 A78,78 0 1 0 410,60 Z" android:strokeColor="#FFA56BFF" android:strokeAlpha="0.12" android:strokeWidth="9" />
+    <path android:pathData="M410,60 A78,78 0 1 0 254,60 A78,78 0 1 0 410,60 Z" android:strokeColor="#FFA56BFF" android:strokeAlpha="0.7" android:strokeWidth="1.5" />
+
+    <path android:pathData="M-34,178 A54,54 0 1 0 74,178 A54,54 0 1 0 -34,178 Z" android:fillColor="#FFFFFFFF" android:fillAlpha="0.03" />
 </vector>

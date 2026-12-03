@@ -40,7 +40,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_topbar"
-                android:elevation="4dp"
+                android:elevation="@dimen/neon_bar_elevation"
+                android:outlineAmbientShadowColor="@color/neon_shadow"
+                android:outlineSpotShadowColor="@color/neon_shadow"
                 android:gravity="center_vertical"
                 android:minHeight="68dp"
                 android:orientation="horizontal"
@@ -78,6 +80,10 @@
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
                         android:maxLines="1"
+                        android:shadowColor="@color/neon_text_glow"
+                        android:shadowDx="0"
+                        android:shadowDy="0"
+                        android:shadowRadius="12"
                         android:textColor="@color/on_hero"
                         android:textSize="21sp"
                         android:textStyle="bold" />
@@ -421,6 +427,13 @@
             app:indicatorColor="@color/on_hero"
             app:trackColor="#33FFFFFF" />
     </FrameLayout>
+
+    <!-- Garis neon di atas menu bawah (hanya terlihat di mode malam) -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/neon_nav_line"
+        android:importantForAccessibility="no" />
 
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"

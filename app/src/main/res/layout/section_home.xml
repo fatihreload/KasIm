@@ -39,6 +39,10 @@
                     android:id="@+id/txtGreeting"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:shadowColor="@color/neon_text_glow"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="12"
                     android:text="Selamat datang!"
                     android:textColor="@color/on_hero"
                     android:textSize="21sp"
@@ -51,6 +55,10 @@
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:maxLines="2"
+                    android:shadowColor="@color/neon_text_glow"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="16"
                     android:text="Toko Saya"
                     android:textColor="@color/on_hero"
                     android:textSize="31sp"
@@ -94,8 +102,8 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
                 app:cardCornerRadius="20dp"
-                app:cardElevation="3dp"
-                app:strokeColor="@color/divider"
+                app:cardElevation="@dimen/neon_card_elevation"
+                app:strokeColor="@color/neon_line"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -186,8 +194,8 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
                 app:cardCornerRadius="20dp"
-                app:cardElevation="3dp"
-                app:strokeColor="@color/divider"
+                app:cardElevation="@dimen/neon_card_elevation"
+                app:strokeColor="@color/neon_line"
                 app:strokeWidth="1dp">
 
                 <LinearLayout

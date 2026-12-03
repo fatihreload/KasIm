@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    EFEK NEON — hanya untuk mode malam.
+    Gaya di bawah ini menggantikan gaya dengan nama yang sama di values/themes.xml
+    saat mode malam aktif. Mode siang tidak terpengaruh.
+    Warna neon bisa diubah di values/colors.xml (neon_*) dan values-night/colors.xml.
+    Catatan: bayangan berwarna (cahaya di sekitar kartu) butuh Android 9+;
+    di Android lebih lama garis tepi neon tetap tampil.
+-->
+<resources>
+
+    <!-- Dasar teks bercahaya -->
+    <style name="NeonGlowText">
+        <item name="android:shadowColor">@color/neon_text_glow</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">0</item>
+        <item name="android:shadowRadius">10</item>
+    </style>
+
+    <style name="NeonGlowText.Small">
+        <item name="android:shadowRadius">6</item>
+    </style>
+
+    <!-- Kartu: garis tepi neon + cahaya di sekelilingnya -->
+    <style name="Widget.Kasir.Card" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardBackgroundColor">@color/card</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">@dimen/neon_card_elevation</item>
+        <item name="strokeColor">@color/neon_line</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:outlineSpotShadowColor">@color/neon_shadow</item>
+        <item name="android:outlineAmbientShadowColor">@color/neon_shadow</item>
+    </style>
+
+    <!-- Tombol terisi: garis tepi neon + cahaya -->
+    <style name="Widget.Kasir.Button" parent="Widget.Material3.Button">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="strokeColor">@color/neon_line</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">6dp</item>
+        <item name="android:outlineSpotShadowColor">@color/neon_shadow</item>
+        <item name="android:outlineAmbientShadowColor">@color/neon_shadow</item>
+    </style>
+
+    <!-- Tombol garis tepi: garis neon + teks bercahaya -->
+    <style name="Widget.Kasir.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="strokeColor">@color/neon_shadow</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:shadowColor">@color/neon_text_glow</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">0</item>
+        <item name="android:shadowRadius">8</item>
+    </style>
+
+    <style name="Widget.Kasir.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="cornerRadius">14dp</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="strokeColor">@color/neon_line</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- Kolom isian: garis neon (lebih tebal saat difokuskan) -->
+    <style name="FieldLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="android:layout_marginBottom">10dp</item>
+        <item name="boxBackgroundColor">@color/card</item>
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+        <item name="boxStrokeColor">@color/neon_shadow</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+    </style>
+
+    <style name="Widget.Kasir.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipCornerRadius">100dp</item>
+        <item name="chipBackgroundColor">@color/chip_bg</item>
+        <item name="chipStrokeColor">@color/neon_line</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="checkedIconTint">@color/on_brand</item>
+    </style>
+
+    <!-- Menu bawah: cahaya neon di tepi atas, penanda menu aktif neon -->
+    <style name="Widget.Kasir.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="backgroundTint">@color/card</item>
+        <item name="itemIconSize">28dp</item>
+        <item name="itemTextColor">@color/nav_item</item>
+        <item name="itemActiveIndicatorStyle">@style/BottomNavIndicator</item>
+        <item name="labelVisibilityMode">labeled</item>
+        <item name="itemTextAppearanceActive">@style/BottomNavText.Active</item>
+        <item name="itemTextAppearanceInactive">@style/BottomNavText</item>
+        <item name="android:elevation">12dp</item>
+        <item name="android:outlineSpotShadowColor">@color/neon_shadow</item>
+        <item name="android:outlineAmbientShadowColor">@color/neon_shadow</item>
+    </style>
+
+    <style name="BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/neon_indicator</item>
+    </style>
+
+    <!-- Teks judul bercahaya -->
+    <style name="CardTitle" parent="NeonGlowText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="SectionTitle" parent="NeonGlowText">
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="HomeTileCompactLabel" parent="NeonGlowText.Small">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="HomeTileLabel" parent="NeonGlowText.Small">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingMultiplier">0.95</item>
+    </style>
+
+    <style name="MoreRowTitle" parent="NeonGlowText.Small">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="StatValue" parent="NeonGlowText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/on_hero</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

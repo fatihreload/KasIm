@@ -841,6 +841,7 @@ class MainActivity : AppCompatActivity() {
         h.tileBackup.setOnClickListener { showBackupOptions() }
         h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
         setupDayNightToggle()
+        applyNeonHomeTiles()
         // Lainnya
         val m = binding.sectionMore
         m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
@@ -871,6 +872,34 @@ class MainActivity : AppCompatActivity() {
             val screen = binding.rootLayout.rootView.height
             val keyboardOpen = screen > 0 && screen - visible.bottom > screen * 0.15
             if (binding.bottomNav.isVisible == keyboardOpen) binding.bottomNav.isVisible = !keyboardOpen
+        }
+    }
+
+    /**
+     * Mode malam: setiap kotak menu di Beranda bersinar neon dengan warnanya sendiri
+     * (cyan, merah muda, ungu, hijau, kuning, biru). Garis tepi neon dan bayangan berwarna
+     * untuk kartu lain datang dari tema malam (values-night/themes.xml).
+     * Bayangan berwarna butuh Android 9+; di versi lama hanya garis tepi neon yang tampil.
+     */
+    private fun applyNeonHomeTiles() {
+        if (!isNightModeActive()) return
+        val h = binding.sectionHome
+        val palette = listOf(
+            R.color.neon_cyan, R.color.neon_pink, R.color.neon_violet,
+            R.color.neon_green, R.color.neon_amber, R.color.neon_blue
+        ).map { ContextCompat.getColor(this, it) }
+        val tiles = listOf(
+            h.tileReceipt, h.tileProducts, h.tileCustomers, h.tileDebts,
+            h.tilePurchaseScan, h.tileArchive, h.tileBackup, h.tileReport,
+            h.tileHistory, h.tileText, h.tileImage, h.tileCode
+        )
+        tiles.forEachIndexed { index, tile ->
+            val color = palette[index % palette.size]
+            tile.setStrokeColor((color and 0x00FFFFFF) or 0xB3000000.toInt())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                tile.outlineSpotShadowColor = color
+                tile.outlineAmbientShadowColor = color
+            }
         }
     }
 
