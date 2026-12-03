@@ -114,6 +114,7 @@ import com.printerstruk.app.product.StockOps
 import com.printerstruk.app.receipt.CartOps
 import com.printerstruk.app.receipt.ReceiptData
 import com.printerstruk.app.receipt.ReceiptFormatter
+import com.printerstruk.app.receipt.PrintLine
 import com.printerstruk.app.receipt.ReceiptItem
 import com.printerstruk.app.sales.Period
 import com.printerstruk.app.sales.PeriodKind
@@ -3268,49 +3269,70 @@ class MainActivity : AppCompatActivity() {
             DebtReceiptKind.INSTALLMENT -> "BUKTI PEMBAYARAN ANGSURAN"
             DebtReceiptKind.SETTLEMENT -> "BUKTI PELUNASAN HUTANG"
         }
-        val receiptText = buildString {
-            appendLine("          $title")
-            appendLine("================================")
-            appendLine("No. Hutang : ${debt.id}")
-            appendLine("Pelanggan  : ${debt.customerName}")
-            if (phone.isNotBlank()) appendLine("No. HP     : $phone")
-            appendLine("Keperluan  : ${debt.title}")
-            appendLine("Dibuat     : $created")
-            if (debt.dueDate.isNotBlank()) appendLine("Jatuh tempo: ${debt.dueDate}")
-            appendLine("--------------------------------")
-            when (kind) {
-                DebtReceiptKind.DEBT -> {
-                    appendLine("TOTAL HUTANG : ${money(debt.principal)}")
-                    appendLine("Terbayar     : ${money(debt.paid)}")
-                    appendLine("Sisa         : ${money(debt.remaining)}")
-                    appendLine("Status       : ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}")
-                }
-                DebtReceiptKind.INSTALLMENT -> {
-                    val p = payment ?: run { toast("Data angsuran tidak ditemukan"); return }
-                    appendLine("Waktu bayar  : ${dateFmt.format(Date(p.time))}")
-                    appendLine("Pembayaran   : ${money(p.amount)}")
-                    if (p.note.isNotBlank()) appendLine("Catatan      : ${p.note}")
-                    appendLine("Total hutang : ${money(debt.principal)}")
-                    appendLine("Total dibayar: ${money(debt.paid)}")
-                    appendLine("Sisa hutang  : ${money(debt.remaining)}")
-                    appendLine("Status       : ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}")
-                }
-                DebtReceiptKind.SETTLEMENT -> {
-                    val lastPayment = debt.payments.maxByOrNull { it.time }
-                    if (lastPayment != null) appendLine("Dilunasi     : ${dateFmt.format(Date(lastPayment.time))}")
-                    appendLine("Total hutang : ${money(debt.principal)}")
-                    appendLine("Total dibayar: ${money(debt.paid)}")
-                    appendLine("Sisa hutang  : ${money(debt.remaining)}")
-                    appendLine("Status       : LUNAS")
-                }
+
+        // Setiap baris dibuat sebagai PrintLine tersendiri agar judul dapat memiliki
+        // perataan berbeda dan semua label, titik dua, serta nilai memakai kolom tetap.
+        val cols = paperForJob.columns
+        val labelWidth = 13
+        val valueWidth = (cols - labelWidth - 2).coerceAtLeast(8)
+        val lines = mutableListOf<PrintLine>()
+        fun addField(label: String, value: String) {
+            val prefix = label.padEnd(labelWidth) + ": "
+            val wrapped = ReceiptFormatter.wrap(value, valueWidth)
+            if (wrapped.isEmpty()) {
+                lines += PrintLine(prefix.trimEnd())
+            } else {
+                lines += PrintLine(prefix + wrapped.first())
+                wrapped.drop(1).forEach { lines += PrintLine(" ".repeat(labelWidth + 2) + it) }
             }
-            if (debt.note.isNotBlank()) appendLine("Catatan: ${debt.note}")
-            appendLine("================================")
-            appendLine("Terima kasih")
-            appendLine("Simpan struk ini sebagai bukti.")
         }
+        fun addSeparator(char: String = "-") { lines += PrintLine(char.repeat(cols)) }
+
+        // Semua jenis bukti hutang memakai judul rata tengah.
+        // Baris isi tetap rata kiri dengan kolom label/nilai yang konsisten.
+        lines += PrintLine(title, Align.CENTER, bold = true)
+        addSeparator("=")
+        addField("No. Hutang", debt.id)
+        addField("Pelanggan", debt.customerName)
+        if (phone.isNotBlank()) addField("No. HP", phone)
+        addField("Keperluan", debt.title)
+        addField("Dibuat", created)
+        if (debt.dueDate.isNotBlank()) addField("Jatuh tempo", debt.dueDate)
+        addSeparator()
+
+        when (kind) {
+            DebtReceiptKind.DEBT -> {
+                addField("TOTAL HUTANG", money(debt.principal))
+                addField("Terbayar", money(debt.paid))
+                addField("Sisa", money(debt.remaining))
+                addField("Status", if (debt.isPaid) "LUNAS" else "BELUM LUNAS")
+            }
+            DebtReceiptKind.INSTALLMENT -> {
+                val p = payment ?: run { toast("Data angsuran tidak ditemukan"); return }
+                addField("Waktu bayar", dateFmt.format(Date(p.time)))
+                addField("Pembayaran", money(p.amount))
+                if (p.note.isNotBlank()) addField("Catatan bayar", p.note)
+                addField("Total hutang", money(debt.principal))
+                addField("Total dibayar", money(debt.paid))
+                addField("Sisa hutang", money(debt.remaining))
+                addField("Status", if (debt.isPaid) "LUNAS" else "BELUM LUNAS")
+            }
+            DebtReceiptKind.SETTLEMENT -> {
+                val lastPayment = debt.payments.maxByOrNull { it.time }
+                if (lastPayment != null) addField("Dilunasi", dateFmt.format(Date(lastPayment.time)))
+                addField("Total hutang", money(debt.principal))
+                addField("Total dibayar", money(debt.paid))
+                addField("Sisa hutang", money(debt.remaining))
+                addField("Status", "LUNAS")
+            }
+        }
+        if (debt.note.isNotBlank()) addField("Catatan", debt.note)
+        addSeparator("=")
+        lines += PrintLine("Terima kasih")
+        lines += PrintLine("Simpan struk ini sebagai bukti.")
+
         printJob(title.lowercase().replaceFirstChar { it.uppercase() }) {
-            PrintJobs.text(receiptText, Align.LEFT, TextSize.NORMAL, false, paperForJob)
+            PrintJobs.receipt(lines, null, null, paperForJob)
         }
     }
 
