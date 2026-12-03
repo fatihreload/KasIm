@@ -2713,8 +2713,14 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Hutang & piutang ----------
 
+    private var debtSearchQuery: String = ""
+
     private fun setupDebts() {
         val d = binding.sectionDebts
+        d.edtDebtSearch.doAfterTextChanged { editable ->
+            debtSearchQuery = editable?.toString()?.trim().orEmpty()
+            renderDebts()
+        }
         d.btnAddDebt.setOnClickListener { showCreateDebtDialog() }
         d.btnDebtFilter.setOnClickListener {
             showOnlyUnpaidDebts = !showOnlyUnpaidDebts
@@ -2760,8 +2766,14 @@ class MainActivity : AppCompatActivity() {
         val totalPaid = debts.sumOf { it.paid }
         d.txtDebtSummary.text = "Belum lunas: ${open.size} catatan\nSisa seluruh hutang: ${money(totalOpen)}\nTotal pembayaran diterima: ${money(totalPaid)}"
         d.btnDebtFilter.text = if (showOnlyUnpaidDebts) "Tampilkan: Hutang belum lunas" else "Tampilkan: Semua hutang"
-        val shown = if (showOnlyUnpaidDebts) debts.filterNot { it.isPaid } else debts
-        d.txtDebtCount.text = "${shown.size} catatan hutang"
+        val filteredByStatus = if (showOnlyUnpaidDebts) debts.filterNot { it.isPaid } else debts
+        val query = debtSearchQuery.trim()
+        val shown = if (query.isBlank()) filteredByStatus else filteredByStatus.filter { debt ->
+            val customer = customers.firstOrNull { it.id == debt.customerId }
+            listOf(debt.customerName, debt.customerPhone, debt.title, debt.note, customer?.phone.orEmpty())
+                .any { it.contains(query, ignoreCase = true) }
+        }
+        d.txtDebtCount.text = if (query.isBlank()) "${shown.size} catatan hutang" else "${shown.size} hasil pencarian dari ${filteredByStatus.size} catatan"
         d.debtsContainer.removeAllViews()
         d.txtEmptyDebts.isVisible = shown.isEmpty()
         d.txtEmptyDebts.text = if (debts.isEmpty()) "Belum ada catatan hutang.\nTekan ‘Catat hutang baru’ untuk mulai." else "Tidak ada hutang pada filter ini."
@@ -2986,8 +2998,37 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        val customerSearch = EditText(this).apply {
+            hint = "Cari nama / nomor HP pelanggan..."
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
         val customerSpinner = Spinner(this)
-        customerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, customers.map { "${it.name}${if (it.phone.isNotBlank()) " • ${it.phone}" else ""}" })
+        val customerAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            customers.map { "${it.name}${if (it.phone.isNotBlank()) " • ${it.phone}" else ""}" })
+        customerSpinner.adapter = customerAdapter
+        var visibleCustomers = customers.toList()
+        var selectedCustomerId = customers.first().id
+        customerSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                visibleCustomers.getOrNull(position)?.let { selectedCustomerId = it.id }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        customerSearch.doAfterTextChanged { editable ->
+            val q = editable?.toString()?.trim().orEmpty()
+            val matches = customers.filter { it.name.contains(q, true) || it.phone.contains(q, true) }
+            visibleCustomers = matches
+            customerAdapter.clear()
+            customerAdapter.addAll(matches.map { "${it.name}${if (it.phone.isNotBlank()) " • ${it.phone}" else ""}" })
+            customerAdapter.notifyDataSetChanged()
+            if (matches.isNotEmpty()) {
+                val keep = matches.indexOfFirst { it.id == selectedCustomerId }
+                customerSpinner.setSelection(if (keep >= 0) keep else 0)
+                if (keep < 0) selectedCustomerId = matches.first().id
+            }
+        }
         fun field(hint: String, type: Int = InputType.TYPE_CLASS_TEXT): EditText = EditText(this).apply {
             this.hint = hint; inputType = type; setSingleLine(type != InputType.TYPE_CLASS_TEXT)
         }
@@ -3039,6 +3080,7 @@ class MainActivity : AppCompatActivity() {
         // Foto bukti khusus untuk catatan hutang ini; tidak mengambil foto barang/KTP dari profil pelanggan.
         val debtEvidence = arrayOf("", "", "")
         wrap.addView(TextView(this).apply { text = "Pilih pelanggan"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(0, dp(8), 0, dp(4)) })
+        wrap.addView(customerSearch)
         wrap.addView(customerSpinner)
         listOf(title, amount, note).forEach { wrap.addView(it) }
         wrap.addView(TextView(this).apply {
@@ -3068,7 +3110,8 @@ class MainActivity : AppCompatActivity() {
                         if (title.text.isNullOrBlank() || value == null || value <= 0L) {
                             toast("Isi keterangan dan nominal hutang yang benar"); return@setOnClickListener
                         }
-                        val customer = customers[customerSpinner.selectedItemPosition]
+                        val customer = customers.firstOrNull { it.id == selectedCustomerId }
+                        if (visibleCustomers.isEmpty() || customer == null) { toast("Pilih pelanggan yang sesuai dari hasil pencarian"); return@setOnClickListener }
                         runCatching {
                             debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
                                 System.currentTimeMillis(), dueDateValue, note.text.toString().trim(),
