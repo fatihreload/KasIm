@@ -807,14 +807,7 @@ class MainActivity : AppCompatActivity() {
         // Lainnya
         val m = binding.sectionMore
         m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
-        m.rowMoreHistory.setOnClickListener { openPage(Page.HISTORY) }
-        m.rowMoreCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
-        m.rowMoreDebts.setOnClickListener { openPage(Page.DEBTS) }
-        m.rowMoreReport.setOnClickListener { openPage(Page.REPORT) }
-        m.rowMoreText.setOnClickListener { openPage(Page.TEXT) }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
-        m.rowMoreImage.setOnClickListener { openPage(Page.IMAGE) }
-        m.rowMoreCode.setOnClickListener { openPage(Page.CODE) }
         m.rowMoreChrome.setOnClickListener { openPage(Page.CHROME) }
         m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
         m.rowMorePin.setOnClickListener { manageOwnerPin() }
@@ -881,12 +874,9 @@ class MainActivity : AppCompatActivity() {
             addView(column)
             managementRow(column, "Peringatan stok menipis", "Lihat produk hampir habis atau stok nol", "📦") { showLowStock() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
-            managementRow(column, "Scan struk pembelian", "Foto struk sales, tambah stok dan catat pengeluaran", "🧾") { choosePurchaseReceiptSource() }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
-            managementRow(column, "Arsip & hapus riwayat", "Cari, download PDF, lalu hapus berdasarkan tanggal (khusus pemilik)", "🗂️") { requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.") { showArchiveHistory() } }
             managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
             managementRow(column, "Scan barcode stok masuk", "Scan produk lalu tambah jumlah stok", "📷") { scanForRestock() }
-            managementRow(column, "Backup & Restore", "Download atau upload file cadangan toko", "💾") { showBackupOptions() }
         }
         val contactHeading = root.findViewById<View>(R.id.headingContactFatih)
         val insertAt = if (contactHeading != null) root.indexOfChild(contactHeading) else (root.childCount - 1).coerceAtLeast(0)

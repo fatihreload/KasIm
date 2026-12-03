@@ -1,270 +1,89 @@
 <?xml version='1.0' encoding='utf-8'?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="24dp">
-
-    <TextView android:id="@+id/headingMoreMain" style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="🏠  Menu Utama" />
-
-    <com.google.android.material.card.MaterialCardView android:id="@+id/cardMoreMain" style="@style/KasirCard" android:layout_marginTop="0dp">
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
-
-        <LinearLayout android:id="@+id/rowMoreHistory" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_history" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Riwayat Penjualan" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Semua transaksi, cetak ulang struk" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMoreCustomers" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_customer" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Pelanggan" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Daftar pelanggan, ketuk nama untuk belanja" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMoreDebts" style="@style/MoreRow">
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_customer" />
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                <TextView style="@style/MoreRowTitle" android:text="Hutang &amp; Piutang" />
-                <TextView style="@style/MoreRowSubtitle" android:text="Catat hutang, angsuran, dan pelunasan pelanggan" />
-            </LinearLayout>
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMoreReport" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_report" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Laporan &amp; Rekap" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Omzet, keuntungan, produk terlaris, Telegram" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
-    <TextView android:id="@+id/headingMoreFeatures" style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="🧩  Fitur &amp; Pelanggan" />
-
+    <TextView android:id="@+id/headingMoreFeatures" style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="📄  Dokumen &amp; Cetak" />
     <com.google.android.material.card.MaterialCardView android:id="@+id/cardMoreFeatures" style="@style/KasirCard" android:layout_marginTop="0dp">
-
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
-
-        <LinearLayout android:id="@+id/rowMoreText" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_text" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Cetak Teks" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Tulisan bebas, ukuran &amp; posisi" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMoreImage" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_image" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Cetak Gambar &amp; Logo" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Foto atau logo dari galeri" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMoreDocument" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_text" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Upload Dokumen" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Buka PDF atau muat teks dari file TXT" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMoreCode" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_qr" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="QR Code &amp; Barcode" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Link, WhatsApp, Code 128, EAN-13" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMoreChrome" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_web" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Cetak dari Chrome" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Halaman web, PDF, dan aplikasi lain" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
-    <TextView android:id="@+id/headingMoreSettings" style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="⚙️  Pengaturan" />
-
-    <com.google.android.material.card.MaterialCardView android:id="@+id/cardMoreSettings" style="@style/KasirCard" android:layout_marginTop="0dp">
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
-
-        <LinearLayout android:id="@+id/rowMoreStoreName" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/ic_store" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Nama Toko" />
-
-                <TextView style="@style/MoreRowSubtitle" android:text="Ubah nama yang tampil di Beranda dan struk" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMorePrinter" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_printer" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="Printer Bluetooth" />
-
-                <TextView android:id="@+id/txtMorePrinter" style="@style/MoreRowSubtitle" android:text="Belum terhubung" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:id="@+id/rowMorePin" style="@style/MoreRow">
-
-            <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_lock" />
-
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
-                <TextView style="@style/MoreRowTitle" android:text="PIN Pemilik" />
-
-                <TextView android:id="@+id/txtMorePin" style="@style/MoreRowSubtitle" android:text="Belum dibuat" />
-            </LinearLayout>
-
-            <ImageView style="@style/MoreRowChevron" />
-        </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-
-            <TextView style="@style/MoreRowTitle" android:text="Mode Tampilan" />
-
-            <TextView style="@style/MoreRowSubtitle" android:text="Pilih mode siang, malam, atau mengikuti sistem HP" android:layout_marginBottom="10dp" />
-
-            <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/groupThemeMode" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
-
-                <com.google.android.material.button.MaterialButton android:id="@+id/btnThemeSystem" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Sistem" />
-
-                <com.google.android.material.button.MaterialButton android:id="@+id/btnThemeLight" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Siang" />
-
-                <com.google.android.material.button.MaterialButton android:id="@+id/btnThemeDark" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Malam" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
-        </LinearLayout>
-
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
-    <TextView style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:id="@+id/headingContactFatih" android:text="Kontak Fatih" />
-
-    <com.google.android.material.card.MaterialCardView android:id="@+id/cardContactFatih" style="@style/KasirCard" android:layout_marginTop="0dp">
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
-
-            <LinearLayout android:id="@+id/rowContactWhatsApp" style="@style/MoreRow">
-
-                <ImageView android:layout_width="42dp" android:layout_height="42dp" android:layout_marginEnd="14dp" android:contentDescription="Logo WhatsApp" android:src="@drawable/ic_brand_whatsapp" />
-
+            <LinearLayout android:id="@+id/rowMoreDocument" style="@style/MoreRow">
+                <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_text" />
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
+                    <TextView style="@style/MoreRowTitle" android:text="Upload Dokumen" />
+                    <TextView style="@style/MoreRowSubtitle" android:text="Buka PDF atau muat teks dari file TXT" />
+                </LinearLayout>
+                <ImageView style="@style/MoreRowChevron" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
+            <LinearLayout android:id="@+id/rowMoreChrome" style="@style/MoreRow">
+                <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_web" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/MoreRowTitle" android:text="Cetak dari Chrome" />
+                    <TextView style="@style/MoreRowSubtitle" android:text="Halaman web, PDF, dan aplikasi lain" />
+                </LinearLayout>
+                <ImageView style="@style/MoreRowChevron" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <TextView android:id="@+id/headingMoreSettings" style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="⚙️  Pengaturan" />
+    <com.google.android.material.card.MaterialCardView android:id="@+id/cardMoreSettings" style="@style/KasirCard" android:layout_marginTop="0dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <LinearLayout android:id="@+id/rowMoreStoreName" style="@style/MoreRow">
+                <ImageView style="@style/MoreRowIcon" android:src="@drawable/ic_store" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/MoreRowTitle" android:text="Nama Toko" />
+                    <TextView style="@style/MoreRowSubtitle" android:text="Ubah nama yang tampil di Beranda dan struk" />
+                </LinearLayout>
+                <ImageView style="@style/MoreRowChevron" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
+            <LinearLayout android:id="@+id/rowMorePrinter" style="@style/MoreRow">
+                <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_printer" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/MoreRowTitle" android:text="Printer Bluetooth" />
+                    <TextView android:id="@+id/txtMorePrinter" style="@style/MoreRowSubtitle" android:text="Belum terhubung" />
+                </LinearLayout>
+                <ImageView style="@style/MoreRowChevron" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
+            <LinearLayout android:id="@+id/rowMorePin" style="@style/MoreRow">
+                <ImageView style="@style/MoreRowIcon" android:src="@drawable/tile_lock" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/MoreRowTitle" android:text="PIN Pemilik" />
+                    <TextView android:id="@+id/txtMorePin" style="@style/MoreRowSubtitle" android:text="Belum dibuat" />
+                </LinearLayout>
+                <ImageView style="@style/MoreRowChevron" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                <TextView style="@style/MoreRowTitle" android:text="Mode Tampilan" />
+                <TextView style="@style/MoreRowSubtitle" android:text="Pilih mode siang, malam, atau mengikuti sistem HP" android:layout_marginBottom="10dp" />
+                <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/groupThemeMode" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnThemeSystem" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Sistem" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnThemeLight" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Siang" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnThemeDark" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Malam" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+    <TextView style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:id="@+id/headingContactFatih" android:text="Kontak Fatih" />
+    <com.google.android.material.card.MaterialCardView android:id="@+id/cardContactFatih" style="@style/KasirCard" android:layout_marginTop="0dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <LinearLayout android:id="@+id/rowContactWhatsApp" style="@style/MoreRow">
+                <ImageView android:layout_width="42dp" android:layout_height="42dp" android:layout_marginEnd="14dp" android:contentDescription="Logo WhatsApp" android:src="@drawable/ic_brand_whatsapp" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
                     <TextView style="@style/MoreRowTitle" android:text="WhatsApp Fatih" />
-
                     <TextView style="@style/MoreRowSubtitle" android:text="Chat langsung · 089643667444" />
                 </LinearLayout>
-
                 <ImageView style="@style/MoreRowChevron" />
             </LinearLayout>
-
             <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-
             <LinearLayout android:id="@+id/rowContactTikTok" style="@style/MoreRow">
-
                 <ImageView android:layout_width="42dp" android:layout_height="42dp" android:layout_marginEnd="14dp" android:contentDescription="Logo TikTok" android:src="@drawable/ic_brand_tiktok" />
-
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-
                     <TextView style="@style/MoreRowTitle" android:text="TikTok Fatih" />
-
                     <TextView style="@style/MoreRowSubtitle" android:text="tiktok.com/@fatihreload" />
                 </LinearLayout>
-
                 <ImageView style="@style/MoreRowChevron" />
             </LinearLayout>
-
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-
     <TextView android:id="@+id/txtAppVersion" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:gravity="center" android:text="KasPin By Fatih" android:textColor="@color/text_hint" android:textSize="13sp" />
 </LinearLayout>
