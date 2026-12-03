@@ -697,7 +697,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun pageTitle(page: Page): String = when (page) {
         Page.HOME -> "Beranda"
-        Page.RECEIPT -> "Buat Struk"
+        Page.RECEIPT -> "Transaksi"
         Page.PRODUCTS -> "Produk"
         Page.CUSTOMERS -> "Pelanggan"
         Page.DEBTS -> "Hutang & Piutang"
@@ -914,7 +914,20 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), dp(13), dp(4), dp(13)); isClickable = true; isFocusable = true
             setOnClickListener { action() }
         }
-        val icon = TextView(this).apply { text = emoji; textSize = 25f; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)) }
+        val iconRes = when {
+            title.contains("stok menipis", ignoreCase = true) -> R.drawable.more3d_stock_alert
+            title.contains("pengeluaran", ignoreCase = true) -> R.drawable.more3d_expense
+            title.contains("riwayat stok", ignoreCase = true) -> R.drawable.more3d_stock_history
+            title.contains("kasir", ignoreCase = true) -> R.drawable.more3d_pin
+            title.contains("barcode", ignoreCase = true) -> R.drawable.home3d_scan
+            else -> R.drawable.more3d_document
+        }
+        val icon = ImageView(this).apply {
+            setImageResource(iconRes)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = title
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        }
         val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) } }
         textCol.addView(TextView(this).apply { text = title; textSize = 15f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setTypeface(typeface, Typeface.BOLD) })
         textCol.addView(TextView(this).apply { text = subtitle; textSize = 12f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary) ) })
