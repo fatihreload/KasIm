@@ -1,9 +1,11 @@
-FITUR FOTO BUKTI PELANGGAN & HUTANG
+FITUR FOTO PELANGGAN DAN BUKTI HUTANG
 
-- Form pelanggan dan form catat hutang menyediakan 3 foto opsional: wajah, barang/struk, dan KTP.
-- Setiap foto dapat diambil langsung dengan kamera, dipilih dari galeri, diganti, atau dihapus.
-- Foto diproses menjadi JPEG dengan sisi terpanjang maksimal 800 piksel dan kualitas adaptif (target maksimal sekitar 200 KB).
-- Foto disimpan di penyimpanan privat aplikasi pada files/evidence dan path-nya disimpan bersama data pelanggan/hutang.
-- Foto hutang dapat dilihat pada halaman Detail Hutang. Foto pelanggan dapat dilihat/diganti dari form Ubah Pelanggan.
-- Format TSV lama tetap dapat dibaca karena kolom foto tambahan bersifat opsional saat decode.
-- Tidak memerlukan izin penyimpanan eksternal; kamera menggunakan FileProvider yang sudah terdaftar.
+- Form Pelanggan hanya menyediakan satu foto profil pelanggan (opsional).
+- Foto profil tampil pada avatar di daftar pelanggan.
+- Form Catat Hutang menyediakan tiga foto opsional yang disimpan khusus pada catatan hutang:
+  1. Foto wajah
+  2. Foto barang / struk
+  3. Foto KTP
+- Foto bukti hutang tidak lagi mengambil foto barang/KTP dari data pelanggan dan tidak ikut berubah ketika profil pelanggan diedit.
+- Semua foto memakai alur kamera/galeri, kompresi lokal, dan ikon placeholder 3D yang tersedia.
+- Data foto hutang disimpan pada record hutang; data foto profil disimpan pada record pelanggan.
