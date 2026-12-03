@@ -16,6 +16,7 @@ import android.graphics.BitmapFactory
 import android.database.Cursor
 import android.provider.OpenableColumns
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -838,6 +839,7 @@ class MainActivity : AppCompatActivity() {
         h.tileArchive.setOnClickListener { requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.") { showArchiveHistory() } }
         h.tileBackup.setOnClickListener { showBackupOptions() }
         h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
+        setupDayNightToggle()
         // Lainnya
         val m = binding.sectionMore
         m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
@@ -854,26 +856,6 @@ class MainActivity : AppCompatActivity() {
             openContactLink("https://www.tiktok.com/@fatihreload")
         }
 
-        // Pilihan tema disimpan dan diterapkan langsung.
-        m.groupThemeMode.check(when (prefs.themeMode) {
-            "light" -> R.id.btnThemeLight
-            "dark" -> R.id.btnThemeDark
-            else -> R.id.btnThemeSystem
-        })
-        m.groupThemeMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (isChecked) {
-                prefs.themeMode = when (checkedId) {
-                    R.id.btnThemeLight -> "light"
-                    R.id.btnThemeDark -> "dark"
-                    else -> "system"
-                }
-                AppCompatDelegate.setDefaultNightMode(when (prefs.themeMode) {
-                    "light" -> AppCompatDelegate.MODE_NIGHT_NO
-                    "dark" -> AppCompatDelegate.MODE_NIGHT_YES
-                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                })
-            }
-        }
         val version = try {
             packageManager.getPackageInfo(packageName, 0).versionName
         } catch (e: Exception) {
@@ -888,6 +870,53 @@ class MainActivity : AppCompatActivity() {
             val screen = binding.rootLayout.rootView.height
             val keyboardOpen = screen > 0 && screen - visible.bottom > screen * 0.15
             if (binding.bottomNav.isVisible == keyboardOpen) binding.bottomNav.isVisible = !keyboardOpen
+        }
+    }
+
+    /** True bila tampilan sedang mode malam (mengikuti sistem HP bila belum pernah dipilih). */
+    private fun isNightModeActive(): Boolean = when (prefs.themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /**
+     * Tombol matahari/bulan di kanan atas Beranda. Ketuk untuk berganti siang <-> malam;
+     * pilihan disimpan dan langsung diterapkan.
+     */
+    private fun setupDayNightToggle() {
+        val h = binding.sectionHome
+        // Jarak geser bulatan: lebar jalur 72dp - 2 x 3dp margin - bulatan 30dp = 36dp.
+        val travel = 36f * resources.displayMetrics.density
+
+        fun render(night: Boolean, animate: Boolean) {
+            val target = if (night) travel else 0f
+            if (animate) {
+                h.viewToggleThumb.animate().translationX(target).setDuration(200L).start()
+            } else {
+                h.viewToggleThumb.translationX = target
+            }
+            h.imgToggleSun.alpha = if (night) 0.55f else 1f
+            h.imgToggleMoon.alpha = if (night) 1f else 0.55f
+            h.toggleDayNight.contentDescription =
+                if (night) "Mode malam aktif. Ketuk untuk mode siang"
+                else "Mode siang aktif. Ketuk untuk mode malam"
+        }
+
+        render(isNightModeActive(), animate = false)
+        h.toggleDayNight.setOnClickListener {
+            val goNight = !isNightModeActive()
+            prefs.themeMode = if (goNight) "dark" else "light"
+            h.toggleDayNight.isEnabled = false
+            render(goNight, animate = true)
+            // Beri waktu animasi geser selesai sebelum tampilan dibuat ulang oleh sistem.
+            h.toggleDayNight.postDelayed({
+                AppCompatDelegate.setDefaultNightMode(
+                    if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                )
+                h.toggleDayNight.isEnabled = true
+            }, 220L)
         }
     }
 
