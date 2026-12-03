@@ -4888,7 +4888,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Menampilkan dialog dengan ikon tutup di pojok kanan atas, tanpa tombol Batal di footer. */
-    private fun MaterialAlertDialogBuilder.showWithTopClose(): androidx.appcompat.app.AlertDialog =
+    private fun com.google.android.material.dialog.MaterialAlertDialogBuilder.showWithTopClose(): androidx.appcompat.app.AlertDialog =
         create().showWithTopClose()
 
     private fun androidx.appcompat.app.AlertDialog.showWithTopClose(): androidx.appcompat.app.AlertDialog {
