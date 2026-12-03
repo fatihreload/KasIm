@@ -1472,8 +1472,9 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Pengeluaran toko")
             .setView(root)
             .setPositiveButton("Tambah pengeluaran") { _, _ -> addExpenseDialog() }
+            // Samakan dengan dialog lain: tombol Tutup footer diganti ikon X 3D di kanan atas.
             .setNegativeButton("Tutup", null)
-            .show()
+            .showWithTopClose()
     }
 
     private fun addExpenseDialog() {
