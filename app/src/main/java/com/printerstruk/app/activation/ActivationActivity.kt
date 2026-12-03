@@ -16,6 +16,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.printerstruk.app.MainActivity
 
 class ActivationActivity : Activity() {
@@ -45,7 +47,8 @@ class ActivationActivity : Activity() {
         } else {
             "Coba semua fitur gratis selama 5 menit. Waktu dimulai saat tombol ditekan dan hanya tersedia satu kali pada perangkat ini."
         }
-        root.addView(text(trialInfo, 14f, Color.rgb(75, 85, 105)))
+        val trialInfoView = text(trialInfo, 14f, Color.rgb(75, 85, 105))
+        root.addView(trialInfoView)
         val trialButton = Button(this).apply {
             text = if (LicenseManager.hasStartedTrial(this@ActivationActivity)) "TRIAL SUDAH DIGUNAKAN" else "COBA GRATIS 5 MENIT"
             isAllCaps = false
@@ -53,12 +56,21 @@ class ActivationActivity : Activity() {
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.rgb(25, 145, 90))
             setOnClickListener {
-                if (LicenseManager.startTrial(this@ActivationActivity)) {
-                    Toast.makeText(this@ActivationActivity, "Trial 5 menit dimulai", Toast.LENGTH_SHORT).show()
-                    openApp()
-                } else {
-                    Toast.makeText(this@ActivationActivity, "Trial sudah pernah digunakan atau tidak dapat dimulai.", Toast.LENGTH_LONG).show()
-                    recreate()
+                isEnabled = false
+                text = "MENGHUBUNGI SERVER..."
+                lifecycleScope.launch {
+                    val result = LicenseManager.startTrialOnline(this@ActivationActivity)
+                    if (result.success && result.allowed) {
+                        Toast.makeText(this@ActivationActivity, "Trial aktif. Sisa waktu ${result.remainingSeconds} detik.", Toast.LENGTH_SHORT).show()
+                        openApp()
+                    } else {
+                        Toast.makeText(
+                            this@ActivationActivity,
+                            if (!result.success) "Tidak dapat menghubungi server. Periksa koneksi internet." else "Trial pada perangkat ini sudah digunakan atau telah berakhir.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        recreate()
+                    }
                 }
             }
         }
@@ -118,6 +130,19 @@ class ActivationActivity : Activity() {
             isFillViewport = true
             addView(root, ViewGroup.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
         })
+        lifecycleScope.launch {
+            val status = LicenseManager.refreshTrialStatus(this@ActivationActivity)
+            if (isFinishing) return@launch
+            if (status.success && status.allowed && status.remainingSeconds > 0L) {
+                openApp()
+            } else if (status.success && LicenseManager.hasStartedTrial(this@ActivationActivity)) {
+                trialInfoView.text = "Masa uji coba pada perangkat ini sudah digunakan atau telah berakhir. Silakan aktivasi."
+                trialButton.text = "TRIAL SUDAH DIGUNAKAN"
+                trialButton.isEnabled = false
+            } else if (!status.success && !LicenseManager.hasStartedTrial(this@ActivationActivity)) {
+                trialInfoView.text = "Hubungkan internet untuk memeriksa dan memulai trial gratis 5 menit."
+            }
+        }
     }
 
     private fun openApp() {

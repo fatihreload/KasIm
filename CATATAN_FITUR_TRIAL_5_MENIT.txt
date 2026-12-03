@@ -1,12 +1,25 @@
-FITUR TRIAL 5 MENIT (PENGUJIAN AWAL)
+FITUR TRIAL 5 MENIT - VALIDASI SERVER CLOUDFLARE
 
-- Trial dimulai hanya saat pengguna menekan tombol COBA GRATIS 5 MENIT.
-- Durasi pengujian diatur di LicenseManager.kt melalui TRIAL_DURATION_MS.
-- Trial hanya dapat dimulai sekali berdasarkan data lokal aplikasi.
-- Menutup dan membuka kembali aplikasi tidak mengulang waktu trial.
-- MainActivity memeriksa masa trial saat kembali ke foreground dan secara berkala saat aktif.
-- Setelah habis, pengguna diarahkan kembali ke halaman aktivasi.
-- Untuk mengubah menjadi 3 hari, ganti nilai TRIAL_DURATION_MS menjadi 3L * 24L * 60L * 60L * 1000L.
+- Tombol COBA GRATIS 5 MENIT mengirim deviceId ke Worker Cloudflare:
+  https://kasim-license-api.alfatih120114.workers.dev/trial/start
+- Saat layar aktivasi dibuka, aplikasi memeriksa /trial/status terlebih dahulu.
+  Ini mencegah instal ulang aplikasi membuat trial baru pada perangkat yang sama.
+- Status trial dan waktu kedaluwarsa ditentukan server; aplikasi menyimpan
+  sisa waktu server secara lokal agar sesi tetap berjalan sampai batas waktunya.
+- Trial tidak dimulai jika server menolak perangkat atau koneksi gagal.
+- INTERNET permission sudah tersedia di AndroidManifest.xml.
+- Aktivasi Lifetime tetap memakai verifikasi tanda tangan RSA lokal dan tidak
+  diubah oleh integrasi trial ini.
 
-Catatan keamanan:
-Trial tahap ini disimpan secara lokal di SharedPreferences. Ini cukup untuk uji fungsi, tetapi belum tahan terhadap penghapusan data aplikasi, instal ulang, atau manipulasi perangkat/jam secara sengaja. Untuk rilis komersial, validasi trial sebaiknya dipindahkan ke server atau memakai mekanisme lisensi server-side.
+PENTING:
+- Worker Cloudflare harus tetap memiliki D1 binding bernama DB dan secret
+  DEVICE_HASH_SECRET.
+- Endpoint POST /trial/start dan POST /trial/status harus menerima JSON
+  {"deviceId":"..."} dan mengembalikan field success, allowed, newTrial,
+  remainingSeconds.
+- Durasi pengujian tetap diatur di Worker (saat ini 300 detik / 5 menit).
+- Untuk mengubah durasi nanti, ubah nilai durasi di Worker, bukan di APK.
+- Cache lokal hanya dipakai untuk menghitung sisa waktu sesi yang telah
+  disetujui server. Server tetap menjadi sumber keputusan trial.
+- Jika pengguna menghapus data aplikasi saat trial aktif, aplikasi akan
+  meminta status ke server lagi sebelum memberi akses.
