@@ -1,6 +1,6 @@
 package com.printerstruk.app.activation
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -20,7 +20,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.printerstruk.app.MainActivity
 
-class ActivationActivity : Activity() {
+class ActivationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (LicenseManager.hasAccess(this)) { openApp(); return }
