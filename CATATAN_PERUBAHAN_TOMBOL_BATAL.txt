@@ -1,0 +1,10 @@
+PERUBAHAN TOMBOL BATAL / TUTUP
+
+- Dialog/form yang sebelumnya menampilkan tombol Batal di bagian bawah kini memakai ikon tutup (X) di pojok kanan atas.
+- Tombol Batal di footer disembunyikan; tombol aksi utama seperti Simpan, OK, Pulihkan, dan lainnya tetap tersedia.
+- Dialog PIN pemilik juga menggunakan ikon tutup di bagian atas, menggantikan tombol Batal di bawah.
+- Menutup dialog melalui ikon X tidak menjalankan aksi simpan/konfirmasi.
+- Perubahan diterapkan pada dialog umum dan form khusus yang dibuat langsung.
+
+Catatan build:
+APK belum dibangun di lingkungan ini karena Gradle Wrapper memerlukan unduhan Gradle 8.9 dan koneksi jaringan tidak tersedia.

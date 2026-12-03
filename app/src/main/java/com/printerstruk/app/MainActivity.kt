@@ -335,7 +335,7 @@ class MainActivity : AppCompatActivity() {
                             }, 700L)
                         }
                         .onFailure { showError("Restore gagal: ${it.message}") }
-                }.setNegativeButton("Batal", null).show()
+                }.setNegativeButton("Batal", null).showWithTopClose()
         }
 
     /** Hasil scan barcode dari kamera diteruskan ke [scanCallback]. */
@@ -725,7 +725,7 @@ class MainActivity : AppCompatActivity() {
                 binding.sectionReceipt.inputStoreName.setText(prefs.storeName)
                 toast("Nama toko berhasil disimpan")
             }
-            .show()
+            .showWithTopClose()
     }
 
     // ---------- Navigasi halaman ----------
@@ -1488,7 +1488,7 @@ class MainActivity : AppCompatActivity() {
         val amount = EditText(this).apply { hint = "Nominal pengeluaran"; inputType = InputType.TYPE_CLASS_NUMBER }
         box.addView(category); box.addView(note); box.addView(amount)
         MaterialAlertDialogBuilder(this).setTitle("Tambah pengeluaran").setView(box)
-            .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).show().also { dialog ->
+            .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).showWithTopClose().also { dialog ->
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                     val cat = category.text.toString().trim(); val value = amount.text.toString().filter { it.isDigit() }.toLongOrNull()
                     if (cat.isBlank()) { category.error = "Isi kategori"; return@setOnClickListener }
@@ -1514,7 +1514,7 @@ class MainActivity : AppCompatActivity() {
             val p = ProductSearch.findByBarcode(productStore.all(), code)
             if (p == null) MaterialAlertDialogBuilder(this).setTitle("Produk tidak ditemukan")
                 .setMessage("Barcode $code belum terdaftar. Daftarkan produk terlebih dahulu.")
-                .setPositiveButton("Daftarkan") { _, _ -> showProductDialog(null, code) }.setNegativeButton("Batal", null).show()
+                .setPositiveButton("Daftarkan") { _, _ -> showProductDialog(null, code) }.setNegativeButton("Batal", null).showWithTopClose()
             else showRestockDialog(p)
         }
     }
@@ -1548,7 +1548,7 @@ class MainActivity : AppCompatActivity() {
                 archiveStart = a; archiveEnd = cal.timeInMillis; archiveQuery = search.text.toString().trim()
                 archiveKind = listOf("ALL", "SALES", "EXPENSE", "STOCK")[kind.selectedItemPosition.coerceIn(0,3)]
                 showArchivePreview()
-            }.setNegativeButton("Batal", null).show()
+            }.setNegativeButton("Batal", null).showWithTopClose()
     }
 
     private fun archiveLines(start: Long, end: Long, query: String, kind: String = "ALL"): List<String> {
@@ -2367,7 +2367,7 @@ class MainActivity : AppCompatActivity() {
             true
         }
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-        dialog.show()
+        dialog.showWithTopClose()
         input.requestFocus()
     }
 
@@ -2473,7 +2473,7 @@ class MainActivity : AppCompatActivity() {
                         showProductDialog(null, code) { saved -> addScannedToCart(saved) }
                     }
                     .setNegativeButton("Batal", null)
-                    .show()
+                    .showWithTopClose()
             }
         }
     }
@@ -2702,11 +2702,11 @@ class MainActivity : AppCompatActivity() {
                             toast("Produk dihapus")
                         }
                         .setNegativeButton("Batal", null)
-                        .show()
+                        .showWithTopClose()
                 }
             }
         }
-        dialog.show()
+        dialog.showWithTopClose()
     }
 
     // ---------- Stok produk ----------
@@ -2744,7 +2744,7 @@ class MainActivity : AppCompatActivity() {
             )
             .setPositiveButton("Tetap tambahkan") { _, _ -> proceed() }
             .setNegativeButton("Batal", null)
-            .show()
+            .showWithTopClose()
     }
 
     private fun withStockCheck(item: ReceiptItem, wantedQty: Int, proceed: () -> Unit) {
@@ -2763,7 +2763,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 .setPositiveButton("Ubah produk") { _, _ -> showProductDialog(p) }
                 .setNegativeButton("Batal", null)
-                .show()
+                .showWithTopClose()
             return
         }
         askNumber("Tambah stok ${p.name}", 1, "Stok sekarang: ${p.stock}. Isi jumlah barang yang baru masuk.") { qty ->
@@ -3071,7 +3071,7 @@ class MainActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this).setTitle("Pelanggan belum tersedia")
                 .setMessage("Tambahkan data pelanggan terlebih dahulu agar catatan hutang tersimpan atas nama yang benar.")
                 .setPositiveButton("Tambah pelanggan") { _, _ -> openPage(Page.CUSTOMERS) }
-                .setNegativeButton("Batal", null).show()
+                .setNegativeButton("Batal", null).showWithTopClose()
             return
         }
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
@@ -3209,7 +3209,7 @@ class MainActivity : AppCompatActivity() {
                             .onFailure { toast("Gagal menyimpan hutang: ${it.message}") }
                     }
                 }
-                dialog.show()
+                dialog.showWithTopClose()
             }
     }
 
@@ -3353,7 +3353,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                dialog.show()
+                dialog.showWithTopClose()
             }
     }
 
@@ -3500,12 +3500,12 @@ class MainActivity : AppCompatActivity() {
                                     if (deleted) { reportDebtTelegram("🗑️ CATATAN HUTANG DIHAPUS", debt, "Catatan hutang lunas dihapus setelah verifikasi PIN pemilik."); refreshDebts(); toast("Catatan hutang lunas berhasil dihapus") }
                                     else toast("Catatan tidak dapat dihapus. Pastikan statusnya sudah lunas.")
                                 }
-                            }.show()
+                            }.showWithTopClose()
                         dialog.dismiss()
                     }
                 }
             }
-            dialog.show()
+            dialog.showWithTopClose()
         }
     }
 
@@ -3527,7 +3527,7 @@ class MainActivity : AppCompatActivity() {
                 printDebtReceipt(debt, DebtReceiptKind.INSTALLMENT, selected)
             }
             .setNegativeButton("Batal", null)
-            .show()
+            .showWithTopClose()
     }
 
     /** Membuat struk hutang/pembayaran melalui printer thermal yang sedang dipilih. */
@@ -3667,7 +3667,7 @@ class MainActivity : AppCompatActivity() {
                             }.onFailure { toast("Gagal menyimpan pembayaran: ${it.message}") }
                     }
                 }
-                dialog.show()
+                dialog.showWithTopClose()
             }
     }
 
@@ -3831,7 +3831,7 @@ class MainActivity : AppCompatActivity() {
         }
         pkb.inputCustomerPickerSearch.doAfterTextChanged { refresh() }
         refresh()
-        dialog.show()
+        dialog.showWithTopClose()
     }
 
     private var customerEditPinGranted = false
@@ -3932,11 +3932,11 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         .setNegativeButton("Batal", null)
-                        .show()
+                        .showWithTopClose()
                 }
             }
         }
-        dialog.show()
+        dialog.showWithTopClose()
     }
 
     private fun updateLogoInfo() {
@@ -4503,7 +4503,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton("Batal", null)
-            .show()
+            .showWithTopClose()
     }
 
     private fun deleteSales(sales: List<Sale>, what: String) {
@@ -4854,7 +4854,7 @@ class MainActivity : AppCompatActivity() {
                 updateTelegramUi()
             }
         }
-        dialog.show()
+        dialog.showWithTopClose()
     }
 
     // ---------- PIN pemilik ----------
@@ -4884,7 +4884,41 @@ class MainActivity : AppCompatActivity() {
                 requireOwnerPin("Masukkan PIN pemilik untuk mengubah transaksi No. ${sale.receiptNo}.") { proceed() }
             }
             .setNegativeButton("Batal", null)
-            .show()
+            .showWithTopClose()
+    }
+
+    /** Menampilkan dialog dengan ikon tutup di pojok kanan atas, tanpa tombol Batal di footer. */
+    private fun MaterialAlertDialogBuilder.showWithTopClose(): androidx.appcompat.app.AlertDialog =
+        create().showWithTopClose()
+
+    private fun androidx.appcompat.app.AlertDialog.showWithTopClose(): androidx.appcompat.app.AlertDialog {
+        val titleText = window?.attributes?.title
+            ?: findViewById<TextView>(com.google.android.material.R.id.alertTitle)?.text
+            ?: ""
+        val titleBar = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(12), dp(12), dp(8))
+        }
+        titleBar.addView(TextView(this@MainActivity).apply {
+            text = titleText
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        })
+        titleBar.addView(ImageView(this@MainActivity).apply {
+            setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+            contentDescription = "Tutup"
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            setOnClickListener { dismiss() }
+        })
+        setCustomTitle(titleBar)
+        show()
+        getButton(DialogInterface.BUTTON_NEGATIVE)?.visibility = View.GONE
+        ButtonIcons.decorateDialog(this)
+        return this
     }
 
     /** Menjalankan [onGranted] hanya setelah PIN pemilik benar. Jika PIN belum ada, minta dibuat dulu. */
@@ -4898,7 +4932,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 .setPositiveButton("Buat PIN") { _, _ -> showCreatePin(changing = false, onDone = onGranted) }
                 .setNegativeButton("Batal", null)
-                .show()
+                .showWithTopClose()
             return
         }
         showPinEntry(message, onGranted, onRecovered = onGranted)
@@ -4923,9 +4957,24 @@ class MainActivity : AppCompatActivity() {
             .setTitle(title)
             .setView(pb.root)
             .setPositiveButton(positive, null)
-            .setNegativeButton("Batal", null)
         if (withForgot) builder.setNeutralButton("Lupa PIN?", null)
         val dialog = builder.create()
+        val pinTitleBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(12), dp(12), dp(8))
+        }
+        pinTitleBar.addView(TextView(this).apply {
+            text = title; setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        })
+        pinTitleBar.addView(ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_menu_close_clear_cancel); contentDescription = "Tutup"
+            setPadding(dp(10), dp(10), dp(10), dp(10)); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            setOnClickListener { dialog.dismiss() }
+        })
+        dialog.setCustomTitle(pinTitleBar)
         dialog.setOnShowListener {
             ButtonIcons.decorateDialog(dialog)
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener { onPositive(dialog) }
@@ -4942,7 +4991,7 @@ class MainActivity : AppCompatActivity() {
         }
         pb.inputPin.setOnEditorActionListener(done)
         pb.inputPinConfirm.setOnEditorActionListener(done)
-        dialog.show()
+        dialog.showWithTopClose()
         dialog.window?.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
