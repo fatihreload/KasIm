@@ -952,13 +952,10 @@ class MainActivity : AppCompatActivity() {
         // Jarak geser bulatan: lebar jalur 72dp - 2 x 3dp margin - bulatan 30dp = 36dp.
         val travel = 36f * resources.displayMetrics.density
 
-        fun render(night: Boolean, animate: Boolean) {
-            val target = if (night) travel else 0f
-            if (animate) {
-                h.viewToggleThumb.animate().translationX(target).setDuration(200L).start()
-            } else {
-                h.viewToggleThumb.translationX = target
-            }
+        fun render(night: Boolean) {
+            // Perbarui posisi dan label tanpa animasi agar respons terasa langsung.
+            h.viewToggleThumb.animate().cancel()
+            h.viewToggleThumb.translationX = if (night) travel else 0f
             h.imgToggleSun.alpha = if (night) 0.55f else 1f
             h.imgToggleMoon.alpha = if (night) 1f else 0.55f
             h.txtThemeLabel.text = if (night) "Mode Malam" else "Mode Siang"
@@ -967,19 +964,15 @@ class MainActivity : AppCompatActivity() {
                 else "Mode siang aktif. Ketuk untuk mode malam"
         }
 
-        render(isNightModeActive(), animate = false)
+        render(isNightModeActive())
         h.toggleDayNight.setOnClickListener {
             val goNight = !isNightModeActive()
             prefs.themeMode = if (goNight) "dark" else "light"
-            h.toggleDayNight.isEnabled = false
-            render(goNight, animate = true)
-            // Beri waktu animasi geser selesai sebelum tampilan dibuat ulang oleh sistem.
-            h.toggleDayNight.postDelayed({
-                AppCompatDelegate.setDefaultNightMode(
-                    if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-                )
-                h.toggleDayNight.isEnabled = true
-            }, 220L)
+            render(goNight)
+            // Terapkan tema langsung; AppCompat akan membuat ulang Activity bila diperlukan.
+            AppCompatDelegate.setDefaultNightMode(
+                if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
         }
     }
 
@@ -1936,7 +1929,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage("Backup otomatis tersimpan di penyimpanan privat aplikasi. Buat file backup manual dan simpan di luar HP agar bisa dipulihkan jika HP rusak atau hilang.")
             .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasPin-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
             .setNeutralButton("Upload / Restore") { _, _ -> restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
-            .showWithTopClose()
+            .showWithTopClose("Backup & Restore")
     }
 
     /** Pindah ke salah satu menu bawah (Beranda, Transaksi, Produk, Lainnya). */
@@ -4888,17 +4881,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Menampilkan dialog dengan ikon tutup di pojok kanan atas, tanpa tombol Batal di footer. */
-    private fun com.google.android.material.dialog.MaterialAlertDialogBuilder.showWithTopClose(): androidx.appcompat.app.AlertDialog =
-        create().showWithTopClose()
+    private fun com.google.android.material.dialog.MaterialAlertDialogBuilder.showWithTopClose(
+        titleOverride: CharSequence? = null
+    ): androidx.appcompat.app.AlertDialog = create().showWithTopClose(titleOverride)
 
-    private fun androidx.appcompat.app.AlertDialog.showWithTopClose(): androidx.appcompat.app.AlertDialog {
-        val titleText = window?.attributes?.title
+    private fun androidx.appcompat.app.AlertDialog.showWithTopClose(
+        titleOverride: CharSequence? = null
+    ): androidx.appcompat.app.AlertDialog {
+        // Title eksplisit dipakai bila view judul bawaan belum sempat di-inflate.
+        val titleText = titleOverride
             ?: findViewById<TextView>(com.google.android.material.R.id.alertTitle)?.text
             ?: ""
         val titleBar = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(12), dp(12), dp(8))
+            setPadding(dp(24), dp(8), dp(10), dp(6))
         }
         titleBar.addView(TextView(this@MainActivity).apply {
             text = titleText
@@ -4907,14 +4904,20 @@ class MainActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         })
-        titleBar.addView(ImageView(this@MainActivity).apply {
-            setImageResource(R.drawable.ic_close_3d)
+        // Area sentuh tetap 44dp, tetapi ikon 3D yang terlihat hanya sekitar 28dp.
+        val closeHitArea = FrameLayout(this@MainActivity).apply {
             contentDescription = "Tutup"
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_close_3d)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
+            })
             setOnClickListener { dismiss() }
-        })
+        }
+        titleBar.addView(closeHitArea)
         setCustomTitle(titleBar)
         show()
         getButton(DialogInterface.BUTTON_NEGATIVE)?.visibility = View.GONE
