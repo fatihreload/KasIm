@@ -3059,7 +3059,8 @@ class MainActivity : AppCompatActivity() {
                         runCatching {
                             debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
                                 System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim(),
-                                facePhoto = debtEvidence[0], itemPhoto = debtEvidence[1], idPhoto = debtEvidence[2]))
+                                facePhoto = debtEvidence[0], itemPhoto = debtEvidence[1], idPhoto = debtEvidence[2],
+                                customerPhone = customer.phone))
                         }.onSuccess { savedDebt ->
                             if (savedDebt.dueDate.isNotBlank()) DebtReminderScheduler.schedule(this@MainActivity, savedDebt)
                             refreshDebts()
@@ -3098,6 +3099,8 @@ class MainActivity : AppCompatActivity() {
         }
         val message = buildString {
             append("Pelanggan: ${debt.customerName}\n")
+            val linkedPhone = debt.customerPhone.ifBlank { customers.firstOrNull { it.id == debt.customerId }?.phone.orEmpty() }
+            if (linkedPhone.isNotBlank()) append("Nomor HP: $linkedPhone\n")
             append("Keterangan: ${debt.title}\n")
             append("Tanggal dibuat: ${dateFmt.format(Date(debt.createdAt))}\n")
             if (debt.dueDate.isNotBlank()) append("Jatuh tempo: ${debt.dueDate}\n")
@@ -3114,6 +3117,26 @@ class MainActivity : AppCompatActivity() {
             text = message; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(22), dp(8), dp(22), dp(12))
         })
+        val waRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(4), dp(22), dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openDebtWhatsApp(debt) }
+        }
+        waRow.addView(ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+            setImageResource(R.drawable.ic_brand_whatsapp)
+            contentDescription = "WhatsApp"
+        })
+        waRow.addView(TextView(this).apply {
+            text = "Kirim pengingat melalui WhatsApp"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(dp(10), 0, 0, 0)
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        if (!debt.isPaid) detailContent.addView(waRow)
         // Bukti hutang adalah foto yang disimpan pada catatan hutang itu sendiri.
         // Foto profil pelanggan tetap terpisah dan hanya dipakai sebagai avatar daftar.
         val debtPhotos = listOf(
@@ -3171,6 +3194,30 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             dialog.show()
+        }
+    }
+
+    private fun openDebtWhatsApp(debt: Debt) {
+        val rawPhone = debt.customerPhone.ifBlank { customers.firstOrNull { it.id == debt.customerId }?.phone.orEmpty() }
+        var phone = rawPhone.filter { it.isDigit() }
+        if (phone.startsWith("0")) phone = "62" + phone.drop(1)
+        else if (phone.startsWith("8")) phone = "62$phone"
+        if (phone.isBlank()) {
+            toast("Nomor HP pelanggan belum diisi. Lengkapi nomor di menu Pelanggan.")
+            return
+        }
+        val dueText = if (debt.dueDate.isNotBlank()) " pada ${debt.dueDate}" else ""
+        val message = buildString {
+            append("Halo ${debt.customerName}, kami ingin mengingatkan bahwa tagihan hutang")
+            append(" untuk ${debt.title} sebesar ${money(debt.remaining)}")
+            append("$dueText")
+            append(" masih tercatat belum lunas. Mohon konfirmasi atau lakukan pembayaran. Terima kasih.")
+        }
+        val url = "https://wa.me/$phone?text=${Uri.encode(message)}"
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            toast("Tidak dapat membuka WhatsApp atau browser.")
         }
     }
 

@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.printerstruk.app.debt.Debt
 import com.printerstruk.app.debt.DebtStore
+import com.printerstruk.app.telegram.TelegramReporter
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -68,11 +69,28 @@ class DebtReminderReceiver : BroadcastReceiver() {
         val phase = intent.getIntExtra("phase", 2)
         val debt = DebtStore(context).all().firstOrNull { it.id == debtId } ?: return
         if (debt.isPaid || debt.dueDate.isBlank()) return
+        val title = if (phase == 1) "Pengingat: hutang jatuh tempo besok" else "Jatuh tempo hutang hari ini"
+        val remainingText = "Rp ${String.format(Locale("id", "ID"), "%,d", debt.remaining).replace(',', '.')}"
+        val body = "${debt.customerName} • ${debt.title}\nSisa tagihan: $remainingText"
+
+        // Telegram memakai konfigurasi bot/chat yang sudah dihubungkan pada menu Telegram.
+        // Reporter menyimpan antrean jika koneksi sedang tidak tersedia dan mengirim saat online.
+        runCatching {
+            TelegramReporter.init(context.applicationContext)
+            val telegramMessage = buildString {
+                append(if (phase == 1) "⏰ <b>Pengingat hutang: H-1</b>\n" else "🔔 <b>Hutang jatuh tempo hari ini</b>\n")
+                append("Pelanggan: ${escapeTelegram(debt.customerName)}\n")
+                if (debt.customerPhone.isNotBlank()) append("Nomor HP: ${escapeTelegram(debt.customerPhone)}\n")
+                append("Keterangan: ${escapeTelegram(debt.title)}\n")
+                append("Jatuh tempo: ${escapeTelegram(debt.dueDate)}\n")
+                append("Sisa tagihan: <b>$remainingText</b>")
+            }
+            TelegramReporter.report(telegramMessage)
+        }
+
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        val title = if (phase == 1) "Pengingat: hutang jatuh tempo besok" else "Jatuh tempo hutang hari ini"
-        val body = "${debt.customerName} • ${debt.title}\nSisa tagihan: Rp ${String.format(Locale("id", "ID"), "%,d", debt.remaining).replace(',', '.')}"
         val open = Intent(context, MainActivity::class.java)
         val contentIntent = PendingIntent.getActivity(
             context, debt.id.hashCode(), open,
@@ -89,6 +107,9 @@ class DebtReminderReceiver : BroadcastReceiver() {
             .build()
         NotificationManagerCompat.from(context).notify((debt.id.hashCode() * 2) + phase, notification)
     }
+
+    private fun escapeTelegram(value: String): String = value
+        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     companion object {
         const val CHANNEL_ID = "debt_due_reminders"

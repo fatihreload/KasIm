@@ -9,7 +9,8 @@ data class DebtPayment(val id: Long, val debtId: Long, val amount: Long, val tim
 data class Debt(val id: Long, val customerId: Long, val customerName: String, val title: String,
                 val principal: Long, val createdAt: Long, val dueDate: String = "", val note: String = "",
                 val payments: List<DebtPayment> = emptyList(),
-                val facePhoto: String = "", val itemPhoto: String = "", val idPhoto: String = "") {
+                val facePhoto: String = "", val itemPhoto: String = "", val idPhoto: String = "",
+                val customerPhone: String = "") {
     val paid: Long get() = payments.sumOf { it.amount }
     val remaining: Long get() = (principal - paid).coerceAtLeast(0L)
     val isPaid: Boolean get() = remaining == 0L
@@ -29,7 +30,7 @@ class DebtStore(context: Context) {
             val p = line.split('\t')
             when (p.firstOrNull()) {
                 "D" -> if (p.size >= 9) runCatching {
-                    val d = Debt(p[1].toLong(), p[2].toLong(), dec(p[3]), dec(p[4]), p[5].toLong(), p[6].toLong(), dec(p[7]), dec(p[8]), emptyList(), dec(p.getOrElse(9) { "" }), dec(p.getOrElse(10) { "" }), dec(p.getOrElse(11) { "" }))
+                    val d = Debt(p[1].toLong(), p[2].toLong(), dec(p[3]), dec(p[4]), p[5].toLong(), p[6].toLong(), dec(p[7]), dec(p[8]), emptyList(), dec(p.getOrElse(9) { "" }), dec(p.getOrElse(10) { "" }), dec(p.getOrElse(11) { "" }), dec(p.getOrElse(12) { "" }))
                     debts[d.id] = d
                 }
                 "P" -> if (p.size >= 6) runCatching {
@@ -68,7 +69,7 @@ class DebtStore(context: Context) {
     private fun write(debts: List<Debt>) {
         val lines = mutableListOf("#kasim-debt-v1")
         debts.forEach { d ->
-            lines += listOf("D", d.id, d.customerId, enc(d.customerName), enc(d.title), d.principal, d.createdAt, enc(d.dueDate), enc(d.note), enc(d.facePhoto), enc(d.itemPhoto), enc(d.idPhoto)).joinToString("\t")
+            lines += listOf("D", d.id, d.customerId, enc(d.customerName), enc(d.title), d.principal, d.createdAt, enc(d.dueDate), enc(d.note), enc(d.facePhoto), enc(d.itemPhoto), enc(d.idPhoto), enc(d.customerPhone)).joinToString("\t")
             d.payments.forEach { p -> lines += listOf("P", p.id, p.debtId, p.amount, p.time, enc(p.note)).joinToString("\t") }
         }
         val tmp = File(file.parentFile, "debts.tmp"); tmp.writeText(lines.joinToString("\n", postfix = "\n"))
