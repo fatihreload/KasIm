@@ -456,10 +456,9 @@
                         android:layout_height="wrap_content"
                         android:text="Lihat Semua"
                         android:textSize="14sp"
-                        app:icon="@drawable/ic_chevron_right"
+                        app:icon="@drawable/btn3d_chevron_right" app:iconTint="@null" app:iconSize="24dp"
                         app:iconGravity="end"
-                        app:iconPadding="2dp"
-                        app:iconTint="@color/brand" />
+                        app:iconPadding="2dp" />
                 </LinearLayout>
 
                 <LinearLayout

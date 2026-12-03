@@ -24,7 +24,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Pilih PDF / TXT" app:icon="@drawable/ic_document" app:iconGravity="textStart" app:iconPadding="8dp" />
+                android:text="Pilih PDF / TXT" app:icon="@drawable/btn3d_file" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
             <TextView
                 android:id="@+id/txtDocumentInfo"

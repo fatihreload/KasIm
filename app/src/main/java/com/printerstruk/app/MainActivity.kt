@@ -61,7 +61,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.datepicker.MaterialDatePicker
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.printerstruk.app.IconAlertDialogBuilder as MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -1127,6 +1127,7 @@ class MainActivity : AppCompatActivity() {
         parsed.forEach { addLine(it.first, it.second.toString(), it.third.toString()) }
         if (drafts.isEmpty()) addLine()
         val addButton = Button(this).apply { text = "+ Tambah item"; isAllCaps = false }
+        ButtonIcons.setIcon(addButton, R.drawable.btn3d_plus, 22)
         outer.addView(addButton)
         addButton.setOnClickListener { addLine() }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(outer) }
@@ -1149,6 +1150,8 @@ class MainActivity : AppCompatActivity() {
             text = "Simpan Stok"
             isAllCaps = false
         }
+        ButtonIcons.setIcon(cancelButton, R.drawable.btn3d_close, 20, 6)
+        ButtonIcons.setIcon(saveButton, R.drawable.btn3d_save, 20, 6)
         actionBar.addView(cancelButton, LinearLayout.LayoutParams(0, d(48), 1f).apply { marginEnd = d(8) })
         actionBar.addView(saveButton, LinearLayout.LayoutParams(0, d(48), 1.7f))
         dialogContent.addView(actionBar, LinearLayout.LayoutParams(-1, -2))
@@ -1606,13 +1609,11 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val closeButton = TextView(this).apply {
-            text = "✕"
-            textSize = 22f
-            gravity = android.view.Gravity.CENTER
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+        val closeButton = ImageView(this).apply {
+            setImageResource(R.drawable.btn3d_close)
+            scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Tutup"
-            setPadding(dp(10), dp(6), dp(6), dp(6))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         topBar.addView(closeButton, LinearLayout.LayoutParams(dp(44), dp(48)))
         dialogContent.addView(topBar)
@@ -1640,6 +1641,8 @@ class MainActivity : AppCompatActivity() {
             minWidth = 0
             setPadding(dp(2), 0, dp(2), 0)
         }
+        ButtonIcons.setIcon(searchButton, R.drawable.btn3d_search, 18, 4)
+        ButtonIcons.setIcon(downloadButton, R.drawable.btn3d_download, 18, 4)
         actionBar.addView(searchButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
         actionBar.addView(downloadButton, LinearLayout.LayoutParams(0, dp(48), 1f))
         dialogContent.addView(actionBar)
@@ -2553,6 +2556,8 @@ class MainActivity : AppCompatActivity() {
         val dialog = builder.create()
 
         dialog.setOnShowListener {
+
+            ButtonIcons.decorateDialog(dialog)
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val name = pdb.inputProductName.text?.toString()?.trim().orEmpty()
                 val price = parseNumber(pdb.inputProductPrice.text?.toString())
@@ -2802,6 +2807,7 @@ class MainActivity : AppCompatActivity() {
             val detailButton = com.google.android.material.button.MaterialButton(this).apply {
                 text = "Detail / Bayar"; textSize = 12f; setOnClickListener { showDebtDetails(debt.id) }
             }
+            ButtonIcons.setIcon(detailButton, R.drawable.btn3d_wallet, 20, 6)
             actions.addView(detailButton, LinearLayout.LayoutParams(-2, dp(42)))
             card.addView(titleRow); card.addView(details); card.addView(actions)
             d.debtsContainer.addView(card)
@@ -2844,6 +2850,7 @@ class MainActivity : AppCompatActivity() {
         val button = com.google.android.material.button.MaterialButton(this).apply {
             text = if (path.isBlank()) "Ambil foto" else "Ganti"
             textSize = 11f
+            ButtonIcons.setIcon(this, R.drawable.btn3d_camera, 18, 4)
             setOnClickListener {
                 chooseEvidenceSource(0, "Foto pelanggan") { newPath ->
                     val previous = path
@@ -2916,6 +2923,7 @@ class MainActivity : AppCompatActivity() {
             val button = com.google.android.material.button.MaterialButton(this).apply {
                 this.text = if (paths[index].isBlank()) "Tambah" else "Ganti"
                 textSize = 11f
+                ButtonIcons.setIcon(this, R.drawable.btn3d_camera, 18, 4)
                 setOnClickListener {
                     chooseEvidenceSource(index, label) { path ->
                         val previous = paths[index]
@@ -3031,7 +3039,9 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             isAllCaps = false
             minWidth = 0
-            icon = ContextCompat.getDrawable(this@MainActivity, android.R.drawable.ic_menu_my_calendar)
+            setIconTint(null)
+            icon = ContextCompat.getDrawable(this@MainActivity, R.drawable.btn3d_calendar)
+            iconSize = dp(24)
             iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
             iconPadding = dp(8)
             layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f).apply {
@@ -3053,6 +3063,8 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
             minWidth = 0
             layoutParams = LinearLayout.LayoutParams(dp(88), dp(52))
+            setPadding(dp(8), 0, dp(8), 0)
+            ButtonIcons.setIcon(this, R.drawable.btn3d_close, 18, 4)
             setOnClickListener {
                 dueDateValue = ""
                 chooseDue.text = "Pilih tanggal jatuh tempo"
@@ -3089,6 +3101,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Simpan hutang", null)
             .create().also { dialog ->
                 dialog.setOnShowListener {
+                    ButtonIcons.decorateDialog(dialog)
                     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val value = parseNumber(amount.text?.toString())
                         if (title.text.isNullOrBlank() || value == null || value <= 0L) {
@@ -3168,6 +3181,7 @@ class MainActivity : AppCompatActivity() {
         val due = com.google.android.material.button.MaterialButton(this).apply {
             text = "Pilih tanggal jatuh tempo (opsional)"
             isAllCaps = false
+            ButtonIcons.setIcon(this, R.drawable.btn3d_calendar, 22)
             setOnClickListener {
                 val now = Calendar.getInstance()
                 DatePickerDialog(this@MainActivity, { _, year, month, day ->
@@ -3196,6 +3210,7 @@ class MainActivity : AppCompatActivity() {
             .setView(scroll).setNegativeButton("Batal", null).setPositiveButton("Simpan cicilan", null)
             .create().also { dialog ->
                 dialog.setOnShowListener {
+                    ButtonIcons.decorateDialog(dialog)
                     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val firstPayment = parseNumber(paid.text?.toString()) ?: 0L
                         if (firstPayment < 0L || firstPayment > total) {
@@ -3361,6 +3376,7 @@ class MainActivity : AppCompatActivity() {
             val button = com.google.android.material.button.MaterialButton(this).apply {
                 text = label
                 isAllCaps = false
+                ButtonIcons.setIcon(this, R.drawable.btn3d_print, 22)
                 setOnClickListener { onClick() }
             }
             printButtons.addView(button, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(6) })
@@ -3383,6 +3399,7 @@ class MainActivity : AppCompatActivity() {
         }
         builder.create().also { dialog ->
             dialog.setOnShowListener {
+                ButtonIcons.decorateDialog(dialog)
                 if (!debt.isPaid) {
                     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, false) }
                     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, true) }
@@ -3549,6 +3566,7 @@ class MainActivity : AppCompatActivity() {
             .setView(wrap).setNegativeButton("Batal", null).setPositiveButton("Simpan pembayaran", null)
             .create().also { dialog ->
                 dialog.setOnShowListener {
+                    ButtonIcons.decorateDialog(dialog)
                     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val value = parseNumber(amount.text?.toString())
                         if (value == null || value <= 0L) { toast("Masukkan nominal pembayaran"); return@setOnClickListener }
@@ -3755,6 +3773,8 @@ class MainActivity : AppCompatActivity() {
         val dialog = builder.create()
 
         dialog.setOnShowListener {
+
+            ButtonIcons.decorateDialog(dialog)
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val name = cdb.inputCustomerName.text?.toString()?.trim().orEmpty()
                 if (name.isEmpty()) {
@@ -4699,6 +4719,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
             .create()
         dialog.setOnShowListener {
+            ButtonIcons.decorateDialog(dialog)
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val wantEnabled = tb.switchTelegram.isChecked
                 val typed = tb.inputTelegramToken.text?.toString()?.trim().orEmpty()
@@ -4821,6 +4842,7 @@ class MainActivity : AppCompatActivity() {
         if (withForgot) builder.setNeutralButton("Lupa PIN?", null)
         val dialog = builder.create()
         dialog.setOnShowListener {
+            ButtonIcons.decorateDialog(dialog)
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener { onPositive(dialog) }
             if (withForgot) {
                 dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {

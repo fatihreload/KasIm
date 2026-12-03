@@ -258,7 +258,7 @@
     <!-- Menu bawah: Beranda, Transaksi, Produk, Lainnya -->
     <style name="Widget.Kasir.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="backgroundTint">@color/card</item>
-        <item name="itemIconTint">@color/nav_item</item>
+        <item name="itemIconSize">28dp</item>
         <item name="itemTextColor">@color/nav_item</item>
         <item name="itemActiveIndicatorStyle">@style/BottomNavIndicator</item>
         <item name="labelVisibilityMode">labeled</item>

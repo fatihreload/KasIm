@@ -50,8 +50,9 @@
         android:layout_height="38dp"
         android:background="@drawable/bg_icon_soft"
         android:contentDescription="Kurangi jumlah"
-        android:src="@drawable/ic_remove"
-        app:tint="@color/brand" />
+        android:src="@drawable/btn3d_minus"
+        android:scaleType="fitCenter"
+        android:padding="4dp" />
 
     <TextView
         android:id="@+id/txtItemQty"
@@ -72,8 +73,9 @@
         android:layout_height="38dp"
         android:background="@drawable/bg_icon_soft"
         android:contentDescription="Tambah jumlah"
-        android:src="@drawable/ic_add"
-        app:tint="@color/brand" />
+        android:src="@drawable/btn3d_plus"
+        android:scaleType="fitCenter"
+        android:padding="4dp" />
 
     <ImageButton
         android:id="@+id/btnRemoveItem"
@@ -82,6 +84,7 @@
         android:layout_marginStart="4dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Hapus barang"
-        android:src="@drawable/ic_delete"
-        app:tint="@color/status_error" />
+        android:src="@drawable/btn3d_trash"
+        android:scaleType="fitCenter"
+        android:padding="6dp" />
 </LinearLayout>

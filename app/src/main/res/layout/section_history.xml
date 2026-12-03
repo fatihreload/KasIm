@@ -236,7 +236,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Cetak rekap" app:icon="@drawable/ic_print" app:iconGravity="textStart" app:iconPadding="8dp" />
+            android:text="Cetak rekap" app:icon="@drawable/btn3d_print" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardTopProducts"
@@ -313,7 +313,7 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Buat PIN" app:icon="@drawable/ic_settings" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Buat PIN" app:icon="@drawable/btn3d_lock" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
@@ -366,8 +366,7 @@
             android:layout_marginTop="14dp"
             android:text="Hapus riwayat periode ini"
             android:textColor="@color/status_error"
-            app:icon="@drawable/ic_delete"
-            app:iconTint="@color/status_error"
+            app:icon="@drawable/btn3d_trash" app:iconTint="@null" app:iconSize="28dp"
             app:strokeColor="@color/status_error_bg" />
 
         <TextView

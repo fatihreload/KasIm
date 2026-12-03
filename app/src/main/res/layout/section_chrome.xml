@@ -37,14 +37,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Buka pengaturan cetak" app:icon="@drawable/ic_settings" app:iconGravity="textStart" app:iconPadding="8dp" />
+                android:text="Buka pengaturan cetak" app:icon="@drawable/btn3d_gear" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTestSystemPrint"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Coba cetak lewat menu Cetak" app:icon="@drawable/ic_print" app:iconGravity="textStart" app:iconPadding="8dp" />
+                android:text="Coba cetak lewat menu Cetak" app:icon="@drawable/btn3d_print" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
             <TextView
                 android:layout_width="match_parent"

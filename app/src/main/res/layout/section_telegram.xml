@@ -47,7 +47,7 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Pengaturan" app:icon="@drawable/ic_settings" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Pengaturan" app:icon="@drawable/btn3d_gear" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
             </LinearLayout>
 
             <TextView
@@ -82,7 +82,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Online" app:icon="@drawable/ic_check" app:iconGravity="textStart" app:iconPadding="8dp" />
+                        android:text="Online" app:icon="@drawable/btn3d_cloud_on" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnModeOffline"
@@ -90,7 +90,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Offline" app:icon="@drawable/ic_close" app:iconGravity="textStart" app:iconPadding="8dp" />
+                        android:text="Offline" app:icon="@drawable/btn3d_cloud_off" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <LinearLayout
@@ -106,7 +106,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:text="Kirim sekarang" app:icon="@drawable/ic_send" app:iconGravity="textStart" app:iconPadding="8dp" />
+                        android:text="Kirim sekarang" app:icon="@drawable/btn3d_send" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnTelegramRecap"
@@ -114,7 +114,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Kirim rekap" app:icon="@drawable/ic_document" app:iconGravity="textStart" app:iconPadding="8dp" />
+                        android:text="Kirim rekap" app:icon="@drawable/btn3d_report" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

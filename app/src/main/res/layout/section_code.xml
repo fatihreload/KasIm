@@ -29,7 +29,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="QR Code" app:icon="@drawable/ic_qr" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="QR Code" app:icon="@drawable/btn3d_qr" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTypeCode128"
@@ -37,7 +37,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Barcode" app:icon="@drawable/ic_qr" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Barcode" app:icon="@drawable/btn3d_barcode" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTypeEan13"
@@ -45,7 +45,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="EAN-13" app:icon="@drawable/ic_qr" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="EAN-13" app:icon="@drawable/btn3d_ean13" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <TextView
@@ -132,7 +132,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="1 Kolom" app:icon="@drawable/ic_document" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="1 Kolom" app:icon="@drawable/btn3d_col1" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCodeTwoColumns"
@@ -140,7 +140,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="2 Kolom" app:icon="@drawable/ic_document" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="2 Kolom" app:icon="@drawable/btn3d_col2" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <TextView
@@ -187,7 +187,7 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:text="Pratinjau" app:icon="@drawable/ic_search" app:iconGravity="textStart" app:iconPadding="8dp" />
+            android:text="Pratinjau" app:icon="@drawable/btn3d_eye" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPrintCode"
@@ -195,6 +195,6 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Cetak Kode" app:icon="@drawable/ic_print" app:iconGravity="textStart" app:iconPadding="8dp" />
+            android:text="Cetak Kode" app:icon="@drawable/btn3d_print" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
     </LinearLayout>
 </LinearLayout>

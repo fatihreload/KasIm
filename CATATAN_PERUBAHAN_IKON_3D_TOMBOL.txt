@@ -1,0 +1,11 @@
+Perubahan ikon 3D pada semua tombol:
+- 57 ikon 3D baru (btn3d_*.png) di res/drawable-nodpi, dibuat sesuai fungsi tombol
+  (mis. Cetak = printer, Hapus = tong sampah, Scan = pemindai barcode, Kirim = pesawat kertas,
+  Simpan PDF = dokumen PDF, Cicilan = dompet, Siang/Malam = matahari/bulan, dst).
+- Semua tombol di layout XML (59 tombol) memakai ikon 3D tanpa tint (app:iconTint="@null").
+- Menu bawah (Beranda, Transaksi, Produk, Telegram, Lainnya) memakai ikon 3D.
+- Tombol yang dibuat lewat kode (Simpan Stok, Ubah pencarian, Download PDF, Detail / Bayar,
+  Ambil foto, tanggal jatuh tempo, Cetak bukti hutang, tombol tutup) ikut diberi ikon 3D.
+- Tombol dialog (Simpan, Batal, Hapus, Cetak, dst) otomatis diberi ikon sesuai tulisannya
+  lewat ButtonIcons.kt (IconAlertDialogBuilder dipakai sebagai pengganti MaterialAlertDialogBuilder).
+- Aksi dan navigasi semua tombol tidak diubah.
