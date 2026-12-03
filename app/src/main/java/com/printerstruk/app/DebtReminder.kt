@@ -20,56 +20,57 @@ import java.util.Locale
 
 object DebtReminderScheduler {
     private const val ACTION_REMINDER = "com.printerstruk.app.DEBT_DUE_REMINDER"
+    private val phases = listOf(-3, -1, 0, 1, 3, 7)
 
     fun schedule(context: Context, debt: Debt) {
         if (debt.dueDate.isBlank() || debt.isPaid) return
         val parser = SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).apply { isLenient = false }
         val due = runCatching { parser.parse(debt.dueDate) }.getOrNull() ?: return
         val dueCal = Calendar.getInstance().apply {
-            time = due
-            set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            time = due; set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }
-        val dayBefore = (dueCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
         val now = System.currentTimeMillis()
-        if (dayBefore.timeInMillis > now) setAlarm(context, debt, 1, dayBefore.timeInMillis)
-        if (dueCal.timeInMillis > now) {
-            setAlarm(context, debt, 2, dueCal.timeInMillis)
-        } else if (isSameDate(dueCal, Calendar.getInstance())) {
-            // Hutang yang jatuh tempo hari ini tetap mendapat pemberitahuan saat baru dicatat.
-            setAlarm(context, debt, 2, now + 60_000L)
+        phases.forEach { offset ->
+            val at = (dueCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, offset) }.timeInMillis
+            if (at > now) setAlarm(context, debt, offset, at)
         }
+        // Alarm berikutnya setelah H+7 akan dijadwalkan berulang oleh receiver.
     }
 
     fun scheduleAll(context: Context) {
         DebtStore(context).all().filter { !it.isPaid && it.dueDate.isNotBlank() }.forEach { schedule(context, it) }
     }
 
-    private fun isSameDate(a: Calendar, b: Calendar): Boolean =
-        a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
-
     private fun setAlarm(context: Context, debt: Debt, phase: Int, at: Long) {
         val intent = Intent(context, DebtReminderReceiver::class.java).apply {
             action = ACTION_REMINDER
             data = android.net.Uri.parse("kasim://debt/${debt.id}/$phase")
-            putExtra("debt_id", debt.id)
-            putExtra("phase", phase)
+            putExtra("debt_id", debt.id); putExtra("phase", phase)
         }
-        val pi = PendingIntent.getBroadcast(
-            context, (debt.id.hashCode() * 31) + phase, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
-        )
+        val pi = PendingIntent.getBroadcast(context, (debt.id.hashCode() * 31) + phase,
+            intent, PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    fun scheduleNextWeekly(context: Context, debt: Debt) {
+        if (debt.isPaid || debt.dueDate.isBlank()) return
+        val parser = SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).apply { isLenient = false }
+        val due = runCatching { parser.parse(debt.dueDate) }.getOrNull() ?: return
+        val next = Calendar.getInstance().apply { time = due; add(Calendar.DAY_OF_YEAR, 14); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        while (next.timeInMillis <= System.currentTimeMillis()) next.add(Calendar.DAY_OF_YEAR, 7)
+        val phase = ((next.timeInMillis - due.time) / 86_400_000L).toInt()
+        setAlarm(context, debt, phase, next.timeInMillis)
     }
 }
 
 class DebtReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val debtId = intent.getLongExtra("debt_id", -1L)
-        val phase = intent.getIntExtra("phase", 2)
+        val phase = intent.getIntExtra("phase", 0)
         val debt = DebtStore(context).all().firstOrNull { it.id == debtId } ?: return
         if (debt.isPaid || debt.dueDate.isBlank()) return
-        val title = if (phase == 1) "Pengingat: hutang jatuh tempo besok" else "Jatuh tempo hutang hari ini"
+        val title = when (phase) { -3 -> "Pengingat hutang H-3"; -1 -> "Pengingat hutang H-1"; 0 -> "Hutang jatuh tempo hari ini"; else -> "Peringatan hutang terlambat H+$phase" }
         val remainingText = "Rp ${String.format(Locale("id", "ID"), "%,d", debt.remaining).replace(',', '.')}"
         val body = "${debt.customerName} • ${debt.title}\nSisa tagihan: $remainingText"
 
@@ -78,14 +79,18 @@ class DebtReminderReceiver : BroadcastReceiver() {
         runCatching {
             TelegramReporter.init(context.applicationContext)
             val telegramMessage = buildString {
-                append(if (phase == 1) "⏰ <b>Pengingat hutang: H-1</b>\n" else "🔔 <b>Hutang jatuh tempo hari ini</b>\n")
+                append("⏰ <b>${escapeTelegram(title)}</b>\n")
                 append("Pelanggan: ${escapeTelegram(debt.customerName)}\n")
                 if (debt.customerPhone.isNotBlank()) append("Nomor HP: ${escapeTelegram(debt.customerPhone)}\n")
                 append("Keterangan: ${escapeTelegram(debt.title)}\n")
                 append("Jatuh tempo: ${escapeTelegram(debt.dueDate)}\n")
-                append("Sisa tagihan: <b>$remainingText</b>")
+                append("Total hutang: Rp ${String.format(Locale("id", "ID"), "%,d", debt.principal).replace(',', '.')}\n")
+                append("Terbayar: Rp ${String.format(Locale("id", "ID"), "%,d", debt.paid).replace(',', '.')}\n")
+                append("Sisa tagihan: <b>$remainingText</b>\nStatus: BELUM LUNAS\n")
+                append("Catatan: ${escapeTelegram(debt.note.ifBlank { "-" })}")
             }
             TelegramReporter.report(telegramMessage)
+            if (phase >= 7) DebtReminderScheduler.scheduleNextWeekly(context, debt)
         }
 
         if (Build.VERSION.SDK_INT >= 33 &&

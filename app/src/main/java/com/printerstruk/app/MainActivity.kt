@@ -3048,7 +3048,7 @@ class MainActivity : AppCompatActivity() {
         })
         wrap.addView(dueRow)
         wrap.addView(TextView(this).apply {
-            text = "Pengingat otomatis: 1 hari sebelum dan pada hari jatuh tempo (jika tanggal dipilih)."
+            text = "Pengingat otomatis: H-3, H-1, hari H, H+1, H+3, H+7, lalu setiap 7 hari sampai lunas."
             textSize = 11f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             setPadding(0, dp(2), 0, dp(8))
@@ -3075,6 +3075,7 @@ class MainActivity : AppCompatActivity() {
                                 facePhoto = debtEvidence[0], itemPhoto = debtEvidence[1], idPhoto = debtEvidence[2],
                                 customerPhone = customer.phone))
                         }.onSuccess { savedDebt ->
+                            reportDebtTelegram("🧾 HUTANG BARU DICATAT", savedDebt, "Hutang baru berhasil dicatat.")
                             if (savedDebt.dueDate.isNotBlank()) DebtReminderScheduler.schedule(this@MainActivity, savedDebt)
                             refreshDebts()
                             dialog.dismiss()
@@ -3225,7 +3226,7 @@ class MainActivity : AppCompatActivity() {
                             .setPositiveButton("Lanjut dengan PIN") { _, _ ->
                                 requireOwnerPin("Masukkan PIN pemilik untuk menghapus catatan hutang yang sudah lunas.") {
                                     val deleted = runCatching { debtStore.deletePaid(debt.id) }.getOrDefault(false)
-                                    if (deleted) { refreshDebts(); toast("Catatan hutang lunas berhasil dihapus") }
+                                    if (deleted) { reportDebtTelegram("🗑️ CATATAN HUTANG DIHAPUS", debt, "Catatan hutang lunas dihapus setelah verifikasi PIN pemilik."); refreshDebts(); toast("Catatan hutang lunas berhasil dihapus") }
                                     else toast("Catatan tidak dapat dihapus. Pastikan statusnya sudah lunas.")
                                 }
                             }.show()
@@ -3386,6 +3387,8 @@ class MainActivity : AppCompatActivity() {
                         runCatching { debtStore.addPayment(debt.id, value, note.text.toString().trim()) }
                             .onSuccess { saved ->
                                 if (saved == null) toast("Pembayaran gagal disimpan") else {
+                                    reportDebtTelegram(if (saved.isPaid) "✅ HUTANG LUNAS" else "💰 PEMBAYARAN ANGSURAN", saved,
+                                        "Pembayaran diterima: ${money(value)}\nCatatan pembayaran: ${note.text.toString().trim().ifBlank { "-" }}")
                                     refreshDebts(); dialog.dismiss()
                                     toast(if (saved.isPaid) "Hutang berhasil dilunasi" else "Angsuran berhasil dicatat")
                                 }
@@ -3559,6 +3562,8 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private var customerEditPinGranted = false
+
     /** Dialog tambah / ubah pelanggan. [onSaved] dipanggil setelah data tersimpan. */
     private fun showCustomerDialog(existing: Customer?, onSaved: ((Customer) -> Unit)? = null) {
         val cdb = DialogCustomerBinding.inflate(layoutInflater)
@@ -3588,6 +3593,14 @@ class MainActivity : AppCompatActivity() {
                     cdb.inputCustomerName.requestFocus()
                     return@setOnClickListener
                 }
+                if (existing != null && !customerEditPinGranted) {
+                    requireOwnerPin("Masukkan PIN pemilik untuk mengubah data pelanggan.") {
+                        customerEditPinGranted = true
+                        dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+                        customerEditPinGranted = false
+                    }
+                    return@setOnClickListener
+                }
                 val saved = try {
                     customerStore.save(
                         Customer(
@@ -3602,6 +3615,12 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     showError("Gagal menyimpan pelanggan: ${e.message}")
                     return@setOnClickListener
+                }
+                if (existing == null) {
+                    reportCustomerTelegram("👤 PELANGGAN BARU", saved, "Data pelanggan baru berhasil ditambahkan.")
+                } else if (saved != existing) {
+                    reportCustomerTelegram("📝 DATA PELANGGAN DIUBAH", saved,
+                        "Data sebelum:\nNama: ${existing.name}\nNo. HP: ${existing.phone.ifBlank { "-" }}\nAlamat: ${existing.address.ifBlank { "-" }}\nCatatan: ${existing.note.ifBlank { "-" }}\n\nData terbaru:\nNama: ${saved.name}\nNo. HP: ${saved.phone.ifBlank { "-" }}\nAlamat: ${saved.address.ifBlank { "-" }}\nCatatan: ${saved.note.ifBlank { "-" }}")
                 }
                 customers = customerStore.all()
                 LocalBackup.autoBackup(this)
@@ -3622,18 +3641,21 @@ class MainActivity : AppCompatActivity() {
                             "Hapus pelanggan \"${existing.name}\" dari daftar?\n\n" +
                                 "Riwayat belanjanya tetap tersimpan di Riwayat Penjualan."
                         )
-                        .setPositiveButton("Hapus") { _, _ ->
-                            try {
-                                customerStore.delete(existing.id)
-                            } catch (e: Exception) {
-                                showError("Gagal menghapus pelanggan: ${e.message}")
-                                return@setPositiveButton
+                        .setPositiveButton("Lanjut dengan PIN") { _, _ ->
+                            requireOwnerPin("Masukkan PIN pemilik untuk menghapus data pelanggan.") {
+                                try {
+                                    customerStore.delete(existing.id)
+                                    reportCustomerTelegram("🗑️ DATA PELANGGAN DIHAPUS", existing, "Data pelanggan dihapus setelah verifikasi PIN pemilik.")
+                                } catch (e: Exception) {
+                                    showError("Gagal menghapus pelanggan: ${e.message}")
+                                    return@requireOwnerPin
+                                }
+                                customers = customerStore.all()
+                                if (currentCustomer?.id == existing.id) setCurrentCustomer(null)
+                                renderCustomers()
+                                dialog.dismiss()
+                                toast("Pelanggan dihapus")
                             }
-                            customers = customerStore.all()
-                            if (currentCustomer?.id == existing.id) setCurrentCustomer(null)
-                            renderCustomers()
-                            dialog.dismiss()
-                            toast("Pelanggan dihapus")
                         }
                         .setNegativeButton("Batal", null)
                         .show()
@@ -4269,6 +4291,35 @@ class MainActivity : AppCompatActivity() {
     /** Pemberitahuan penting (PIN, hapus) langsung dikirim, walaupun mode Offline. */
     private fun telegramNotice(icon: String, title: String, body: String, sendNow: Boolean = true) {
         TelegramReporter.report(TelegramFormat.notice(icon, title, prefs.storeName, body, nowText()), sendNow)
+    }
+
+    private fun telegramEscape(value: String): String = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    private fun reportCustomerTelegram(title: String, customer: Customer, detail: String) {
+        if (!::prefs.isInitialized) return
+        val body = "<b>${telegramEscape(title)}</b>\n" +
+            "Nama: ${telegramEscape(customer.name)}\nNo. HP: ${telegramEscape(customer.phone.ifBlank { "-" })}\n" +
+            "Alamat: ${telegramEscape(customer.address.ifBlank { "-" })}\nCatatan: ${telegramEscape(customer.note.ifBlank { "-" })}\n" +
+            "Waktu: ${telegramEscape(nowText())}\n${telegramEscape(detail)}"
+        TelegramReporter.report(body)
+    }
+
+    private fun reportDebtTelegram(title: String, debt: Debt, detail: String) {
+        val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        val payments = debt.payments.sortedBy { it.time }.joinToString("\n") { p ->
+            "• ${dateFmt.format(Date(p.time))}: ${money(p.amount)}${if (p.note.isNotBlank()) " (${p.note})" else ""}"
+        }.ifBlank { "Belum ada pembayaran" }
+        val body = buildString {
+            append("<b>${telegramEscape(title)}</b>\n")
+            append("No. hutang: ${debt.id}\nPelanggan: ${telegramEscape(debt.customerName)}\n")
+            append("No. HP: ${telegramEscape(debt.customerPhone.ifBlank { "-" })}\nKeperluan: ${telegramEscape(debt.title)}\n")
+            append("Dibuat: ${dateFmt.format(Date(debt.createdAt))}\nJatuh tempo: ${telegramEscape(debt.dueDate.ifBlank { "-" })}\n")
+            append("Total hutang: ${money(debt.principal)}\nTerbayar: ${money(debt.paid)}\nSisa: ${money(debt.remaining)}\n")
+            append("Status: ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}\nCatatan: ${telegramEscape(debt.note.ifBlank { "-" })}\n")
+            append("\n<b>Riwayat pembayaran</b>\n${telegramEscape(payments)}\n")
+            append("\n${telegramEscape(detail)}\nWaktu notifikasi: ${telegramEscape(nowText())}")
+        }
+        TelegramReporter.report(body)
     }
 
     private fun reportSaleToTelegram(sale: Sale, previous: Sale?) {
