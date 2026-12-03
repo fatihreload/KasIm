@@ -303,7 +303,7 @@
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
                     <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_transaction" />
-                    <TextView style="@style/HomeTileCompactLabel" android:text="Buat Struk" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Transaksi" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView
@@ -350,7 +350,7 @@
                 android:id="@+id/tileArchive"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_history" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_archive_new" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Arsip" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -477,7 +477,7 @@
                     android:paddingTop="12dp"
                     android:paddingEnd="16dp"
                     android:paddingBottom="16dp"
-                    android:text="Belum ada transaksi.\nTekan Buat Struk untuk mulai berjualan."
+                    android:text="Belum ada transaksi.\nTekan Transaksi untuk mulai berjualan."
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp"
                     android:visibility="gone" />
