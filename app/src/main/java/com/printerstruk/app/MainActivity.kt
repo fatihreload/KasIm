@@ -2825,7 +2825,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             }
             val button = com.google.android.material.button.MaterialButton(this).apply {
-                text = if (paths[index].isBlank()) "Tambah" else "Ganti"
+                this.text = if (paths[index].isBlank()) "Tambah" else "Ganti"
                 textSize = 11f
                 setOnClickListener {
                     chooseEvidenceSource(index, label) { path ->
