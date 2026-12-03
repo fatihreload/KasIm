@@ -821,7 +821,8 @@ class MainActivity : AppCompatActivity() {
 
         // Beranda
         val h = binding.sectionHome
-        h.cardHomePrinter.setOnClickListener { openPage(Page.PRINTER) }
+        // Kartu printer di Beranda langsung membuka pengaturan Bluetooth HP.
+        h.cardHomePrinter.setOnClickListener { openBluetoothSettings() }
         h.cardHomeSales.setOnClickListener {
             setHistoryPeriod(PeriodKind.TODAY)
             openPage(Page.REPORT)
@@ -873,6 +874,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Membuka pengaturan Bluetooth sistem (menyalakan Bluetooth / memasangkan printer). */
+    private fun openBluetoothSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            toast("Buka Pengaturan > Bluetooth secara manual.")
+        }
+    }
+
     /** True bila tampilan sedang mode malam (mengikuti sistem HP bila belum pernah dipilih). */
     private fun isNightModeActive(): Boolean = when (prefs.themeMode) {
         "dark" -> true
@@ -899,6 +909,7 @@ class MainActivity : AppCompatActivity() {
             }
             h.imgToggleSun.alpha = if (night) 0.55f else 1f
             h.imgToggleMoon.alpha = if (night) 1f else 0.55f
+            h.txtThemeLabel.text = if (night) "Mode Malam" else "Mode Siang"
             h.toggleDayNight.contentDescription =
                 if (night) "Mode malam aktif. Ketuk untuk mode siang"
                 else "Mode siang aktif. Ketuk untuk mode malam"
@@ -2059,42 +2070,35 @@ class MainActivity : AppCompatActivity() {
             else -> null
         }
         val okColor = ContextCompat.getColor(this, R.color.status_ok)
-        val offColor = ContextCompat.getColor(this, R.color.status_off)
         val errorColor = ContextCompat.getColor(this, R.color.status_error)
         val chosen = if (connected) PrinterConnection.deviceName else selectedDeviceName()
 
-        val statusText: String
-        val color: Int
-        when {
-            connected -> {
-                statusText = "Terhubung"
-                color = okColor
-                h.pillHomePrinter.setBackgroundResource(R.drawable.bg_pill_ok)
-                h.imgHomePrinterStatus.setImageResource(R.drawable.ic_status_ok)
-                h.imgHomePrinterStatus.clearColorFilter()
-            }
-            problem != null -> {
-                statusText = problem
-                color = errorColor
-                h.pillHomePrinter.setBackgroundResource(R.drawable.bg_pill_error)
-                h.imgHomePrinterStatus.setImageResource(R.drawable.ic_status_off)
-                h.imgHomePrinterStatus.setColorFilter(errorColor)
-            }
-            else -> {
-                statusText = "Belum terhubung"
-                color = offColor
-                h.pillHomePrinter.setBackgroundResource(R.drawable.bg_pill_off)
-                h.imgHomePrinterStatus.setImageResource(R.drawable.ic_status_off)
-                h.imgHomePrinterStatus.clearColorFilter()
-            }
+        // Beranda dibuat sederhana: hijau = "Tersambung" / "Bluetooth aktif",
+        // merah = Bluetooth perlu diperbaiki (mati, belum diizinkan, atau tidak ada).
+        val homeProblem: String? = when {
+            connected -> null
+            bluetoothAdapter == null -> "Tanpa Bluetooth"
+            !hasBluetoothPermission() -> "Perlu izin"
+            bluetoothAdapter?.isEnabled != true -> "Bluetooth mati"
+            else -> null
         }
+        val homeOk = homeProblem == null
+        val statusText: String = when {
+            connected -> "Tersambung"
+            homeProblem != null -> homeProblem
+            else -> "Bluetooth aktif"
+        }
+        h.pillHomePrinter.setBackgroundResource(if (homeOk) R.drawable.bg_pill_ok else R.drawable.bg_pill_error)
+        h.imgHomePrinterStatus.setImageResource(if (homeOk) R.drawable.ic_status_ok else R.drawable.ic_status_off)
+        if (homeOk) h.imgHomePrinterStatus.clearColorFilter() else h.imgHomePrinterStatus.setColorFilter(errorColor)
         h.txtHomePrinterStatus.text = statusText
-        h.txtHomePrinterStatus.setTextColor(color)
+        h.txtHomePrinterStatus.setTextColor(if (homeOk) okColor else errorColor)
         h.txtHomePrinterName.text = when {
             connected -> chosen.orEmpty()
-            problem != null -> "Ketuk untuk mengatur printer"
-            chosen != null -> "$chosen · tersambung otomatis saat mencetak"
-            else -> "Ketuk untuk memilih printer"
+            bluetoothAdapter == null -> "HP ini tidak mendukung Bluetooth"
+            homeProblem != null -> "Ketuk untuk mengatur Bluetooth"
+            chosen != null -> "Printer: $chosen"
+            else -> "Ketuk untuk memasangkan printer"
         }
         h.txtHomePrinterName.isVisible = h.txtHomePrinterName.text.isNotBlank()
 
