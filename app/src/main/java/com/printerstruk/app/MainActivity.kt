@@ -2993,22 +2993,29 @@ class MainActivity : AppCompatActivity() {
         val title = field("Keperluan / nama hutang (contoh: Belanja sembako)")
         val amount = field("Nominal hutang (Rp)", InputType.TYPE_CLASS_NUMBER)
         formatRupiahInput(amount)
-        val due = field("Pilih tanggal jatuh tempo (opsional)")
-        due.isFocusable = false
-        due.isClickable = true
-        due.inputType = InputType.TYPE_NULL
+        // Tanggal jatuh tempo ditampilkan sebagai tombol kalender yang lebar,
+        // bukan EditText + dua tombol dalam satu baris yang membuat teks terpotong.
+        var dueDateValue = ""
         val dueRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        due.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         val chooseDue = com.google.android.material.button.MaterialButton(this).apply {
-            text = "Pilih tanggal"
-            textSize = 11f
+            text = "Pilih tanggal jatuh tempo"
+            textSize = 13f
+            isAllCaps = false
+            minWidth = 0
+            icon = ContextCompat.getDrawable(this@MainActivity, android.R.drawable.ic_menu_my_calendar)
+            iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+            iconPadding = dp(8)
+            layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                marginEnd = dp(8)
+            }
             setOnClickListener {
                 val now = Calendar.getInstance()
                 DatePickerDialog(this@MainActivity, { _, year, month, day ->
-                    due.setText(String.format(Locale("id", "ID"), "%02d/%02d/%04d", day, month + 1, year))
+                    dueDateValue = String.format(Locale("id", "ID"), "%02d/%02d/%04d", day, month + 1, year)
+                    text = dueDateValue
                 }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
                     datePicker.minDate = System.currentTimeMillis() - 1000L
                 }.show()
@@ -3016,10 +3023,15 @@ class MainActivity : AppCompatActivity() {
         }
         val clearDue = com.google.android.material.button.MaterialButton(this).apply {
             text = "Hapus"
-            textSize = 11f
-            setOnClickListener { due.setText("") }
+            textSize = 12f
+            isAllCaps = false
+            minWidth = 0
+            layoutParams = LinearLayout.LayoutParams(dp(88), dp(52))
+            setOnClickListener {
+                dueDateValue = ""
+                chooseDue.text = "Pilih tanggal jatuh tempo"
+            }
         }
-        dueRow.addView(due)
         dueRow.addView(chooseDue)
         dueRow.addView(clearDue)
         val note = field("Catatan tambahan (opsional)")
@@ -3058,7 +3070,7 @@ class MainActivity : AppCompatActivity() {
                         val customer = customers[customerSpinner.selectedItemPosition]
                         runCatching {
                             debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
-                                System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim(),
+                                System.currentTimeMillis(), dueDateValue, note.text.toString().trim(),
                                 facePhoto = debtEvidence[0], itemPhoto = debtEvidence[1], idPhoto = debtEvidence[2],
                                 customerPhone = customer.phone))
                         }.onSuccess { savedDebt ->
