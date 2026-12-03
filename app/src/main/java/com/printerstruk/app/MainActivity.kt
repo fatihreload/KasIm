@@ -2805,7 +2805,66 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Tiga bukti foto opsional. Foto diperkecil dan disimpan lokal di folder privat aplikasi. */
+    /** Satu foto profil pelanggan saja; bukti barang dan KTP hanya tersedia pada formulir hutang. */
+    private fun addCustomerFacePhotoControl(parent: LinearLayout, initialPath: String, onChanged: (String) -> Unit) {
+        var path = initialPath
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(12), 0, dp(8))
+        }
+        val preview = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_icon_soft)
+            setOnClickListener { if (path.isNotBlank()) showEvidencePhoto(path, "Foto pelanggan") }
+        }
+        val label = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(dp(10), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        fun refresh() {
+            val file = path.takeIf { it.isNotBlank() }?.let(::File)
+            if (file != null && file.exists()) {
+                preview.setPadding(0, 0, 0, 0)
+                preview.setImageURI(Uri.fromFile(file))
+                preview.scaleType = ImageView.ScaleType.CENTER_CROP
+                label.text = "Foto pelanggan\nFoto tersimpan"
+            } else {
+                preview.setImageResource(R.drawable.ic_evidence_face_3d)
+                preview.setPadding(dp(7), dp(7), dp(7), dp(7))
+                preview.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                label.text = "Foto pelanggan\nBelum ada foto (opsional)"
+            }
+        }
+        val button = com.google.android.material.button.MaterialButton(this).apply {
+            text = if (path.isBlank()) "Ambil foto" else "Ganti"
+            textSize = 11f
+            setOnClickListener {
+                chooseEvidenceSource(0, "Foto pelanggan") { newPath ->
+                    val previous = path
+                    if (previous.isNotBlank() && previous != newPath) runCatching { File(previous).delete() }
+                    path = newPath
+                    onChanged(path)
+                    refresh()
+                    this.text = if (path.isBlank()) "Ambil foto" else "Ganti"
+                }
+            }
+        }
+        refresh()
+        row.addView(preview)
+        row.addView(label)
+        row.addView(button)
+        parent.addView(TextView(this).apply {
+            text = "Foto profil pelanggan (opsional)"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        parent.addView(row)
+    }
+
+    /** Tiga bukti foto opsional khusus catatan hutang. Foto diperkecil dan disimpan lokal. */
     private fun addEvidencePhotoControls(parent: LinearLayout, paths: Array<String>, onChanged: (Int, String) -> Unit) {
         val heading = TextView(this).apply {
             text = "Bukti foto (semua opsional)"
@@ -2831,6 +2890,7 @@ class MainActivity : AppCompatActivity() {
             fun refreshPreview() {
                 val file = paths[index].takeIf { it.isNotBlank() }?.let(::File)
                 if (file != null && file.exists()) {
+                    preview.setPadding(0, 0, 0, 0)
                     preview.setImageURI(Uri.fromFile(file))
                     preview.scaleType = ImageView.ScaleType.CENTER_CROP
                 } else {
@@ -2929,16 +2989,17 @@ class MainActivity : AppCompatActivity() {
         formatRupiahInput(amount)
         val due = field("Tanggal jatuh tempo (opsional, contoh: 15/12/2026)")
         val note = field("Catatan tambahan (opsional)")
+        // Foto bukti khusus untuk catatan hutang ini; tidak mengambil foto barang/KTP dari profil pelanggan.
+        val debtEvidence = arrayOf("", "", "")
         wrap.addView(TextView(this).apply { text = "Pilih pelanggan"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(0, dp(8), 0, dp(4)) })
         wrap.addView(customerSpinner)
         listOf(title, amount, due, note).forEach { wrap.addView(it) }
-        wrap.addView(TextView(this).apply {
-            text = "Bukti foto (wajah, barang/struk, dan KTP) otomatis mengikuti data pelanggan yang dipilih. Ubah foto melalui menu Pelanggan."
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-            textSize = 12f
-            setPadding(0, dp(8), 0, dp(4))
-        })
-        MaterialAlertDialogBuilder(this).setTitle("Catat hutang baru").setView(wrap)
+        addEvidencePhotoControls(wrap, debtEvidence) { index, path -> debtEvidence[index] = path }
+        val debtFormScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(wrap)
+        }
+        MaterialAlertDialogBuilder(this).setTitle("Catat hutang baru").setView(debtFormScroll)
             .setNegativeButton("Batal", null)
             .setPositiveButton("Simpan hutang", null)
             .create().also { dialog ->
@@ -2952,7 +3013,7 @@ class MainActivity : AppCompatActivity() {
                         runCatching {
                             debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
                                 System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim(),
-                                facePhoto = customer.facePhoto, itemPhoto = customer.itemPhoto, idPhoto = customer.idPhoto))
+                                facePhoto = debtEvidence[0], itemPhoto = debtEvidence[1], idPhoto = debtEvidence[2]))
                         }.onSuccess { refreshDebts(); dialog.dismiss(); toast("Hutang berhasil dicatat") }
                             .onFailure { toast("Gagal menyimpan hutang: ${it.message}") }
                     }
@@ -2985,11 +3046,12 @@ class MainActivity : AppCompatActivity() {
             text = message; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(22), dp(8), dp(22), dp(12))
         })
-        val linkedCustomer = customers.firstOrNull { it.id == debt.customerId }
+        // Bukti hutang adalah foto yang disimpan pada catatan hutang itu sendiri.
+        // Foto profil pelanggan tetap terpisah dan hanya dipakai sebagai avatar daftar.
         val debtPhotos = listOf(
-            "Foto wajah" to (linkedCustomer?.facePhoto?.takeIf { it.isNotBlank() } ?: debt.facePhoto),
-            "Foto barang / struk" to (linkedCustomer?.itemPhoto?.takeIf { it.isNotBlank() } ?: debt.itemPhoto),
-            "Foto KTP" to (linkedCustomer?.idPhoto?.takeIf { it.isNotBlank() } ?: debt.idPhoto)
+            "Foto wajah" to debt.facePhoto,
+            "Foto barang / struk" to debt.itemPhoto,
+            "Foto KTP" to debt.idPhoto
         ).filter { it.second.isNotBlank() && File(it.second).exists() }
         if (debtPhotos.isNotEmpty()) {
             detailContent.addView(TextView(this).apply {
@@ -3246,9 +3308,9 @@ class MainActivity : AppCompatActivity() {
     /** Dialog tambah / ubah pelanggan. [onSaved] dipanggil setelah data tersimpan. */
     private fun showCustomerDialog(existing: Customer?, onSaved: ((Customer) -> Unit)? = null) {
         val cdb = DialogCustomerBinding.inflate(layoutInflater)
-        val evidence = arrayOf(existing?.facePhoto.orEmpty(), existing?.itemPhoto.orEmpty(), existing?.idPhoto.orEmpty())
+        var customerFacePhoto = existing?.facePhoto.orEmpty()
         val formContainer = (cdb.root as? android.widget.ScrollView)?.getChildAt(0) as? LinearLayout
-        if (formContainer != null) addEvidencePhotoControls(formContainer, evidence) { index, path -> evidence[index] = path }
+        if (formContainer != null) addCustomerFacePhotoControl(formContainer, customerFacePhoto) { path -> customerFacePhoto = path }
         if (existing != null) {
             cdb.inputCustomerName.setText(existing.name)
             cdb.inputCustomerPhone.setText(existing.phone)
@@ -3280,7 +3342,7 @@ class MainActivity : AppCompatActivity() {
                             phone = cdb.inputCustomerPhone.text?.toString()?.trim().orEmpty(),
                             address = cdb.inputCustomerAddress.text?.toString()?.trim().orEmpty(),
                             note = cdb.inputCustomerNote.text?.toString()?.trim().orEmpty(),
-                            facePhoto = evidence[0], itemPhoto = evidence[1], idPhoto = evidence[2]
+                            facePhoto = customerFacePhoto, itemPhoto = "", idPhoto = ""
                         )
                     )
                 } catch (e: Exception) {
