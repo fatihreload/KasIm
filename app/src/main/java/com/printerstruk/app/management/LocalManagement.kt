@@ -6,6 +6,7 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Pengeluaran toko tersimpan lokal. */
 data class Expense(val id: Long, val time: Long, val category: String, val note: String, val amount: Long)
@@ -59,6 +60,7 @@ class StockMovementStore(context: Context) {
 
 /** Backup ZIP lokal. Restore divalidasi dan diekstrak ke staging sebelum file aktif diganti. */
 object LocalBackup {
+    private val autoBackupRunning = AtomicBoolean(false)
     private const val MAX_ENTRIES = 5000
     private const val MAX_UNCOMPRESSED = 100L * 1024L * 1024L
 
@@ -77,6 +79,22 @@ object LocalBackup {
                 zip.putNextEntry(ZipEntry("backup.info")); zip.write("KasPin By Fatih backup v1".toByteArray()); zip.closeEntry()
             }
         } ?: error("Tidak dapat membuat file backup")
+    }
+
+    /**
+     * Menjalankan backup otomatis di thread latar agar perpindahan layar/tema
+     * tidak tertahan oleh proses kompresi file di main thread.
+     * Backup yang sedang berjalan tidak digandakan.
+     */
+    fun autoBackupAsync(context: Context) {
+        if (!autoBackupRunning.compareAndSet(false, true)) return
+        Thread({
+            try {
+                autoBackup(context.applicationContext)
+            } finally {
+                autoBackupRunning.set(false)
+            }
+        }, "kaspin-auto-backup").start()
     }
 
     fun autoBackup(context: Context) {

@@ -452,7 +452,9 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         saveReceiptSettings()
-        LocalBackup.autoBackup(this)
+        // Jangan kompres seluruh data aplikasi di main thread: ini membuat
+        // pergantian tema (yang memicu recreate Activity) terasa tertunda.
+        LocalBackup.autoBackupAsync(applicationContext)
     }
 
     override fun onDestroy() {
