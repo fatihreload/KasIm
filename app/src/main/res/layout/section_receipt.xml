@@ -262,7 +262,7 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Tombol cetak -->
+    <!-- Aksi transaksi: cetak struk, simpan PDF, atau catat sebagai cicilan -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -270,22 +270,33 @@
         android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnPreviewReceipt"
-            style="@style/Widget.Kasir.Button.Outlined"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:layout_weight="1"
-            android:minHeight="56dp"
-            android:text="Pratinjau" />
-
-        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPrintReceipt"
             style="@style/Widget.Kasir.Button.Big"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1.4"
-            android:text="Transaksi" />
+            android:layout_height="56dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="Cetak Struk"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSaveSale"
+            style="@style/Widget.Kasir.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="Simpan PDF"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnInstallmentSale"
+            style="@style/Widget.Kasir.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:text="Cicilan"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <TextView
@@ -297,37 +308,11 @@
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:visibility="gone" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSaveSale"
-            style="@style/Widget.Kasir.Button.Outlined"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_marginEnd="8dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Simpan PDF" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnClearItems"
-            style="@style/Widget.Kasir.Button.Outlined"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Transaksi baru" />
-    </LinearLayout>
-
     <TextView
         style="@style/HintText"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         android:gravity="center"
-        android:text="Simpan PDF akan menyimpan transaksi ke Riwayat, lalu membuka pilihan berbagi (misalnya WhatsApp)." />
+        android:text="Transaksi tersimpan otomatis setelah struk dicetak atau PDF disimpan. Gunakan Cicilan untuk pembayaran sebagian atau hutang penuh." />
 
     <!-- Info toko -->
     <com.google.android.material.card.MaterialCardView

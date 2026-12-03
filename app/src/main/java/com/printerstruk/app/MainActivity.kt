@@ -2110,8 +2110,8 @@ class MainActivity : AppCompatActivity() {
         }
         r.checkPrintQr.setOnCheckedChangeListener { _, checked -> r.layoutReceiptQr.isVisible = checked }
 
-        r.btnPreviewReceipt.setOnClickListener { showReceiptPreview() }
         r.btnPrintReceipt.setOnClickListener { printReceipt() }
+        r.btnInstallmentSale.setOnClickListener { showInstallmentSaleDialog() }
         r.btnSaveSale.setOnClickListener {
             val data = buildReceiptData()
             if (validateReceipt(data)) {
@@ -2123,22 +2123,6 @@ class MainActivity : AppCompatActivity() {
                     saveReceiptPdfLauncher.launch(pendingReceiptPdfName)
                 }
             }
-        }
-        r.btnClearItems.setOnClickListener {
-            if (items.isEmpty()) {
-                r.inputPaid.setText("")
-                return@setOnClickListener
-            }
-            if (isCartSaved()) {
-                startNewTransaction()
-                return@setOnClickListener
-            }
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Mulai transaksi baru?")
-                .setMessage("Daftar barang ini belum dicetak / disimpan ke Riwayat. Kosongkan saja?")
-                .setPositiveButton("Kosongkan") { _, _ -> startNewTransaction() }
-                .setNegativeButton("Batal", null)
-                .show()
         }
         r.btnRemoveLogo.setOnClickListener {
             ImageUtils.deleteLogo(this)
@@ -3125,6 +3109,148 @@ class MainActivity : AppCompatActivity() {
                             toast(if (savedDebt.dueDate.isBlank()) "Hutang berhasil dicatat" else "Hutang tersimpan. Pengingat jatuh tempo diaktifkan")
                         }
                             .onFailure { toast("Gagal menyimpan hutang: ${it.message}") }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    /** Menyimpan transaksi penjualan sekaligus membuat piutang dari sisa pembayaran. */
+    private fun showInstallmentSaleDialog() {
+        val data = buildReceiptData()
+        if (!validateReceipt(data)) return
+        val total = data.items.sumOf { it.subtotal }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), 0)
+        }
+        val search = EditText(this).apply {
+            hint = "Cari nama / nomor HP pelanggan (opsional)"
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
+        val spinner = Spinner(this)
+        val options = mutableListOf<com.printerstruk.app.customer.Customer?>().apply {
+            add(null)
+            addAll(customers)
+        }
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            options.map { c -> if (c == null) "Pelanggan umum / tanpa nama" else "${c.name}${if (c.phone.isNotBlank()) " • ${c.phone}" else ""}" })
+        spinner.adapter = adapter
+        var visible = options.toList()
+        var selectedId = currentCustomer?.id ?: 0L
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                selectedId = visible.getOrNull(position)?.id ?: 0L
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        search.doAfterTextChanged { value ->
+            val q = value?.toString()?.trim().orEmpty()
+            val matches = customers.filter { it.name.contains(q, true) || it.phone.contains(q, true) }
+            visible = listOf(null) + matches
+            adapter.clear()
+            adapter.addAll(visible.map { c -> if (c == null) "Pelanggan umum / tanpa nama" else "${c.name}${if (c.phone.isNotBlank()) " • ${c.phone}" else ""}" })
+            adapter.notifyDataSetChanged()
+            val index = visible.indexOfFirst { (it?.id ?: 0L) == selectedId }
+            spinner.setSelection(if (index >= 0) index else 0)
+            if (index < 0) selectedId = 0L
+        }
+        fun input(hintText: String, type: Int = InputType.TYPE_CLASS_TEXT) = EditText(this).apply {
+            hint = hintText
+            inputType = type
+            setSingleLine(true)
+        }
+        val paid = input("Pembayaran awal (Rp) — boleh 0", InputType.TYPE_CLASS_NUMBER)
+        paid.setText("0")
+        formatRupiahInput(paid)
+        var dueDate = ""
+        val due = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Pilih tanggal jatuh tempo (opsional)"
+            isAllCaps = false
+            setOnClickListener {
+                val now = Calendar.getInstance()
+                DatePickerDialog(this@MainActivity, { _, year, month, day ->
+                    dueDate = String.format(Locale("id", "ID"), "%02d/%02d/%04d", day, month + 1, year)
+                    text = dueDate
+                }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply {
+                    datePicker.minDate = System.currentTimeMillis() - 1000L
+                }.show()
+            }
+        }
+        val note = input("Catatan hutang (opsional)")
+        wrap.addView(TextView(this).apply { text = "Total belanja: ${money(total)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); textSize = 16f; setPadding(0, dp(4), 0, dp(8)) })
+        wrap.addView(TextView(this).apply { text = "Pelanggan (opsional)"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)) })
+        wrap.addView(search)
+        wrap.addView(spinner)
+        wrap.addView(paid)
+        wrap.addView(TextView(this).apply { text = "Sisa hutang: ${money(total)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary)); setPadding(0, dp(4), 0, dp(4)) })
+        paid.doAfterTextChanged {
+            val amount = parseNumber(paid.text?.toString()) ?: 0L
+            wrap.getChildAt(5).let { (it as? TextView)?.text = "Sisa hutang: ${money((total - amount).coerceAtLeast(0L))}" }
+        }
+        wrap.addView(due)
+        wrap.addView(note)
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(wrap) }
+        MaterialAlertDialogBuilder(this).setTitle("Catat transaksi sebagai cicilan")
+            .setView(scroll).setNegativeButton("Batal", null).setPositiveButton("Simpan cicilan", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val firstPayment = parseNumber(paid.text?.toString()) ?: 0L
+                        if (firstPayment < 0L || firstPayment > total) {
+                            toast("Pembayaran awal tidak boleh melebihi total belanja ${money(total)}")
+                            return@setOnClickListener
+                        }
+                        val customer = customers.firstOrNull { it.id == selectedId }
+                        if (selectedId > 0L && customer == null) {
+                            toast("Pelanggan yang dipilih tidak ditemukan")
+                            return@setOnClickListener
+                        }
+                        if (isCartSaved()) {
+                            toast("Transaksi ini sudah tersimpan. Mulai transaksi berikutnya sebelum mencatat cicilan lain.")
+                            return@setOnClickListener
+                        }
+                        dialog.dismiss()
+                        // Pastikan pelanggan yang dipilih pada dialog cicilan juga tersimpan
+                        // pada Riwayat transaksi, bukan hanya pada catatan hutang.
+                        currentCustomer = customer
+                        updateCustomerUi()
+                        guardSavedSaleChange {
+                            recordSale(data, printed = false) {
+                                runCatching {
+                                    val debtTitle = "Pembelian ${data.receiptNo}"
+                                    val savedDebt = debtStore.add(Debt(
+                                        0L, customer?.id ?: 0L,
+                                        customer?.name ?: "Pelanggan umum",
+                                        debtTitle, total, System.currentTimeMillis(), dueDate,
+                                        note.text?.toString()?.trim().orEmpty(),
+                                        customerPhone = customer?.phone.orEmpty()
+                                    ))
+                                    val finalDebt = if (firstPayment > 0L) debtStore.addPayment(savedDebt.id, firstPayment, "Pembayaran awal transaksi ${data.receiptNo}") ?: savedDebt else savedDebt
+                                    finalDebt
+                                }.onSuccess { debt ->
+                                    reportDebtTelegram("🧾 HUTANG BARU DARI TRANSAKSI CICILAN", debt,
+                                        "Transaksi ${data.receiptNo} berhasil dicatat. Pembayaran awal: ${money(firstPayment)}. Sisa hutang: ${money(debt.remaining)}.")
+                                    if (debt.dueDate.isNotBlank()) DebtReminderScheduler.schedule(this@MainActivity, debt)
+                                    refreshDebts()
+                                    startNewTransaction()
+                                    val choices = arrayOf("Cetak struk belanja", "Cetak bukti hutang", "Cetak keduanya", "Nanti saja")
+                                    MaterialAlertDialogBuilder(this@MainActivity)
+                                        .setTitle("Cicilan berhasil disimpan")
+                                        .setMessage("Total: ${money(total)}\nDibayar: ${money(firstPayment)}\nSisa hutang: ${money(debt.remaining)}")
+                                        .setItems(choices) { _, which ->
+                                            when (which) {
+                                                0 -> sendReceipt(data)
+                                                1 -> printDebtReceipt(debt, DebtReceiptKind.DEBT)
+                                                2 -> { sendReceipt(data); printDebtReceipt(debt, DebtReceiptKind.DEBT) }
+                                            }
+                                        }.show()
+                                }.onFailure { error ->
+                                    toast("Penjualan tersimpan, tetapi catatan hutang gagal dibuat: ${error.message}. Segera catat hutang secara manual.")
+                                }
+                            }
+                        }
                     }
                 }
                 dialog.show()
