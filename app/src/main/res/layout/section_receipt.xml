@@ -277,7 +277,14 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:text="Cetak Struk"
-            android:textSize="12sp" app:icon="@drawable/ic_print" app:iconGravity="textStart" app:iconPadding="8dp" />
+            android:textSize="12sp" app:icon="@drawable/ic_print"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="56dp"
+            android:gravity="center"
+            app:iconGravity="textStart"
+            app:iconSize="18dp"
+            app:iconPadding="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveSale"
@@ -287,7 +294,14 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:text="Simpan PDF"
-            android:textSize="12sp" app:icon="@drawable/ic_pdf" app:iconGravity="textStart" app:iconPadding="8dp" />
+            android:textSize="12sp" app:icon="@drawable/ic_pdf"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="56dp"
+            android:gravity="center"
+            app:iconGravity="textStart"
+            app:iconSize="18dp"
+            app:iconPadding="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnInstallmentSale"
@@ -296,7 +310,14 @@
             android:layout_height="56dp"
             android:layout_weight="1"
             android:text="Cicilan"
-            android:textSize="12sp" app:icon="@drawable/ic_wallet" app:iconGravity="textStart" app:iconPadding="8dp" />
+            android:textSize="12sp" app:icon="@drawable/ic_wallet"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="56dp"
+            android:gravity="center"
+            app:iconGravity="textStart"
+            app:iconSize="18dp"
+            app:iconPadding="4dp" />
     </LinearLayout>
 
     <TextView
