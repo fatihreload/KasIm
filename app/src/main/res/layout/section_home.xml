@@ -302,7 +302,7 @@
                 android:id="@+id/tileReceipt"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_receipt" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_transaction" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Buat Struk" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -310,7 +310,7 @@
                 android:id="@+id/tileProducts"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_box" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_product" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Produk" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -318,7 +318,7 @@
                 android:id="@+id/tileCustomers"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_customer" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_customer" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Pelanggan" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -326,7 +326,7 @@
                 android:id="@+id/tileDebts"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_customer" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_debt" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Hutang" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -342,7 +342,7 @@
                 android:id="@+id/tilePurchaseScan"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_receipt" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_scan" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Scan Struk Pembelian" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -350,7 +350,7 @@
                 android:id="@+id/tileArchive"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_history" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_history" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Arsip" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -358,7 +358,7 @@
                 android:id="@+id/tileBackup"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_web" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_backup" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Backup &amp; Restore" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -366,7 +366,7 @@
                 android:id="@+id/tileReport"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_report" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_report" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Laporan" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -382,7 +382,7 @@
                 android:id="@+id/tileHistory"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_history" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_history" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Riwayat" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -390,7 +390,7 @@
                 android:id="@+id/tileText"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_text" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_print" />
                     <TextView style="@style/HomeTileCompactLabel" android:text="Cetak Teks" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
