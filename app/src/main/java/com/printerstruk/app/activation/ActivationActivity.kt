@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.printerstruk.app.MainActivity
@@ -20,7 +21,7 @@ import com.printerstruk.app.MainActivity
 class ActivationActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (LicenseManager.isActivated(this)) { openApp(); return }
+        if (LicenseManager.hasAccess(this)) { openApp(); return }
         val pad = (22 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -38,6 +39,32 @@ class ActivationActivity : Activity() {
             LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(text("Aktivasi Lisensi Lifetime", 18f, Color.DKGRAY, true))
         root.addView(text("Aktivasi hanya berlaku untuk perangkat ini.", 14f, Color.GRAY))
+
+        val trialInfo = if (LicenseManager.hasStartedTrial(this)) {
+            "Masa uji coba 5 menit sudah digunakan atau telah berakhir. Silakan aktivasi untuk melanjutkan."
+        } else {
+            "Coba semua fitur gratis selama 5 menit. Waktu dimulai saat tombol ditekan dan hanya tersedia satu kali pada perangkat ini."
+        }
+        root.addView(text(trialInfo, 14f, Color.rgb(75, 85, 105)))
+        val trialButton = Button(this).apply {
+            text = if (LicenseManager.hasStartedTrial(this@ActivationActivity)) "TRIAL SUDAH DIGUNAKAN" else "COBA GRATIS 5 MENIT"
+            isAllCaps = false
+            isEnabled = !LicenseManager.hasStartedTrial(this@ActivationActivity)
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(25, 145, 90))
+            setOnClickListener {
+                if (LicenseManager.startTrial(this@ActivationActivity)) {
+                    Toast.makeText(this@ActivationActivity, "Trial 5 menit dimulai", Toast.LENGTH_SHORT).show()
+                    openApp()
+                } else {
+                    Toast.makeText(this@ActivationActivity, "Trial sudah pernah digunakan atau tidak dapat dimulai.", Toast.LENGTH_LONG).show()
+                    recreate()
+                }
+            }
+        }
+        root.addView(trialButton, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = (14 * resources.displayMetrics.density).toInt()
+        })
         val id = LicenseManager.deviceId(this)
         root.addView(text("ID PERANGKAT", 12f, Color.GRAY, true))
         root.addView(text(id, 16f, Color.rgb(20, 65, 120), true))
@@ -87,7 +114,10 @@ class ActivationActivity : Activity() {
         }
         root.addView(activate, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(text("Hubungi penjual untuk mendapatkan kode aktivasi.", 13f, Color.GRAY))
-        setContentView(root)
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(root, ViewGroup.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT))
+        })
     }
 
     private fun openApp() {

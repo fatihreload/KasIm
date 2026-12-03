@@ -1,0 +1,12 @@
+FITUR TRIAL 5 MENIT (PENGUJIAN AWAL)
+
+- Trial dimulai hanya saat pengguna menekan tombol COBA GRATIS 5 MENIT.
+- Durasi pengujian diatur di LicenseManager.kt melalui TRIAL_DURATION_MS.
+- Trial hanya dapat dimulai sekali berdasarkan data lokal aplikasi.
+- Menutup dan membuka kembali aplikasi tidak mengulang waktu trial.
+- MainActivity memeriksa masa trial saat kembali ke foreground dan secara berkala saat aktif.
+- Setelah habis, pengguna diarahkan kembali ke halaman aktivasi.
+- Untuk mengubah menjadi 3 hari, ganti nilai TRIAL_DURATION_MS menjadi 3L * 24L * 60L * 60L * 1000L.
+
+Catatan keamanan:
+Trial tahap ini disimpan secara lokal di SharedPreferences. Ini cukup untuk uji fungsi, tetapi belum tahan terhadap penghapusan data aplikasi, instal ulang, atau manipulasi perangkat/jam secara sengaja. Untuk rilis komersial, validasi trial sebaiknya dipindahkan ke server atau memakai mekanisme lisensi server-side.

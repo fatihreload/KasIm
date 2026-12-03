@@ -149,6 +149,20 @@ import java.util.TimeZone
 
 class MainActivity : AppCompatActivity() {
 
+    // Pemeriksaan berkala agar sesi trial berakhir tepat waktu meskipun aplikasi tetap terbuka.
+    private val trialExpiryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val trialExpiryCheck = object : Runnable {
+        override fun run() {
+            if (!isFinishing && !LicenseManager.isActivated(this@MainActivity) &&
+                !LicenseManager.isTrialActive(this@MainActivity)) {
+                startActivity(Intent(this@MainActivity, ActivationActivity::class.java))
+                finish()
+                return
+            }
+            if (!isFinishing) trialExpiryHandler.postDelayed(this, 1000L)
+        }
+    }
+
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Prefs
 
@@ -373,7 +387,7 @@ class MainActivity : AppCompatActivity() {
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         })
         super.onCreate(savedInstanceState)
-        if (!LicenseManager.isActivated(this)) {
+        if (!LicenseManager.hasAccess(this)) {
             startActivity(Intent(this, ActivationActivity::class.java))
             finish()
             return
@@ -432,6 +446,13 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!LicenseManager.isActivated(this) && !LicenseManager.isTrialActive(this)) {
+            startActivity(Intent(this, ActivationActivity::class.java))
+            finish()
+            return
+        }
+        trialExpiryHandler.removeCallbacks(trialExpiryCheck)
+        trialExpiryHandler.postDelayed(trialExpiryCheck, 1000L)
         // Memperbarui daftar setelah pengguna memasangkan printer baru di pengaturan.
         val adapter = bluetoothAdapter
         if (adapter != null && hasBluetoothPermission() && adapter.isEnabled && !busy) {
@@ -451,6 +472,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        trialExpiryHandler.removeCallbacks(trialExpiryCheck)
         saveReceiptSettings()
         // Jangan kompres seluruh data aplikasi di main thread: ini membuat
         // pergantian tema (yang memicu recreate Activity) terasa tertunda.
@@ -458,6 +480,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        trialExpiryHandler.removeCallbacks(trialExpiryCheck)
         super.onDestroy()
         if (TelegramReporter.onChanged === telegramListener) TelegramReporter.onChanged = null
         if (isFinishing) PrinterConnection.disconnect()
