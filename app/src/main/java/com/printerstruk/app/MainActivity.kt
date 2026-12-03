@@ -1936,7 +1936,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage("Backup otomatis tersimpan di penyimpanan privat aplikasi. Buat file backup manual dan simpan di luar HP agar bisa dipulihkan jika HP rusak atau hilang.")
             .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasPin-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
             .setNeutralButton("Upload / Restore") { _, _ -> restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
-            .setNegativeButton("Tutup", null).show()
+            .showWithTopClose()
     }
 
     /** Pindah ke salah satu menu bawah (Beranda, Transaksi, Produk, Lainnya). */
@@ -4908,10 +4908,11 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         })
         titleBar.addView(ImageView(this@MainActivity).apply {
-            setImageResource(android.R.drawable.ic_menu_close_clear_cancel)
+            setImageResource(R.drawable.ic_close_3d)
             contentDescription = "Tutup"
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             setOnClickListener { dismiss() }
         })
         setCustomTitle(titleBar)
