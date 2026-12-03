@@ -46,6 +46,15 @@ class DebtStore(context: Context) {
         list.add(saved); write(list); saved
     }
 
+    fun deletePaid(debtId: Long): Boolean = synchronized(lock) {
+        val list = all().toMutableList()
+        val index = list.indexOfFirst { it.id == debtId }
+        if (index < 0 || !list[index].isPaid) return@synchronized false
+        list.removeAt(index)
+        write(list)
+        true
+    }
+
     fun addPayment(debtId: Long, amount: Long, note: String = ""): Debt? = synchronized(lock) {
         val list = all().toMutableList()
         val i = list.indexOfFirst { it.id == debtId }

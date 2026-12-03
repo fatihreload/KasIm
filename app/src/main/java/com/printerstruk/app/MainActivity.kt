@@ -2054,6 +2054,8 @@ class MainActivity : AppCompatActivity() {
         r.checkPrintLogo.isChecked = prefs.printLogo
         r.checkPrintQr.isChecked = prefs.printQr
         r.layoutReceiptQr.isVisible = prefs.printQr
+        formatRupiahInput(r.inputItemPrice)
+        formatRupiahInput(r.inputPaid)
 
         r.btnPickCustomer.setOnClickListener { showCustomerPicker() }
         r.btnClearCustomer.setOnClickListener { setCurrentCustomer(null) }
@@ -2484,6 +2486,8 @@ class MainActivity : AppCompatActivity() {
         onSaved: ((Product) -> Unit)? = null
     ) {
         val pdb = DialogProductBinding.inflate(layoutInflater)
+        formatRupiahInput(pdb.inputProductPrice)
+        formatRupiahInput(pdb.inputProductCost)
         if (existing != null) {
             pdb.inputProductName.setText(existing.name)
             pdb.inputProductPrice.setText(existing.price.toString())
@@ -2693,6 +2697,26 @@ class MainActivity : AppCompatActivity() {
 
     private fun money(value: Long): String = "Rp ${ReceiptFormatter.rupiah(value)}"
 
+    /** Menampilkan nominal langsung dalam format Rupiah, misalnya Rp 100.000. */
+    private fun formatRupiahInput(editText: EditText) {
+        var changing = false
+        editText.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(editable: android.text.Editable?) {
+                if (changing) return
+                val digits = editable?.toString()?.filter { it.isDigit() }?.take(15).orEmpty()
+                val formatted = if (digits.isEmpty()) "" else "Rp ${ReceiptFormatter.rupiah(digits.toLongOrNull() ?: 0L)}"
+                if (editable?.toString() != formatted) {
+                    changing = true
+                    editText.setText(formatted)
+                    editText.setSelection(formatted.length)
+                    changing = false
+                }
+            }
+        })
+    }
+
     private fun renderDebts() {
         val d = binding.sectionDebts
         if (!::debtStore.isInitialized) return
@@ -2753,7 +2777,8 @@ class MainActivity : AppCompatActivity() {
             this.hint = hint; inputType = type; setSingleLine(type != InputType.TYPE_CLASS_TEXT)
         }
         val title = field("Keperluan / nama hutang (contoh: Belanja sembako)")
-        val amount = field("Total hutang (Rp)", InputType.TYPE_CLASS_NUMBER)
+        val amount = field("Nominal hutang (Rp)", InputType.TYPE_CLASS_NUMBER)
+        formatRupiahInput(amount)
         val due = field("Tanggal jatuh tempo (opsional, contoh: 15/12/2026)")
         val note = field("Catatan tambahan (opsional)")
         wrap.addView(TextView(this).apply { text = "Pilih pelanggan"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(0, dp(8), 0, dp(4)) })
@@ -2807,12 +2832,29 @@ class MainActivity : AppCompatActivity() {
         val builder = MaterialAlertDialogBuilder(this).setTitle("Detail hutang").setView(scroll).setNegativeButton("Tutup", null)
         if (!debt.isPaid) {
             builder.setNeutralButton("Catat angsuran", null).setPositiveButton("Lunasi", null)
+        } else {
+            builder.setPositiveButton("Hapus catatan", null)
         }
         builder.create().also { dialog ->
             dialog.setOnShowListener {
                 if (!debt.isPaid) {
                     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, false) }
                     dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, true) }
+                } else {
+                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle("Hapus catatan hutang lunas?")
+                            .setMessage("Catatan ${debt.customerName} sebesar ${money(debt.principal)} beserta riwayat pembayarannya akan dihapus. Tindakan ini tidak bisa dibatalkan dan memerlukan PIN pemilik.")
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Lanjut dengan PIN") { _, _ ->
+                                requireOwnerPin("Masukkan PIN pemilik untuk menghapus catatan hutang yang sudah lunas.") {
+                                    val deleted = runCatching { debtStore.deletePaid(debt.id) }.getOrDefault(false)
+                                    if (deleted) { refreshDebts(); toast("Catatan hutang lunas berhasil dihapus") }
+                                    else toast("Catatan tidak dapat dihapus. Pastikan statusnya sudah lunas.")
+                                }
+                            }.show()
+                        dialog.dismiss()
+                    }
                 }
             }
             dialog.show()
@@ -2825,9 +2867,10 @@ class MainActivity : AppCompatActivity() {
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
         val amount = EditText(this).apply {
             hint = "Nominal pembayaran (Rp)"; inputType = InputType.TYPE_CLASS_NUMBER
-            setText(if (settle) debt.remaining.toString() else "")
-            isEnabled = !settle
         }
+        formatRupiahInput(amount)
+        amount.setText(if (settle) money(debt.remaining) else "")
+        amount.isEnabled = !settle
         val note = EditText(this).apply { hint = "Catatan pembayaran (opsional)" }
         wrap.addView(TextView(this).apply {
             text = "Sisa hutang: ${money(debt.remaining)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
