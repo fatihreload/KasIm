@@ -34,6 +34,7 @@ import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -62,6 +63,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.datepicker.MaterialDatePicker
+import com.google.android.material.card.MaterialCardView
 import com.printerstruk.app.IconAlertDialogBuilder as MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.mlkit.vision.common.InputImage
@@ -842,6 +844,7 @@ class MainActivity : AppCompatActivity() {
         h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
         setupDayNightToggle()
         applyNeonHomeTiles()
+        removeNightModeShadows()
         // Lainnya
         val m = binding.sectionMore
         m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
@@ -881,6 +884,26 @@ class MainActivity : AppCompatActivity() {
      * untuk kartu lain datang dari tema malam (values-night/themes.xml).
      * Bayangan berwarna butuh Android 9+; di versi lama hanya garis tepi neon yang tampil.
      */
+    /** Mode malam tetap mempertahankan garis neon, tetapi seluruh glow/bayangan dimatikan. */
+    private fun removeNightModeShadows() {
+        if (!isNightModeActive()) return
+
+        fun clearShadows(view: View) {
+            view.elevation = 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                view.outlineSpotShadowColor = 0x00000000
+                view.outlineAmbientShadowColor = 0x00000000
+            }
+            if (view is TextView) view.setShadowLayer(0f, 0f, 0f, 0x00000000)
+            if (view is MaterialCardView) view.cardElevation = 0f
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) clearShadows(view.getChildAt(index))
+            }
+        }
+
+        clearShadows(binding.root)
+    }
+
     private fun applyNeonHomeTiles() {
         if (!isNightModeActive()) return
         val h = binding.sectionHome
