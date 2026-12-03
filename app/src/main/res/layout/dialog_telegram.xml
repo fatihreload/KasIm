@@ -47,7 +47,7 @@
             android:id="@+id/btnTelegramConnect"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Hubungkan" />
+            android:text="Hubungkan" app:icon="@drawable/ic_send" app:iconGravity="textStart" app:iconPadding="8dp" />
 
         <TextView
             android:id="@+id/txtTelegramChat"
@@ -70,6 +70,6 @@
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Kirim pesan tes" />
+            android:text="Kirim pesan tes" app:icon="@drawable/ic_check" app:iconGravity="textStart" app:iconPadding="8dp" />
     </LinearLayout>
 </ScrollView>

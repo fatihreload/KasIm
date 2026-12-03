@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -37,14 +37,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Buka pengaturan cetak" />
+                android:text="Buka pengaturan cetak" app:icon="@drawable/ic_settings" app:iconGravity="textStart" app:iconPadding="8dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTestSystemPrint"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Coba cetak lewat menu Cetak" />
+                android:text="Coba cetak lewat menu Cetak" app:icon="@drawable/ic_print" app:iconGravity="textStart" app:iconPadding="8dp" />
 
             <TextView
                 android:layout_width="match_parent"

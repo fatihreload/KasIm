@@ -41,7 +41,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Pilih" />
+                    android:text="Pilih" app:icon="@drawable/ic_person" app:iconGravity="textStart" app:iconPadding="8dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnClearCustomer"
@@ -49,7 +49,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Hapus"
-                    android:visibility="gone" />
+                    android:visibility="gone" app:icon="@drawable/ic_close" app:iconGravity="textStart" app:iconPadding="8dp" />
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -195,7 +195,7 @@
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="+ Tambah barang manual" />
+                android:text="+ Tambah barang manual" app:icon="@drawable/ic_add" app:iconGravity="textStart" app:iconPadding="8dp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -277,7 +277,7 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:text="Cetak Struk"
-            android:textSize="12sp" />
+            android:textSize="12sp" app:icon="@drawable/ic_print" app:iconGravity="textStart" app:iconPadding="8dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveSale"
@@ -287,7 +287,7 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:text="Simpan PDF"
-            android:textSize="12sp" />
+            android:textSize="12sp" app:icon="@drawable/ic_pdf" app:iconGravity="textStart" app:iconPadding="8dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnInstallmentSale"
@@ -296,7 +296,7 @@
             android:layout_height="56dp"
             android:layout_weight="1"
             android:text="Cicilan"
-            android:textSize="12sp" />
+            android:textSize="12sp" app:icon="@drawable/ic_wallet" app:iconGravity="textStart" app:iconPadding="8dp" />
     </LinearLayout>
 
     <TextView
@@ -409,7 +409,7 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Hapus logo" />
+                    android:text="Hapus logo" app:icon="@drawable/ic_delete" app:iconGravity="textStart" app:iconPadding="8dp" />
             </LinearLayout>
 
             <TextView
