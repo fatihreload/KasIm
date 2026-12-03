@@ -1,0 +1,8 @@
+FITUR CETAK STRUK HUTANG
+
+Di halaman Detail Hutang tersedia:
+1. Cetak bukti hutang: mencetak data awal hutang, pelanggan, nomor HP, tanggal dibuat, jatuh tempo, total hutang, total pembayaran, sisa, dan status.
+2. Cetak angsuran: jika sudah ada pembayaran, pengguna dapat memilih salah satu transaksi angsuran untuk dicetak. Struk berisi waktu dan nominal angsuran, catatan pembayaran, total hutang, total dibayar, sisa, dan status.
+3. Cetak bukti lunas: hanya tampil jika hutang sudah lunas. Struk berisi tanggal pelunasan, total hutang, total dibayar, sisa, dan status lunas.
+
+Semua struk dikirim melalui mekanisme printer Bluetooth thermal yang sama dengan struk transaksi dan mengikuti ukuran kertas yang dipilih di Pengaturan Printer.
