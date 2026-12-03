@@ -3176,6 +3176,33 @@ class MainActivity : AppCompatActivity() {
                 detailContent.addView(row)
             }
         }
+        // Pilihan cetak bukti hutang, setiap angsuran, dan bukti pelunasan.
+        detailContent.addView(TextView(this).apply {
+            text = "Cetak bukti"; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(dp(22), dp(12), dp(22), dp(6))
+        })
+        val printButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), 0, dp(22), dp(12))
+        }
+        fun addDebtPrintButton(label: String, onClick: () -> Unit) {
+            val button = com.google.android.material.button.MaterialButton(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener { onClick() }
+            }
+            printButtons.addView(button, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(6) })
+        }
+        addDebtPrintButton("Cetak bukti hutang") { printDebtReceipt(debt, DebtReceiptKind.DEBT) }
+        if (debt.payments.isNotEmpty()) {
+            addDebtPrintButton("Cetak angsuran") { showDebtInstallmentPicker(debt) }
+        }
+        if (debt.isPaid) {
+            addDebtPrintButton("Cetak bukti lunas") { printDebtReceipt(debt, DebtReceiptKind.SETTLEMENT) }
+        }
+        detailContent.addView(printButtons)
+
         scroll.addView(detailContent)
         val builder = MaterialAlertDialogBuilder(this).setTitle("Detail hutang").setView(scroll).setNegativeButton("Tutup", null)
         if (!debt.isPaid) {
@@ -3206,6 +3233,84 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             dialog.show()
+        }
+    }
+
+
+    private enum class DebtReceiptKind { DEBT, INSTALLMENT, SETTLEMENT }
+
+    /** Memilih pembayaran tertentu agar struk angsuran mencantumkan transaksi yang tepat. */
+    private fun showDebtInstallmentPicker(debt: Debt) {
+        if (debt.payments.isEmpty()) { toast("Belum ada angsuran untuk dicetak"); return }
+        val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        val labels = debt.payments.sortedByDescending { it.time }.mapIndexed { index, payment ->
+            "${dateFmt.format(Date(payment.time))}  •  ${money(payment.amount)}" +
+                if (payment.note.isNotBlank()) "\n${payment.note}" else ""
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pilih angsuran untuk dicetak")
+            .setItems(labels) { _, which ->
+                val selected = debt.payments.sortedByDescending { it.time }.getOrNull(which) ?: return@setItems
+                printDebtReceipt(debt, DebtReceiptKind.INSTALLMENT, selected)
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    /** Membuat struk hutang/pembayaran melalui printer thermal yang sedang dipilih. */
+    private fun printDebtReceipt(debt: Debt, kind: DebtReceiptKind, payment: com.printerstruk.app.debt.DebtPayment? = null) {
+        val paperForJob = paper
+        val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        val created = dateFmt.format(Date(debt.createdAt))
+        val phone = debt.customerPhone.ifBlank { customers.firstOrNull { it.id == debt.customerId }?.phone.orEmpty() }
+        val title = when (kind) {
+            DebtReceiptKind.DEBT -> "BUKTI HUTANG"
+            DebtReceiptKind.INSTALLMENT -> "BUKTI PEMBAYARAN ANGSURAN"
+            DebtReceiptKind.SETTLEMENT -> "BUKTI PELUNASAN HUTANG"
+        }
+        val receiptText = buildString {
+            appendLine("          $title")
+            appendLine("================================")
+            appendLine("No. Hutang : ${debt.id}")
+            appendLine("Pelanggan  : ${debt.customerName}")
+            if (phone.isNotBlank()) appendLine("No. HP     : $phone")
+            appendLine("Keperluan  : ${debt.title}")
+            appendLine("Dibuat     : $created")
+            if (debt.dueDate.isNotBlank()) appendLine("Jatuh tempo: ${debt.dueDate}")
+            appendLine("--------------------------------")
+            when (kind) {
+                DebtReceiptKind.DEBT -> {
+                    appendLine("TOTAL HUTANG : ${money(debt.principal)}")
+                    appendLine("Terbayar     : ${money(debt.paid)}")
+                    appendLine("Sisa         : ${money(debt.remaining)}")
+                    appendLine("Status       : ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}")
+                }
+                DebtReceiptKind.INSTALLMENT -> {
+                    val p = payment ?: run { toast("Data angsuran tidak ditemukan"); return }
+                    appendLine("Waktu bayar  : ${dateFmt.format(Date(p.time))}")
+                    appendLine("Pembayaran   : ${money(p.amount)}")
+                    if (p.note.isNotBlank()) appendLine("Catatan      : ${p.note}")
+                    appendLine("Total hutang : ${money(debt.principal)}")
+                    appendLine("Total dibayar: ${money(debt.paid)}")
+                    appendLine("Sisa hutang  : ${money(debt.remaining)}")
+                    appendLine("Status       : ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}")
+                }
+                DebtReceiptKind.SETTLEMENT -> {
+                    val lastPayment = debt.payments.maxByOrNull { it.time }
+                    if (lastPayment != null) appendLine("Dilunasi     : ${dateFmt.format(Date(lastPayment.time))}")
+                    appendLine("Total hutang : ${money(debt.principal)}")
+                    appendLine("Total dibayar: ${money(debt.paid)}")
+                    appendLine("Sisa hutang  : ${money(debt.remaining)}")
+                    appendLine("Status       : LUNAS")
+                }
+            }
+            if (debt.note.isNotBlank()) appendLine("Catatan: ${debt.note}")
+            appendLine("================================")
+            appendLine("Terima kasih")
+            appendLine("Simpan struk ini sebagai bukti.")
+        }
+        printJob(title.lowercase().replaceFirstChar { it.uppercase() }) {
+            PrintJobs.text(receiptText, Align.LEFT, TextSize.NORMAL, false, paperForJob)
         }
     }
 
