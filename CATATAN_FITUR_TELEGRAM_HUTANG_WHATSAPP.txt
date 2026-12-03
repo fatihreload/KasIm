@@ -1,0 +1,8 @@
+PEMBARUAN PENGINGAT HUTANG TELEGRAM DAN WHATSAPP
+
+1. Pengingat jatuh tempo H-1 dan hari H sekarang juga masuk antrean Telegram jika bot sudah terhubung dan laporan Telegram diaktifkan pada menu Telegram.
+2. Pengiriman mengikuti mode Telegram Online/Offline yang dipilih. Dalam mode Offline, pesan antre dan akan dikirim saat mode Online diaktifkan kembali. Jika tidak ada internet, reporter mencoba kembali sesuai mekanisme antrean yang sudah ada.
+3. Nomor HP pelanggan disalin sebagai snapshot ke catatan hutang saat hutang dibuat. Data hutang lama yang belum memiliki snapshot akan mengambil nomor terbaru dari data pelanggan berdasarkan ID.
+4. Detail hutang menampilkan nomor HP dan menyediakan tindakan WhatsApp dengan ikon resmi aplikasi. Pesan pengingat dibuka sebagai draft di WhatsApp; pemilik tetap menekan Kirim.
+5. Nomor Indonesia dengan awalan 0 atau 8 dinormalisasi ke format 62 untuk tautan WhatsApp.
+6. Format file debts.tsv tetap kompatibel: kolom nomor HP baru bersifat opsional sehingga catatan hutang lama tetap dapat dibaca.
