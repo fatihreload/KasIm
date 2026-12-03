@@ -8,7 +8,10 @@ data class Customer(
     val name: String,
     val phone: String = "",
     val address: String = "",
-    val note: String = ""
+    val note: String = "",
+    val facePhoto: String = "",
+    val itemPhoto: String = "",
+    val idPhoto: String = ""
 )
 
 /**
@@ -26,7 +29,10 @@ object CustomerCodec {
             append(clean(c.name)).append('\t')
             append(clean(c.phone)).append('\t')
             append(clean(c.address)).append('\t')
-            append(clean(c.note)).append('\n')
+            append(clean(c.note)).append('\t')
+            append(clean(c.facePhoto)).append('\t')
+            append(clean(c.itemPhoto)).append('\t')
+            append(clean(c.idPhoto)).append('\n')
         }
     }
 
@@ -44,7 +50,10 @@ object CustomerCodec {
                 name = name,
                 phone = parts.getOrElse(2) { "" }.trim(),
                 address = parts.getOrElse(3) { "" }.trim(),
-                note = parts.getOrElse(4) { "" }.trim()
+                note = parts.getOrElse(4) { "" }.trim(),
+                facePhoto = parts.getOrElse(5) { "" }.trim(),
+                itemPhoto = parts.getOrElse(6) { "" }.trim(),
+                idPhoto = parts.getOrElse(7) { "" }.trim()
             )
         }
         .toList()

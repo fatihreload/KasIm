@@ -74,6 +74,7 @@ import com.printerstruk.app.customer.CustomerSearch
 import com.printerstruk.app.customer.CustomerStats
 import com.printerstruk.app.customer.CustomerStatsCalc
 import com.printerstruk.app.customer.CustomerStore
+import com.printerstruk.app.customer.EvidencePhotoStore
 import com.printerstruk.app.debt.Debt
 import com.printerstruk.app.debt.DebtStore
 import com.printerstruk.app.management.ExpenseStore
@@ -161,6 +162,10 @@ class MainActivity : AppCompatActivity() {
     private var pendingScanOptions: ScanOptions? = null
 
     private lateinit var customerStore: CustomerStore
+    private val evidencePhotoStore by lazy { EvidencePhotoStore(this) }
+    private var pendingEvidenceCameraFile: File? = null
+    private var pendingEvidenceCallback: ((String) -> Unit)? = null
+    private var pendingEvidencePrefix: String = "evidence"
     private var customers: List<Customer> = emptyList()
     private var customerStats: Map<Long, CustomerStats> = emptyMap()
     private var customersJob: Job? = null
@@ -206,6 +211,29 @@ class MainActivity : AppCompatActivity() {
 
     private val receiptGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) processPurchaseReceipt(uri)
+    }
+
+    private val evidenceCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val photo = pendingEvidenceCameraFile
+        val callback = pendingEvidenceCallback
+        pendingEvidenceCameraFile = null
+        pendingEvidenceCallback = null
+        if (saved && photo != null && photo.exists() && callback != null) {
+            runCatching { evidencePhotoStore.save(photo, pendingEvidencePrefix) }
+                .onSuccess { callback(it) }
+                .onFailure { toast("Gagal memproses foto: ${it.message}") }
+        }
+        photo?.delete()
+    }
+
+    private val evidenceGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val callback = pendingEvidenceCallback
+        pendingEvidenceCallback = null
+        if (uri != null && callback != null) {
+            runCatching { evidencePhotoStore.save(uri, pendingEvidencePrefix) }
+                .onSuccess { callback(it) }
+                .onFailure { toast("Gagal memproses foto: ${it.message}") }
+        }
     }
 
     private val permissionLauncher =
@@ -2762,6 +2790,100 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Tiga bukti foto opsional. Foto diperkecil dan disimpan lokal di folder privat aplikasi. */
+    private fun addEvidencePhotoControls(parent: LinearLayout, paths: Array<String>, onChanged: (Int, String) -> Unit) {
+        val heading = TextView(this).apply {
+            text = "Bukti foto (semua opsional)"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(12), 0, dp(6))
+        }
+        parent.addView(heading)
+        val labels = listOf("Foto wajah", "Foto barang / struk", "Foto KTP")
+        labels.forEachIndexed { index, label ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(5), 0, dp(5))
+            }
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_icon_soft)
+                val size = dp(58)
+                layoutParams = LinearLayout.LayoutParams(size, size)
+                setOnClickListener { if (paths[index].isNotBlank()) showEvidencePhoto(paths[index], label) }
+            }
+            fun refreshPreview() {
+                val file = paths[index].takeIf { it.isNotBlank() }?.let(::File)
+                if (file != null && file.exists()) preview.setImageURI(Uri.fromFile(file)) else preview.setImageDrawable(null)
+            }
+            refreshPreview()
+            val text = TextView(this).apply {
+                this.text = "$label\n${if (paths[index].isBlank()) "Belum ada foto" else "Foto tersimpan"}"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                setPadding(dp(10), 0, dp(6), 0)
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            val button = com.google.android.material.button.MaterialButton(this).apply {
+                text = if (paths[index].isBlank()) "Tambah" else "Ganti"
+                textSize = 11f
+                setOnClickListener {
+                    chooseEvidenceSource(index, label) { path ->
+                        val previous = paths[index]
+                        if (previous.isNotBlank() && previous != path) runCatching { File(previous).delete() }
+                        paths[index] = path
+                        onChanged(index, path)
+                        refreshPreview()
+                        text.text = "$label\n${if (path.isBlank()) "Belum ada foto" else "Foto tersimpan"}"
+                        this.text = if (path.isBlank()) "Tambah" else "Ganti"
+                    }
+                }
+            }
+            row.addView(preview); row.addView(text); row.addView(button)
+            parent.addView(row)
+        }
+        parent.addView(TextView(this).apply {
+            text = "Foto dikompres otomatis (maksimal 800 piksel, target sekitar 100–200 KB)."
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, dp(2), 0, dp(8))
+        })
+    }
+
+    private fun chooseEvidenceSource(index: Int, label: String, onSaved: (String) -> Unit) {
+        MaterialAlertDialogBuilder(this).setTitle(label)
+            .setItems(arrayOf("Ambil foto dengan kamera", "Pilih dari galeri", "Hapus foto")) { _, which ->
+                when (which) {
+                    0 -> {
+                        val file = File(cacheDir, "evidence_capture_${System.currentTimeMillis()}.jpg")
+                        pendingEvidenceCameraFile = file
+                        pendingEvidenceCallback = onSaved
+                        pendingEvidencePrefix = "evidence_$index"
+                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                        evidenceCameraLauncher.launch(uri)
+                    }
+                    1 -> {
+                        pendingEvidenceCallback = onSaved
+                        pendingEvidencePrefix = "evidence_$index"
+                        evidenceGalleryLauncher.launch("image/*")
+                    }
+                    2 -> onSaved("")
+                }
+            }.show()
+    }
+
+    private fun showEvidencePhoto(path: String, title: String) {
+        val file = File(path)
+        if (!file.exists()) { toast("File foto tidak ditemukan"); return }
+        val image = ImageView(this).apply {
+            setImageURI(Uri.fromFile(file))
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        MaterialAlertDialogBuilder(this).setTitle(title).setView(image).setPositiveButton("Tutup", null).show()
+    }
+
     private fun showCreateDebtDialog() {
         if (customers.isEmpty()) {
             MaterialAlertDialogBuilder(this).setTitle("Pelanggan belum tersedia")
@@ -2781,9 +2903,11 @@ class MainActivity : AppCompatActivity() {
         formatRupiahInput(amount)
         val due = field("Tanggal jatuh tempo (opsional, contoh: 15/12/2026)")
         val note = field("Catatan tambahan (opsional)")
+        val evidence = arrayOf("", "", "")
         wrap.addView(TextView(this).apply { text = "Pilih pelanggan"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(0, dp(8), 0, dp(4)) })
         wrap.addView(customerSpinner)
         listOf(title, amount, due, note).forEach { wrap.addView(it) }
+        addEvidencePhotoControls(wrap, evidence) { index, path -> evidence[index] = path }
         MaterialAlertDialogBuilder(this).setTitle("Catat hutang baru").setView(wrap)
             .setNegativeButton("Batal", null)
             .setPositiveButton("Simpan hutang", null)
@@ -2797,7 +2921,8 @@ class MainActivity : AppCompatActivity() {
                         val customer = customers[customerSpinner.selectedItemPosition]
                         runCatching {
                             debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
-                                System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim()))
+                                System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim(),
+                                facePhoto = evidence[0], itemPhoto = evidence[1], idPhoto = evidence[2]))
                         }.onSuccess { refreshDebts(); dialog.dismiss(); toast("Hutang berhasil dicatat") }
                             .onFailure { toast("Gagal menyimpan hutang: ${it.message}") }
                     }
@@ -2825,10 +2950,33 @@ class MainActivity : AppCompatActivity() {
             append("\nRIWAYAT PEMBAYARAN\n$history")
         }
         val scroll = ScrollView(this)
-        scroll.addView(TextView(this).apply {
+        val detailContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        detailContent.addView(TextView(this).apply {
             text = message; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(22), dp(8), dp(22), dp(12))
         })
+        val debtPhotos = listOf("Foto wajah" to debt.facePhoto, "Foto barang / struk" to debt.itemPhoto, "Foto KTP" to debt.idPhoto).filter { it.second.isNotBlank() && File(it.second).exists() }
+        if (debtPhotos.isNotEmpty()) {
+            detailContent.addView(TextView(this).apply {
+                text = "Bukti foto"; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(22), dp(4), dp(22), dp(6))
+            })
+            debtPhotos.forEach { (label, path) ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(22), dp(4), dp(22), dp(4)) }
+                val thumb = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setImageURI(Uri.fromFile(File(path)))
+                    setOnClickListener { showEvidencePhoto(path, label) }
+                }
+                row.addView(thumb)
+                row.addView(TextView(this).apply {
+                    text = label; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(12), 0, 0, 0)
+                })
+                detailContent.addView(row)
+            }
+        }
+        scroll.addView(detailContent)
         val builder = MaterialAlertDialogBuilder(this).setTitle("Detail hutang").setView(scroll).setNegativeButton("Tutup", null)
         if (!debt.isPaid) {
             builder.setNeutralButton("Catat angsuran", null).setPositiveButton("Lunasi", null)
@@ -3053,6 +3201,9 @@ class MainActivity : AppCompatActivity() {
     /** Dialog tambah / ubah pelanggan. [onSaved] dipanggil setelah data tersimpan. */
     private fun showCustomerDialog(existing: Customer?, onSaved: ((Customer) -> Unit)? = null) {
         val cdb = DialogCustomerBinding.inflate(layoutInflater)
+        val evidence = arrayOf(existing?.facePhoto.orEmpty(), existing?.itemPhoto.orEmpty(), existing?.idPhoto.orEmpty())
+        val formContainer = (cdb.root as? android.widget.ScrollView)?.getChildAt(0) as? LinearLayout
+        if (formContainer != null) addEvidencePhotoControls(formContainer, evidence) { index, path -> evidence[index] = path }
         if (existing != null) {
             cdb.inputCustomerName.setText(existing.name)
             cdb.inputCustomerPhone.setText(existing.phone)
@@ -3083,7 +3234,8 @@ class MainActivity : AppCompatActivity() {
                             name = name,
                             phone = cdb.inputCustomerPhone.text?.toString()?.trim().orEmpty(),
                             address = cdb.inputCustomerAddress.text?.toString()?.trim().orEmpty(),
-                            note = cdb.inputCustomerNote.text?.toString()?.trim().orEmpty()
+                            note = cdb.inputCustomerNote.text?.toString()?.trim().orEmpty(),
+                            facePhoto = evidence[0], itemPhoto = evidence[1], idPhoto = evidence[2]
                         )
                     )
                 } catch (e: Exception) {
