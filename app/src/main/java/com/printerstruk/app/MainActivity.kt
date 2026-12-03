@@ -3292,7 +3292,7 @@ class MainActivity : AppCompatActivity() {
         // Baris isi tetap rata kiri dengan kolom label/nilai yang konsisten.
         lines += PrintLine(title, Align.CENTER, bold = true)
         addSeparator("=")
-        addField("No. Hutang", debt.id)
+        addField("No. Hutang", debt.id.toString())
         addField("Pelanggan", debt.customerName)
         if (phone.isNotBlank()) addField("No. HP", phone)
         addField("Keperluan", debt.title)
