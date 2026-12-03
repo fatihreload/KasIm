@@ -2768,11 +2768,26 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(10), dp(12), dp(10), dp(12))
             }
+            val linkedCustomerForCard = customers.firstOrNull { it.id == debt.customerId }
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val customerFace = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) }
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                val facePath = linkedCustomerForCard?.facePhoto.orEmpty()
+                val faceFile = facePath.takeIf { it.isNotBlank() }?.let(::File)
+                if (faceFile != null && faceFile.exists()) setImageURI(Uri.fromFile(faceFile))
+                else setImageResource(R.drawable.ic_evidence_face_3d)
+            }
             val title = TextView(this).apply {
                 text = "${debt.customerName}  •  ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}"
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f); setTypeface(typeface, Typeface.BOLD)
                 setTextColor(ContextCompat.getColor(this@MainActivity, if (debt.isPaid) R.color.status_ok else R.color.text_primary))
             }
+            titleRow.addView(customerFace)
+            titleRow.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
             val details = TextView(this).apply {
                 text = "${debt.title}\nTotal: ${money(debt.principal)}  •  Terbayar: ${money(debt.paid)}\nSisa: ${money(debt.remaining)}" +
                     (if (debt.dueDate.isNotBlank()) "\nJatuh tempo: ${debt.dueDate}" else "")
@@ -2785,7 +2800,7 @@ class MainActivity : AppCompatActivity() {
                 text = "Detail / Bayar"; textSize = 12f; setOnClickListener { showDebtDetails(debt.id) }
             }
             actions.addView(detailButton, LinearLayout.LayoutParams(-2, dp(42)))
-            card.addView(title); card.addView(details); card.addView(actions)
+            card.addView(titleRow); card.addView(details); card.addView(actions)
             d.debtsContainer.addView(card)
         }
     }
@@ -2815,7 +2830,18 @@ class MainActivity : AppCompatActivity() {
             }
             fun refreshPreview() {
                 val file = paths[index].takeIf { it.isNotBlank() }?.let(::File)
-                if (file != null && file.exists()) preview.setImageURI(Uri.fromFile(file)) else preview.setImageDrawable(null)
+                if (file != null && file.exists()) {
+                    preview.setImageURI(Uri.fromFile(file))
+                    preview.scaleType = ImageView.ScaleType.CENTER_CROP
+                } else {
+                    preview.setImageResource(listOf(
+                        R.drawable.ic_evidence_face_3d,
+                        R.drawable.ic_evidence_item_3d,
+                        R.drawable.ic_evidence_ktp_3d
+                    )[index])
+                    preview.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    preview.setPadding(dp(7), dp(7), dp(7), dp(7))
+                }
             }
             refreshPreview()
             val text = TextView(this).apply {
@@ -2903,11 +2929,15 @@ class MainActivity : AppCompatActivity() {
         formatRupiahInput(amount)
         val due = field("Tanggal jatuh tempo (opsional, contoh: 15/12/2026)")
         val note = field("Catatan tambahan (opsional)")
-        val evidence = arrayOf("", "", "")
         wrap.addView(TextView(this).apply { text = "Pilih pelanggan"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(0, dp(8), 0, dp(4)) })
         wrap.addView(customerSpinner)
         listOf(title, amount, due, note).forEach { wrap.addView(it) }
-        addEvidencePhotoControls(wrap, evidence) { index, path -> evidence[index] = path }
+        wrap.addView(TextView(this).apply {
+            text = "Bukti foto (wajah, barang/struk, dan KTP) otomatis mengikuti data pelanggan yang dipilih. Ubah foto melalui menu Pelanggan."
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            textSize = 12f
+            setPadding(0, dp(8), 0, dp(4))
+        })
         MaterialAlertDialogBuilder(this).setTitle("Catat hutang baru").setView(wrap)
             .setNegativeButton("Batal", null)
             .setPositiveButton("Simpan hutang", null)
@@ -2922,7 +2952,7 @@ class MainActivity : AppCompatActivity() {
                         runCatching {
                             debtStore.add(Debt(0L, customer.id, customer.name, title.text.toString().trim(), value,
                                 System.currentTimeMillis(), due.text.toString().trim(), note.text.toString().trim(),
-                                facePhoto = evidence[0], itemPhoto = evidence[1], idPhoto = evidence[2]))
+                                facePhoto = customer.facePhoto, itemPhoto = customer.itemPhoto, idPhoto = customer.idPhoto))
                         }.onSuccess { refreshDebts(); dialog.dismiss(); toast("Hutang berhasil dicatat") }
                             .onFailure { toast("Gagal menyimpan hutang: ${it.message}") }
                     }
@@ -2955,7 +2985,12 @@ class MainActivity : AppCompatActivity() {
             text = message; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(22), dp(8), dp(22), dp(12))
         })
-        val debtPhotos = listOf("Foto wajah" to debt.facePhoto, "Foto barang / struk" to debt.itemPhoto, "Foto KTP" to debt.idPhoto).filter { it.second.isNotBlank() && File(it.second).exists() }
+        val linkedCustomer = customers.firstOrNull { it.id == debt.customerId }
+        val debtPhotos = listOf(
+            "Foto wajah" to (linkedCustomer?.facePhoto?.takeIf { it.isNotBlank() } ?: debt.facePhoto),
+            "Foto barang / struk" to (linkedCustomer?.itemPhoto?.takeIf { it.isNotBlank() } ?: debt.itemPhoto),
+            "Foto KTP" to (linkedCustomer?.idPhoto?.takeIf { it.isNotBlank() } ?: debt.idPhoto)
+        ).filter { it.second.isNotBlank() && File(it.second).exists() }
         if (debtPhotos.isNotEmpty()) {
             detailContent.addView(TextView(this).apply {
                 text = "Bukti foto"; setTypeface(typeface, Typeface.BOLD)
@@ -3086,6 +3121,16 @@ class MainActivity : AppCompatActivity() {
             }
             val row = ItemCustomerRowBinding.inflate(layoutInflater, c.customersContainer, false)
             row.txtCustomerInitial.text = customerInitial(cu.name)
+            val faceFile = cu.facePhoto.takeIf { it.isNotBlank() }?.let(::File)
+            if (faceFile != null && faceFile.exists()) {
+                row.imgCustomerFacePhoto.setImageURI(Uri.fromFile(faceFile))
+                row.imgCustomerFacePhoto.isVisible = true
+                row.txtCustomerInitial.isVisible = false
+            } else {
+                row.imgCustomerFacePhoto.setImageDrawable(null)
+                row.imgCustomerFacePhoto.isVisible = false
+                row.txtCustomerInitial.isVisible = true
+            }
             row.txtCustomerName.text = cu.name
             val stat = customerStats[cu.id]
             val info = mutableListOf<String>()
