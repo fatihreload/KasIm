@@ -802,7 +802,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
             .setPositiveButton("Simpan") { _, _ ->
                 prefs.storeName = input.text?.toString()?.trim().orEmpty()
-                binding.sectionHome.txtHomeStore.text = prefs.storeName.ifBlank { "Toko Saya" }
+                binding.sectionHome.txtHomeStore.text = StoreNameStyle.apply(prefs.storeName.trim().ifBlank { "Toko Saya" })
                 binding.sectionReceipt.inputStoreName.setText(prefs.storeName)
                 toast("Nama toko berhasil disimpan")
             }
@@ -832,11 +832,27 @@ class MainActivity : AppCompatActivity() {
     /** Pilihan logo toko: upload dari galeri, atau hapus bila sudah ada. */
     private fun showStoreLogoOptions() {
         val hasLogo = storeLogoStore.has()
-        val options = if (hasLogo) arrayOf("Pilih logo baru dari galeri", "Hapus logo")
-        else arrayOf("Pilih logo dari galeri")
+        // Setiap pilihan diberi ikon 3D: galeri untuk upload, tempat sampah untuk hapus.
+        val options = if (hasLogo) {
+            listOf("Pilih logo baru dari galeri" to R.drawable.btn3d_photo, "Hapus logo" to R.drawable.btn3d_trash)
+        } else {
+            listOf("Pilih logo dari galeri" to R.drawable.btn3d_photo)
+        }
+        val adapter = object : android.widget.ArrayAdapter<String>(
+            this, android.R.layout.simple_list_item_1, options.map { it.first }
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = super.getView(position, convertView, parent) as TextView
+                row.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                row.setPadding(dp(24), dp(12), dp(24), dp(12))
+                ButtonIcons.setIcon(row, options[position].second, sizeDp = 30, gapDp = 16)
+                return row
+            }
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle("Logo toko")
-            .setItems(options) { _, which ->
+            .setAdapter(adapter) { _, which ->
                 if (which == 0) {
                     storeLogoGalleryLauncher.launch("image/*")
                 } else {
@@ -3008,7 +3024,7 @@ class MainActivity : AppCompatActivity() {
         val h = binding.sectionHome
         saveReceiptSettings()
         h.txtGreeting.text = greeting()
-        h.txtHomeStore.text = prefs.storeName.trim().ifBlank { "Toko Saya" }
+        h.txtHomeStore.text = StoreNameStyle.apply(prefs.storeName.trim().ifBlank { "Toko Saya" })
         refreshHomeLogo()
         updatePrinterBadges()
 
