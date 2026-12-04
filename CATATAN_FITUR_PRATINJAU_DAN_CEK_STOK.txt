@@ -12,3 +12,9 @@ FITUR BARU
    - Ada kolom cari produk dan ringkasan: jumlah cocok / beda / belum dicek.
    - Tombol "Samakan stok" (opsional): mengubah stok aplikasi mengikuti stok toko untuk produk yang berbeda,
      dengan konfirmasi dan tercatat di Riwayat stok sebagai "Koreksi stok".
+
+3. Riwayat Penjualan > detail transaksi
+   - Tombol diatur ulang: "Tutup" di kiri dan "Cetak ulang" di kanan, selalu terlihat (struk panjang digulir di dalam kotak sendiri).
+   - Tombol baru "Ubah modal" (hanya muncul jika transaksi punya barang input manual), dilindungi PIN pemilik.
+     Pemilik mengisi modal per barang manual; keuntungan langsung dihitung. Nama, jumlah, dan harga jual tidak berubah,
+     jadi total penjualan tetap sama.

@@ -4680,12 +4680,140 @@ class MainActivity : AppCompatActivity() {
         }
         val title = SimpleDateFormat("EEEE, d MMM yyyy HH:mm", localeId).format(Date(sale.time))
 
-        MaterialAlertDialogBuilder(this)
+        // Tombol dibuat sendiri di bawah area struk: Tutup di kiri, Cetak ulang di kanan,
+        // dan selalu terlihat walaupun struknya panjang (struk digulir di dalam area sendiri).
+        val holder = arrayOfNulls<androidx.appcompat.app.AlertDialog>(1)
+        fun actionButton(label: String, onClick: () -> Unit) =
+            com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = label
+                isAllCaps = false
+                ButtonIcons.iconFor(label)?.let { ButtonIcons.setIcon(this, it, 20, 6) }
+                setOnClickListener { holder[0]?.dismiss(); onClick() }
+            }
+        fun rowOf(vararg buttons: View) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(4))
+            buttons.forEachIndexed { i, b ->
+                addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i > 0) marginStart = dp(8)
+                })
+            }
+        }
+
+        val hasManual = sale.items.any { it.productId == 0L }
+        val buttonArea = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(12))
+            val ownerButtons = mutableListOf<View>()
+            if (hasManual) ownerButtons += actionButton("Ubah modal") {
+                requireOwnerPin("Masukkan PIN pemilik untuk mengubah modal penjualan.") { showEditManualCost(sale) }
+            }
+            ownerButtons += actionButton("Hapus") { confirmDeleteSales(listOf(sale), "Transaksi No. ${sale.receiptNo}") }
+            addView(rowOf(*ownerButtons.toTypedArray()))
+            addView(rowOf(
+                actionButton("Tutup") {},
+                actionButton("Cetak ulang") { sendReceipt(receiptDataOf(sale)) }
+            ))
+        }
+        val maxReceiptHeight = (resources.displayMetrics.heightPixels * 0.5f).toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ScrollView(this@MainActivity).apply { addView(column) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxReceiptHeight))
+            addView(buttonArea)
+        }
+
+        holder[0] = MaterialAlertDialogBuilder(this)
             .setTitle(title)
-            .setView(ScrollView(this).apply { addView(column) })
-            .setPositiveButton("Cetak ulang") { _, _ -> sendReceipt(receiptDataOf(sale)) }
-            .setNeutralButton("Hapus") { _, _ -> confirmDeleteSales(listOf(sale), "Transaksi No. ${sale.receiptNo}") }
-            .setNegativeButton("Tutup", null)
+            .setView(content)
+            .show()
+    }
+
+    /**
+     * Pemilik toko mengisi modal barang yang diinput manual (tanpa produk terdaftar),
+     * supaya modal dan keuntungan penjualan itu bisa dihitung. Hanya mengubah modal;
+     * nama, jumlah, dan harga jual tidak berubah, jadi total penjualan tetap.
+     */
+    private fun showEditManualCost(sale: Sale) {
+        val hintColor = ContextCompat.getColor(this, R.color.text_hint)
+        val primary = ContextCompat.getColor(this, R.color.text_primary)
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val badColor = ContextCompat.getColor(this, R.color.status_error)
+        val manualIndexes = sale.items.indices.filter { sale.items[it].productId == 0L }
+        val inputs = mutableMapOf<Int, EditText>()
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        manualIndexes.forEach { index ->
+            val item = sale.items[index]
+            val profitText = TextView(this).apply { textSize = 12f }
+            val input = EditText(this).apply {
+                hint = "Modal per barang (Rp)"
+                setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf<InputFilter>(InputFilter.LengthFilter(9))
+                if (item.cost > 0L) setText(item.cost.toString())
+            }
+            fun refresh() {
+                val cost = input.text?.toString()?.trim()?.toLongOrNull() ?: 0L
+                if (cost <= 0L) {
+                    profitText.text = "Modal belum diisi, tidak dihitung"
+                    profitText.setTextColor(hintColor)
+                } else {
+                    val profit = (item.price - cost) * item.qty
+                    profitText.text = "Keuntungan: ${rupiahSigned(profit)}"
+                    profitText.setTextColor(if (profit >= 0) okColor else badColor)
+                }
+            }
+            input.doAfterTextChanged { refresh() }
+            refresh()
+            inputs[index] = input
+            list.addView(TextView(this).apply {
+                text = item.name; textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(primary)
+                setPadding(0, dp(12), 0, 0)
+            })
+            list.addView(TextView(this).apply {
+                text = "${item.qty} x Rp ${ReceiptFormatter.rupiah(item.price)} = Rp ${ReceiptFormatter.rupiah(item.subtotal)}"
+                textSize = 12f; setTextColor(hintColor)
+            })
+            list.addView(input)
+            list.addView(profitText)
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Isi modal per barang untuk barang yang diinput manual. Nama, jumlah, dan harga jual tidak berubah."
+                textSize = 13f; setTextColor(hintColor)
+            })
+            addView(ScrollView(this@MainActivity).apply { addView(list) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.45f).toInt()))
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Ubah modal penjualan")
+            .setView(root)
+            .setPositiveButton("Simpan") { _, _ ->
+                val newItems = sale.items.mapIndexed { index, item ->
+                    val field = inputs[index]
+                    if (field == null) item
+                    else item.copy(cost = field.text?.toString()?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
+                }
+                val updated = sale.copy(items = newItems)
+                try {
+                    saleStore.update(updated)
+                    runCatching { LocalBackup.autoBackup(this) }
+                } catch (e: Exception) {
+                    showError("Gagal menyimpan modal: ${e.message}")
+                    return@setPositiveButton
+                }
+                toast("Modal tersimpan")
+                refreshHistory()
+                showSaleDetail(updated)
+            }
+            .setNegativeButton("Batal", null)
             .show()
     }
 
