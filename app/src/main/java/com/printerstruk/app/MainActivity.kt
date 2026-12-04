@@ -2259,14 +2259,86 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Dialog cari & pilih produk (dengan kolom pencarian). Hasilnya dikirim ke [onPick]. */
+    private fun showReturnProductPicker(onPick: (Product) -> Unit) {
+        val all = productStore.all()
+        if (all.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Belum ada produk")
+                .setMessage("Masukkan dulu produk toko di menu Produk, lalu pilih di sini tanpa mengetik nama barang.")
+                .setPositiveButton("Buka Produk") { _, _ -> openPage(Page.PRODUCTS) }
+                .setNegativeButton("Nanti", null)
+                .show()
+            return
+        }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        val search = EditText(this).apply {
+            hint = "Cari nama produk / barcode"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine()
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0)
+            compoundDrawablePadding = dp(8)
+        }
+        val empty = TextView(this).apply {
+            text = "Produk tidak ditemukan."
+            textSize = 13f
+            setPadding(0, dp(12), 0, dp(12))
+            visibility = View.GONE
+        }
+        val list = android.widget.ListView(this)
+        var shown: List<Product> = emptyList()
+        val adapter = object : ArrayAdapter<Product>(this, android.R.layout.simple_list_item_2, android.R.id.text1, mutableListOf()) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent)
+                val p = getItem(position)
+                v.findViewById<TextView>(android.R.id.text1).text = p?.name.orEmpty()
+                v.findViewById<TextView>(android.R.id.text2).text = p?.let { "Rp. ${ReceiptFormatter.rupiah(it.price)}" }.orEmpty()
+                return v
+            }
+        }
+        list.adapter = adapter
+        fun refresh() {
+            shown = ProductSearch.filter(all, search.text?.toString().orEmpty())
+            adapter.clear(); adapter.addAll(shown)
+            empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { refresh() }
+        })
+        refresh()
+        box.addView(search)
+        box.addView(empty)
+        box.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320)))
+
+        val dialog = MaterialAlertDialogBuilder(this).setTitle("Pilih produk").setView(box)
+            .setNegativeButton("Batal", null).create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            shown.getOrNull(position)?.let { onPick(it); dialog.dismiss() }
+        }
+        dialog.show()
+    }
+
     private fun showAddReturnDialog() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), 0) }
+        var picked: Product? = null
+
+        // Nama barang: ketuk untuk memilih dari daftar produk (tanpa mengetik).
         val name = EditText(this).apply {
-            hint = "Nama barang"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            hint = "Pilih produk (ketuk untuk mencari)"
+            inputType = InputType.TYPE_NULL
+            isFocusable = false
+            isCursorVisible = false
+            setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_search, 0)
+        }
+        val btnSearch = Button(this).apply {
+            text = "Cari produk"
+            isAllCaps = false
         }
         val qty = EditText(this).apply { hint = "Jumlah barang (contoh: 3)"; inputType = InputType.TYPE_CLASS_NUMBER }
-        val amount = EditText(this).apply { hint = "Nominal per barang (Rp)"; inputType = InputType.TYPE_CLASS_NUMBER }
+        // Nominal per barang diisi otomatis dari harga produk (format Rp. 100.000).
+        val amount = EditText(this).apply { hint = "Nominal per barang (otomatis dari produk)"; inputType = InputType.TYPE_CLASS_NUMBER }
         val sales = EditText(this).apply {
             hint = "Nama sales / keterangan (opsional)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
@@ -2278,6 +2350,8 @@ class MainActivity : AppCompatActivity() {
         }
         fun digits(e: EditText) = e.text.toString().filter { it.isDigit() }.toLongOrNull() ?: 0L
         fun updateTotal() { totalText.text = "Total retur: Rp. ${ReceiptFormatter.rupiah(digits(qty) * digits(amount))}" }
+
+        formatRupiahInput(amount, "Rp. ")
         val watcher = object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -2285,16 +2359,31 @@ class MainActivity : AppCompatActivity() {
         }
         qty.addTextChangedListener(watcher)
         amount.addTextChangedListener(watcher)
-        updateTotal()
-        box.addView(name); box.addView(qty); box.addView(amount); box.addView(sales); box.addView(totalText)
 
-        MaterialAlertDialogBuilder(this).setTitle("Catat retur barang").setView(box)
+        val openPicker = {
+            showReturnProductPicker { p ->
+                picked = p
+                name.setText(p.name)
+                name.error = null
+                amount.setText("Rp. ${ReceiptFormatter.rupiah(p.price)}")
+                if (digits(qty) <= 0L) qty.setText("1")
+                qty.requestFocus()
+                qty.setSelection(qty.text.length)
+                updateTotal()
+            }
+        }
+        name.setOnClickListener { openPicker() }
+        btnSearch.setOnClickListener { openPicker() }
+        updateTotal()
+        box.addView(name); box.addView(btnSearch); box.addView(qty); box.addView(amount); box.addView(sales); box.addView(totalText)
+
+        MaterialAlertDialogBuilder(this).setTitle("Catat retur barang").setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).showWithTopClose().also { dialog ->
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                    val itemName = name.text.toString().trim()
+                    val itemName = (picked?.name ?: name.text.toString()).trim()
                     val q = digits(qty)
                     val a = amount.text.toString().filter { it.isDigit() }.toLongOrNull()
-                    if (itemName.isBlank()) { name.error = "Isi nama barang"; return@setOnClickListener }
+                    if (itemName.isBlank()) { name.error = "Pilih produk dulu"; return@setOnClickListener }
                     if (q <= 0L || q > Int.MAX_VALUE) { qty.error = "Jumlah tidak valid"; return@setOnClickListener }
                     if (a == null || a <= 0L) { amount.error = "Nominal tidak valid"; return@setOnClickListener }
                     runCatching {

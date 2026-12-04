@@ -1,0 +1,13 @@
+PERUBAHAN: RETUR BARANG - PILIH PRODUK & NOMINAL OTOMATIS
+
+Lokasi: Lainnya > Manajemen Toko > Retur barang > Catat retur baru.
+
+1. Nama barang tidak perlu diketik. Ketuk kolom nama atau tombol "Cari produk",
+   lalu muncul daftar produk dengan kolom pencarian (nama / barcode).
+2. Setelah produk dipilih, nominal per barang terisi otomatis dari harga produk
+   dan tampil dalam rupiah, contoh: Rp. 50.000. Jumlah barang otomatis 1 (bisa diubah).
+3. Total retur dihitung otomatis = jumlah x harga produk, contoh: Rp. 100.000.
+4. Jika belum ada produk, muncul pesan dan tombol menuju menu Produk.
+
+File diubah: app/src/main/java/com/printerstruk/app/MainActivity.kt
+(fungsi showAddReturnDialog dan showReturnProductPicker yang baru).
