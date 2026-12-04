@@ -30,9 +30,17 @@ data class ReceiptData(
     val dateTime: String,
     val receiptNo: String,
     /** Nama pelanggan (kosong = pelanggan umum, tidak dicetak). */
-    val customer: String = ""
+    val customer: String = "",
+    /** Diskon (rupiah) dan namanya; poin yang dipakai (nilai rupiah) dan didapat; saldo poin setelah transaksi (-1 = tidak dicetak). */
+    val discount: Long = 0L,
+    val discountLabel: String = "",
+    val pointsUsed: Int = 0,
+    val pointsValue: Long = 0L,
+    val pointsEarned: Int = 0,
+    val pointsBalance: Int = -1
 ) {
-    val total: Long get() = items.sumOf { it.subtotal }
+    val subtotal: Long get() = items.sumOf { it.subtotal }
+    val total: Long get() = (subtotal - discount - pointsValue).coerceAtLeast(0L)
 }
 
 /** Satu baris yang akan dicetak beserta gayanya. */
@@ -73,11 +81,26 @@ object ReceiptFormatter {
         }
         lines += sep
 
+        if (data.discount > 0L || data.pointsValue > 0L) {
+            twoCol("Subtotal", rupiah(data.subtotal), cols).forEach { lines += PrintLine(it) }
+            if (data.discount > 0L) {
+                val label = if (data.discountLabel.isNotBlank()) "Diskon ${data.discountLabel.trim()}" else "Diskon"
+                twoCol(label, "-" + rupiah(data.discount), cols).forEach { lines += PrintLine(it) }
+            }
+            if (data.pointsValue > 0L) {
+                twoCol("Poin ${data.pointsUsed}", "-" + rupiah(data.pointsValue), cols).forEach { lines += PrintLine(it) }
+            }
+        }
         twoCol("TOTAL", "Rp ${rupiah(data.total)}", cols)
             .forEach { lines += PrintLine(it, bold = true, size = TextSize.TALL) }
         data.paid?.let { paid ->
             twoCol("Bayar", rupiah(paid), cols).forEach { lines += PrintLine(it) }
             twoCol("Kembali", rupiah(paid - data.total), cols).forEach { lines += PrintLine(it) }
+        }
+        if (data.pointsEarned > 0 || data.pointsUsed > 0 || data.pointsBalance >= 0) {
+            lines += sep
+            if (data.pointsEarned > 0) lines += PrintLine("Poin didapat : ${data.pointsEarned}")
+            if (data.pointsBalance >= 0) lines += PrintLine("Saldo poin   : ${data.pointsBalance}")
         }
 
         if (data.footer.isNotBlank()) {

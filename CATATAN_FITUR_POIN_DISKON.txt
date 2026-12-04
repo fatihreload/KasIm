@@ -1,0 +1,26 @@
+FITUR POIN & DISKON (diatur pemilik toko)
+
+Buka: Lainnya -> "Poin & diskon" (wajib PIN pemilik).
+
+POIN
+- Aktifkan poin, lalu atur: belanja berapa rupiah = 1 poin, nilai 1 poin (Rp), poin minimal yang boleh dipakai,
+  dan batas poin membayar maksimal berapa persen dari belanja.
+- Poin hanya untuk pelanggan yang dipilih di halaman Transaksi. Poin dihitung dari total bayar (setelah diskon & poin).
+- Saldo poin dihitung dari riwayat penjualan, jadi menghapus/mengubah transaksi otomatis ikut mengubah saldo.
+- Pemilik bisa menambah/mengurangi poin pelanggan manual di halaman yang sama.
+
+DISKON
+- Pemilik membuat pilihan diskon (persen atau rupiah), mis. "Member 5%" atau "Promo Rp 2.000".
+- Di Transaksi, kasir memilih tombol "Diskon". Diskon manual (ketik sendiri) hanya dengan PIN pemilik,
+  dan bisa dimatikan pemilik.
+
+DI TRANSAKSI
+- Tombol "Diskon" dan "Pakai poin" muncul di atas total bila fitur aktif. Rincian subtotal/diskon/poin tampil di kotak total.
+- Struk mencetak Subtotal, Diskon, Poin dipakai, Poin didapat, dan Saldo poin.
+- Riwayat, laporan, rekap, dan Telegram memakai total setelah diskon; keuntungan sudah dikurangi diskon & poin yang ditukar.
+
+DATA
+- loyalty_settings.tsv, point_adjust.tsv (ikut Backup & Restore). Riwayat penjualan lama tetap terbaca.
+
+File yang diubah: loyalty/Loyalty.kt (baru), sales/Sales.kt, receipt/Receipt.kt, telegram/TelegramFormat.kt,
+MainActivity.kt, res/layout/section_receipt.xml.

@@ -69,6 +69,11 @@ object TelegramFormat {
         } else lines
         sb.append("\n<pre>").append(esc(shown.joinToString("\n"))).append("</pre>")
 
+        if (sale.discount > 0L) {
+            sb.append("\nDiskon").append(if (sale.discountLabel.isNotBlank()) " (" + esc(cut(sale.discountLabel, 40)) + ")" else "")
+                .append(": -").append(rp(sale.discount))
+        }
+        if (sale.pointsUsed > 0) sb.append("\nPoin dipakai: ").append(sale.pointsUsed).append(" (-").append(rp(sale.pointsValue)).append(")")
         sb.append("\n<b>Total: ").append(rp(sale.total)).append("</b> (").append(sale.qty).append(" barang)")
         sale.paid?.let { paid ->
             sb.append("\nBayar: ").append(rp(paid)).append(" · Kembali: ").append(rp(paid - sale.total))

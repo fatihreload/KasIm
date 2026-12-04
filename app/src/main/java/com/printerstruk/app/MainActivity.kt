@@ -89,6 +89,16 @@ import com.printerstruk.app.management.StockMovementStore
 import com.printerstruk.app.management.LostItem
 import com.printerstruk.app.management.LostItemStore
 import com.printerstruk.app.management.ReturnItem
+import com.printerstruk.app.management.PendingItem
+import com.printerstruk.app.management.PendingMatch
+import com.printerstruk.app.management.PendingOrder
+import com.printerstruk.app.management.PendingOrderStore
+import com.printerstruk.app.loyalty.Discount
+import com.printerstruk.app.loyalty.DiscountType
+import com.printerstruk.app.loyalty.LoyaltyCalc
+import com.printerstruk.app.loyalty.LoyaltySettings
+import com.printerstruk.app.loyalty.LoyaltyStore
+import com.printerstruk.app.loyalty.Pricing
 import com.printerstruk.app.management.ReturnItemStore
 import com.printerstruk.app.management.PurchaseImportStore
 import com.printerstruk.app.management.LocalBackup
@@ -259,6 +269,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var stockMovementStore: StockMovementStore
     private lateinit var lostItemStore: LostItemStore
     private lateinit var returnItemStore: ReturnItemStore
+    private lateinit var pendingOrderStore: PendingOrderStore
+    private lateinit var loyaltyStore: LoyaltyStore
+    private var loyalty: LoyaltySettings = LoyaltySettings()
+    private var appliedDiscount: Discount? = null
+    private var pointsWanted = 0
+    private val pointBalanceCache = java.util.concurrent.ConcurrentHashMap<Pair<Long, Long>, Int>()
     private lateinit var purchaseImportStore: PurchaseImportStore
     private var pendingReceiptPhoto: File? = null
     private lateinit var ownerPin: OwnerPinManager
@@ -293,12 +309,12 @@ class MainActivity : AppCompatActivity() {
     private val receiptCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val photo = pendingReceiptPhoto
         pendingReceiptPhoto = null
-        if (saved && photo != null && photo.exists()) processPurchaseReceipt(Uri.fromFile(photo))
+        if (saved && photo != null && photo.exists()) processReceiptPhoto(Uri.fromFile(photo))
         else toast("Foto struk tidak jadi diambil")
     }
 
     private val receiptGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) processPurchaseReceipt(uri)
+        if (uri != null) processReceiptPhoto(uri)
     }
 
     private val evidenceCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
@@ -478,6 +494,9 @@ class MainActivity : AppCompatActivity() {
         stockMovementStore = StockMovementStore(this)
         lostItemStore = LostItemStore(this)
         returnItemStore = ReturnItemStore(this)
+        pendingOrderStore = PendingOrderStore(this)
+        loyaltyStore = LoyaltyStore(this)
+        loyalty = loyaltyStore.load()
         purchaseImportStore = PurchaseImportStore(this)
         ownerPin = OwnerPinManager(PrefsKeyValueStore(this))
         TelegramReporter.init(this)
@@ -963,7 +982,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Navigasi halaman ----------
 
-    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK, RETURNS }
+    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK, RETURNS, PENDING, LOYALTY }
 
     private fun pageTitle(page: Page): String = when (page) {
         Page.HOME -> "Beranda"
@@ -976,6 +995,8 @@ class MainActivity : AppCompatActivity() {
         Page.LOSTITEMS -> "Barang Hilang"
         Page.LOWSTOCK -> "Peringatan Stok"
         Page.RETURNS -> "Retur Barang"
+        Page.PENDING -> "Pesanan Nanti"
+        Page.LOYALTY -> "Poin & Diskon"
         Page.HISTORY -> "Riwayat Penjualan"
         Page.REPORT -> "Laporan & Rekap"
         Page.TELEGRAM -> "Telegram"
@@ -997,6 +1018,8 @@ class MainActivity : AppCompatActivity() {
         Page.LOSTITEMS -> "Catatan barang hilang dari cek stok"
         Page.LOWSTOCK -> "Stok hampir habis dan produk kedaluwarsa"
         Page.RETURNS -> "Barang reject yang diambil sales untuk diganti"
+        Page.PENDING -> "Bon titipan pelanggan: scan & cocokkan barangnya"
+        Page.LOYALTY -> "Aturan poin dan diskon, hanya untuk pemilik toko"
         Page.HISTORY -> "Semua transaksi tersimpan"
         Page.REPORT -> "Ringkasan omzet dan penjualan"
         Page.TELEGRAM -> "Pengaturan dan laporan melalui Telegram"
@@ -1014,6 +1037,8 @@ class MainActivity : AppCompatActivity() {
         Page.LOWSTOCK -> R.id.navLowStock
         Page.LOSTITEMS -> R.id.navStockCheck
         Page.RETURNS -> R.id.navMore
+        Page.PENDING -> R.id.navMore
+        Page.LOYALTY -> R.id.navMore
         Page.TELEGRAM -> R.id.navTelegram
         Page.MORE -> R.id.navMore
         else -> R.id.navHome
@@ -1313,6 +1338,10 @@ class MainActivity : AppCompatActivity() {
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
+            managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
+            managementRow(column, "Poin & diskon", "Atur poin pelanggan dan pilihan diskon (PIN pemilik)", "🎁") {
+                requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.") { openPage(Page.LOYALTY) }
+            }
             managementRow(column, "Retur barang", "Catat barang reject yang diambil sales & status tukar", "↩️") { openPage(Page.RETURNS) }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
             managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
@@ -1387,6 +1416,7 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun choosePurchaseReceiptSource() {
+        pendingBonMode = false
         MaterialAlertDialogBuilder(this)
             .setTitle("Scan struk pembelian")
             .setItems(arrayOf("📷  Foto dengan kamera", "🖼️  Pilih foto dari galeri", "✍️  Input manual tanpa foto")) { _, which ->
@@ -2165,6 +2195,1010 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Batal", null)
             .show()
+    }
+
+    // ---------- Pesanan nanti (bon titipan pelanggan, dicocokkan dengan scan barang) ----------
+
+    private var pendingOpenOrderId: Long? = null
+    private var pendingBonMode = false
+
+    private fun pendingButton(label: String, filled: Boolean, onClick: () -> Unit): com.google.android.material.button.MaterialButton {
+        val button = if (filled) com.google.android.material.button.MaterialButton(this)
+        else com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
+        return button.apply {
+            text = label
+            isAllCaps = false
+            ButtonIcons.iconFor(label)?.let { ButtonIcons.setIcon(this, it, 20, 6) }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun pendingCard(bgColor: Int, strokeColor: Int): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = GradientDrawable().apply {
+            setColor(bgColor)
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), strokeColor)
+        }
+    }
+
+    private fun refreshPendingIfShown() {
+        if (shownPage == Page.PENDING) renderPendingPage()
+    }
+
+    private fun savePendingItems(orderId: Long, list: List<PendingItem>) {
+        pendingOrderStore.replaceItems(orderId, list)
+        LocalBackup.autoBackupAsync(this)
+    }
+
+    private fun renderPendingPage() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        val open = pendingOpenOrderId?.let { pendingOrderStore.get(it) }
+        if (open == null) {
+            pendingOpenOrderId = null
+            renderPendingList(box)
+        } else {
+            renderPendingDetail(box, open)
+        }
+    }
+
+    private fun renderPendingList(box: LinearLayout) {
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val okBg = ContextCompat.getColor(this, R.color.status_ok_bg)
+        val cardColor = ContextCompat.getColor(this, R.color.card)
+        val brand = ContextCompat.getColor(this, R.color.brand)
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
+        val soft = ContextCompat.getColor(this, R.color.text_secondary)
+        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+
+        box.addView(pendingButton("Tambah pesanan nanti (scan bon)", true) { choosePendingBonSource() },
+            LinearLayout.LayoutParams(match, wrap))
+
+        val all = pendingOrderStore.all()
+        if (all.isEmpty()) {
+            box.addView(TextView(this).apply {
+                text = "Belum ada pesanan nanti.\n\nContoh: pelanggan menitipkan bon belanjaan dan mengambilnya nanti. " +
+                    "Foto bon itu, isinya muncul otomatis di sini. Saat barang disiapkan, scan satu per satu; " +
+                    "barang yang cocok dicentang. Setelah semua cocok, masukkan ke transaksi."
+                textSize = 14f
+                setTextColor(soft)
+                setPadding(0, dp(24), 0, 0)
+            })
+            return
+        }
+        val waiting = all.filter { !it.isDone }
+        val done = all.filter { it.isDone }
+        box.addView(TextView(this).apply {
+            text = if (waiting.isEmpty()) "Tidak ada pesanan yang menunggu" else "${waiting.size} pesanan menunggu"
+            textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(dark)
+            setPadding(0, dp(12), 0, dp(4))
+        })
+        waiting.forEach { order ->
+            val ready = order.completeCount == order.items.size
+            val card = pendingCard(if (ready) okBg else cardColor, if (ready) okColor else brand)
+            card.addView(TextView(this).apply {
+                text = (if (ready) "✓ " else "🕒 ") + order.customer.ifBlank { "Pesanan tanpa nama" }
+                textSize = 16f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(if (ready) okColor else dark)
+            })
+            card.addView(TextView(this).apply {
+                text = "${order.items.size} jenis barang • ${order.completeCount} sudah cocok\n" +
+                    "Dititipkan: ${dateFormat.format(Date(order.time))}"
+                textSize = 13f; setTextColor(dark)
+            })
+            card.setOnClickListener { pendingOpenOrderId = order.id; renderPendingPage() }
+            box.addView(card, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+        }
+        if (done.isNotEmpty()) {
+            box.addView(TextView(this).apply {
+                text = "Sudah masuk transaksi"
+                textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(soft)
+                setPadding(0, dp(18), 0, dp(2))
+            })
+            done.forEach { order ->
+                val card = pendingCard(okBg, okColor)
+                card.addView(TextView(this).apply {
+                    text = "✓ " + order.customer.ifBlank { "Pesanan tanpa nama" } + "  •  ${order.items.size} jenis barang"
+                    textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(okColor)
+                })
+                card.addView(TextView(this).apply {
+                    text = "Masuk transaksi: ${dateFormat.format(Date(order.doneTime))}"
+                    textSize = 12f; setTextColor(dark)
+                })
+                card.addView(pendingButton("Hapus", false) { confirmDeletePendingOrder(order) },
+                    LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) })
+                box.addView(card, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+            }
+        }
+    }
+
+    private fun renderPendingDetail(box: LinearLayout, order: PendingOrder) {
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val okBg = ContextCompat.getColor(this, R.color.status_ok_bg)
+        val cardColor = ContextCompat.getColor(this, R.color.card)
+        val divider = ContextCompat.getColor(this, R.color.divider)
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
+        val soft = ContextCompat.getColor(this, R.color.text_secondary)
+        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+
+        box.addView(pendingButton("Kembali ke daftar pesanan", false) { pendingOpenOrderId = null; renderPendingPage() },
+            LinearLayout.LayoutParams(match, wrap))
+        box.addView(TextView(this).apply {
+            text = order.customer.ifBlank { "Pesanan tanpa nama" }
+            textSize = 19f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(dark)
+            setPadding(0, dp(12), 0, 0)
+        })
+        val total = order.items.size
+        val ready = order.completeCount
+        box.addView(TextView(this).apply {
+            text = "Dititipkan ${dateFormat.format(Date(order.time))}\n" +
+                if (ready == total) "✓ Semua $total barang sudah cocok" else "$ready dari $total barang sudah cocok (dicentang)"
+            textSize = 13f
+            setTextColor(if (ready == total) okColor else soft)
+            setPadding(0, dp(2), 0, dp(8))
+        })
+        if (ready < total) {
+            box.addView(pendingButton("Scan barang satu per satu", true) { scanPendingItems(order.id) },
+                LinearLayout.LayoutParams(match, wrap))
+        }
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tools.addView(pendingButton("Tambah barang", false) { addPendingItemDialog(order.id) },
+            LinearLayout.LayoutParams(0, wrap, 1f))
+        tools.addView(pendingButton("Hapus pesanan", false) { confirmDeletePendingOrder(order) },
+            LinearLayout.LayoutParams(0, wrap, 1f).apply { marginStart = dp(8) })
+        box.addView(tools, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
+
+        order.items.forEachIndexed { index, item ->
+            val complete = item.isComplete
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = GradientDrawable().apply {
+                    setColor(if (complete) okBg else cardColor)
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), if (complete) okColor else divider)
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showPendingItemMenu(order.id, index) }
+            }
+            row.addView(TextView(this).apply {
+                text = if (complete) "☑" else "☐"
+                textSize = 28f
+                setTextColor(if (complete) okColor else soft)
+                setPadding(0, 0, dp(12), 0)
+            })
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(this).apply {
+                text = item.name
+                textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(if (complete) okColor else dark)
+            })
+            val productName = products.firstOrNull { it.id == item.productId }?.name
+            col.addView(TextView(this).apply {
+                text = "Jumlah di bon: ${item.qty}  •  cocok: ${item.scanned.coerceAtMost(item.qty)}/${item.qty}" +
+                    when {
+                        productName != null && !productName.equals(item.name, ignoreCase = true) -> "\nProduk toko: $productName"
+                        productName == null -> "\nBelum terhubung ke produk toko (terhubung otomatis saat discan)"
+                        else -> ""
+                    }
+                textSize = 12f; setTextColor(dark)
+            })
+            row.addView(col, LinearLayout.LayoutParams(0, wrap, 1f))
+            box.addView(row, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+        }
+
+        val rest = total - ready
+        val label = if (rest == 0) "Masukkan ke transaksi ($total barang)" else "Masukkan yang sudah dicentang ke transaksi ($ready)"
+        box.addView(pendingButton(label, ready > 0) { confirmMovePendingToCart(order.id) },
+            LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(16) })
+    }
+
+    private fun confirmDeletePendingOrder(order: PendingOrder) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus pesanan?")
+            .setMessage("Pesanan ${order.customer.ifBlank { "tanpa nama" }} (${order.items.size} jenis barang) akan dihapus dari daftar.")
+            .setPositiveButton("Hapus") { _, _ ->
+                pendingOrderStore.delete(order.id)
+                LocalBackup.autoBackupAsync(this)
+                if (pendingOpenOrderId == order.id) pendingOpenOrderId = null
+                toast("Pesanan dihapus")
+                refreshPendingIfShown()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    // --- Menambah pesanan dari foto bon ---
+
+    private fun choosePendingBonSource() {
+        pendingBonMode = true
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Scan bon titipan")
+            .setItems(arrayOf("📷  Foto bon dengan kamera", "🖼️  Pilih foto bon dari galeri", "✍️  Input manual tanpa foto")) { _, which ->
+                when (which) {
+                    0 -> takePurchaseReceiptPhoto()
+                    1 -> receiptGalleryLauncher.launch("image/*")
+                    2 -> { pendingBonMode = false; showPendingBonReview("") }
+                }
+            }
+            .setOnCancelListener { pendingBonMode = false }
+            .show()
+    }
+
+    /** Foto dari kamera / galeri: bila sedang membuat pesanan nanti, isinya dibaca sebagai bon titipan. */
+    private fun processReceiptPhoto(uri: Uri) {
+        if (pendingBonMode) {
+            pendingBonMode = false
+            processPendingBon(uri)
+        } else {
+            processPurchaseReceipt(uri)
+        }
+    }
+
+    private fun processPendingBon(uri: Uri) {
+        toast("Membaca isi bon…")
+        runCatching { InputImage.fromFilePath(this, uri) }
+            .onSuccess { image ->
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                recognizer.process(image)
+                    .addOnSuccessListener { result ->
+                        recognizer.close()
+                        showPendingBonReview(result.text)
+                    }
+                    .addOnFailureListener { error ->
+                        recognizer.close()
+                        showError("Bon belum bisa dibaca. Kamu tetap bisa input manual.\n\n${error.localizedMessage ?: "Coba foto ulang dengan pencahayaan lebih baik."}")
+                    }
+            }
+            .onFailure { showError("Foto tidak bisa dibuka: ${it.message}") }
+    }
+
+    /** Daftar (nama barang, jumlah) dari teks hasil OCR bon. Bon tanpa harga pun dikenali. */
+    private fun parsePendingBonLines(ocrText: String): List<Pair<String, Int>> {
+        val result = mutableListOf<Pair<String, Int>>()
+        val priced = parsePurchaseLines(ocrText)
+        priced.forEach { result += it.first to it.second }
+        val known = priced.map { it.first.lowercase() }
+        val ignored = Regex("(?i)total|subtotal|tunai|kembali|diskon|ppn|tanggal|invoice|nota|faktur|alamat|telp|terima kasih|kasir|struk")
+        val withQtyFirst = Regex("^(\\d{1,4})\\s*[xX×]?\\s+([A-Za-z].*)$")
+        val withQtyLast = Regex("^([A-Za-z].*?)\\s*[xX×]\\s*(\\d{1,4})$")
+        fun add(nameRaw: String, qtyRaw: String) {
+            val name = nameRaw.trim().replace(Regex("\\s+"), " ").trim('-', ':', '.', '|')
+            val qty = qtyRaw.toIntOrNull() ?: return
+            if (name.length >= 2 && name.any(Char::isLetter) && qty in 1..99_999) result += name to qty
+        }
+        ocrText.lines().map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.length >= 3 }.forEach { line ->
+            if (ignored.containsMatchIn(line)) return@forEach
+            if (known.any { line.lowercase().contains(it) }) return@forEach
+            val first = withQtyFirst.find(line)
+            val last = withQtyLast.find(line)
+            when {
+                first != null -> add(first.groupValues[2], first.groupValues[1])
+                last != null -> add(last.groupValues[1], last.groupValues[2])
+            }
+        }
+        return result
+    }
+
+    private fun showPendingBonReview(ocrText: String) {
+        val parsed = parsePendingBonLines(ocrText)
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(4)) }
+        val customer = EditText(this).apply {
+            hint = "Nama pelanggan (opsional)"
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        outer.addView(customer)
+        outer.addView(TextView(this).apply {
+            text = when {
+                ocrText.isBlank() -> "Isi barang titipan secara manual."
+                parsed.isEmpty() -> "Tulisan terbaca, tetapi daftar barang belum dikenali otomatis. Isi manual di bawah."
+                else -> "${parsed.size} barang terbaca dari bon. Periksa nama dan jumlahnya, perbaiki bila salah."
+            }
+            textSize = 12f
+            setPadding(0, dp(8), 0, dp(8))
+        })
+        if (ocrText.isNotBlank() && parsed.isEmpty()) {
+            outer.addView(TextView(this).apply {
+                text = "Teks terbaca:\n$ocrText"
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setBackgroundResource(R.drawable.bg_field)
+            })
+        }
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        outer.addView(rows)
+        val drafts = mutableListOf<Pair<EditText, EditText>>()
+
+        fun addLine(nameValue: String = "", qtyValue: String = "1") {
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val name = EditText(this).apply { hint = "Nama barang"; setSingleLine(true); setText(nameValue); textSize = 14f }
+            val qty = EditText(this).apply {
+                hint = "Jml"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf<InputFilter>(InputFilter.LengthFilter(5))
+                setText(qtyValue); textSize = 14f; gravity = Gravity.CENTER
+            }
+            val pair = name to qty
+            val remove = TextView(this).apply {
+                text = "✕"; textSize = 18f
+                gravity = Gravity.CENTER
+                contentDescription = "Hapus baris"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.status_error))
+                setOnClickListener { rows.removeView(line); drafts.remove(pair) }
+            }
+            line.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            line.addView(qty, LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
+            line.addView(remove, LinearLayout.LayoutParams(dp(40), dp(40)))
+            rows.addView(line)
+            drafts += pair
+        }
+        parsed.forEach { addLine(it.first, it.second.toString()) }
+        if (drafts.isEmpty()) addLine()
+        val addButton = Button(this).apply { text = "+ Tambah barang"; isAllCaps = false }
+        ButtonIcons.setIcon(addButton, R.drawable.btn3d_plus, 22)
+        addButton.setOnClickListener { addLine() }
+        outer.addView(addButton)
+
+        MaterialAlertDialogBuilder(this).setTitle("Periksa isi bon")
+            .setView(ScrollView(this).apply { addView(outer) })
+            .setPositiveButton("Simpan pesanan", null)
+            .setNegativeButton("Batal", null)
+            .showWithTopClose().also { dialog ->
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val lines = drafts.mapNotNull { (nameField, qtyField) ->
+                        val name = nameField.text.toString().trim()
+                        val qty = qtyField.text.toString().trim().toIntOrNull() ?: 1
+                        if (name.isBlank() || qty <= 0) null else name to qty.coerceAtMost(99_999)
+                    }
+                    if (lines.isEmpty()) { toast("Isi minimal satu barang"); return@setOnClickListener }
+                    val newItems = lines.map { (name, qty) ->
+                        val product = PendingMatch.productForName(products, name)
+                        PendingItem(name = product?.name ?: name, qty = qty, productId = product?.id ?: 0L)
+                    }
+                    runCatching { pendingOrderStore.create(customer.text.toString(), newItems) }
+                        .onSuccess { order ->
+                            dialog.dismiss()
+                            LocalBackup.autoBackupAsync(this)
+                            pendingOpenOrderId = order.id
+                            toast("Pesanan nanti tersimpan: ${order.items.size} jenis barang")
+                            if (shownPage == Page.PENDING) renderPendingPage() else openPage(Page.PENDING)
+                        }
+                        .onFailure { showError("Gagal menyimpan pesanan: ${it.message}") }
+                }
+            }
+    }
+
+    // --- Menambah / mengubah barang pada pesanan ---
+
+    private fun addPendingItemDialog(orderId: Long) {
+        showReturnProductPicker { p ->
+            askNumber("Jumlah ${p.name}", 1, "Berapa banyak yang dipesan?") { qty ->
+                val order = pendingOrderStore.get(orderId) ?: return@askNumber
+                if (qty <= 0) return@askNumber
+                savePendingItems(orderId, order.items + PendingItem(p.name, qty.coerceAtMost(99_999), p.id))
+                refreshPendingIfShown()
+            }
+        }
+    }
+
+    private fun updatePendingItem(orderId: Long, index: Int, transform: (PendingItem) -> PendingItem) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        if (index !in order.items.indices) return
+        val list = order.items.toMutableList()
+        list[index] = transform(list[index])
+        savePendingItems(orderId, list)
+        refreshPendingIfShown()
+    }
+
+    private fun showPendingItemMenu(orderId: Long, index: Int) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        val item = order.items.getOrNull(index) ?: return
+        val labels = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+        if (item.isComplete) {
+            labels += "Batalkan centang"
+            actions += { updatePendingItem(orderId, index) { it.copy(scanned = 0) } }
+        } else {
+            labels += "Tandai cocok tanpa scan"
+            actions += { checkPendingItemManually(orderId, index) }
+        }
+        labels += "Pilih produk toko untuk barang ini"
+        actions += {
+            showReturnProductPicker { p -> updatePendingItem(orderId, index) { it.copy(productId = p.id, unitQty = 1) } }
+        }
+        labels += "Ubah jumlah"
+        actions += {
+            askNumber("Jumlah ${item.name}", item.qty, "Isi 0 untuk menghapus barang dari pesanan.") { qty ->
+                if (qty <= 0) {
+                    val current = pendingOrderStore.get(orderId)
+                    if (current != null) {
+                        val list = current.items.toMutableList()
+                        if (index in list.indices) list.removeAt(index)
+                        if (list.isEmpty()) {
+                            pendingOrderStore.delete(orderId)
+                            LocalBackup.autoBackupAsync(this)
+                            pendingOpenOrderId = null
+                            refreshPendingIfShown()
+                        } else {
+                            savePendingItems(orderId, list)
+                            refreshPendingIfShown()
+                        }
+                    }
+                } else {
+                    val newQty = qty.coerceAtMost(99_999)
+                    updatePendingItem(orderId, index) { it.copy(qty = newQty, scanned = it.scanned.coerceAtMost(newQty)) }
+                }
+            }
+        }
+        labels += "Hapus dari pesanan"
+        actions += {
+            val current = pendingOrderStore.get(orderId)
+            if (current != null) {
+                val list = current.items.toMutableList()
+                if (index in list.indices) list.removeAt(index)
+                if (list.isEmpty()) {
+                    pendingOrderStore.delete(orderId)
+                    LocalBackup.autoBackupAsync(this)
+                    pendingOpenOrderId = null
+                } else {
+                    savePendingItems(orderId, list)
+                }
+                refreshPendingIfShown()
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(item.name)
+            .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
+            .showWithTopClose()
+    }
+
+    /** Barang tanpa barcode: centang manual. Barang harus terhubung ke produk toko agar harganya jelas. */
+    private fun checkPendingItemManually(orderId: Long, index: Int) {
+        val item = pendingOrderStore.get(orderId)?.items?.getOrNull(index) ?: return
+        if (item.isLinked && products.any { it.id == item.productId }) {
+            updatePendingItem(orderId, index) { it.copy(scanned = it.qty) }
+        } else {
+            toast("Pilih produk toko untuk \"${item.name}\" dulu")
+            showReturnProductPicker { p ->
+                updatePendingItem(orderId, index) { it.copy(productId = p.id, unitQty = 1, scanned = it.qty) }
+            }
+        }
+    }
+
+    // --- Scan barang satu per satu ---
+
+    private fun scanPendingItems(orderId: Long) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        if (order.items.all { it.isComplete }) {
+            toast("Semua barang sudah cocok ✓")
+            return
+        }
+        val left = order.items.count { !it.isComplete }
+        startScan("Scan barang pesanan (tersisa $left jenis)") { code -> handlePendingScan(orderId, code) }
+    }
+
+    /** Setelah satu barang cocok, kamera dibuka lagi otomatis sampai semua barang dicentang. */
+    private fun continuePendingScan(orderId: Long) {
+        binding.root.postDelayed({
+            if (!isFinishing && !isDestroyed) scanPendingItems(orderId)
+        }, 450)
+    }
+
+    private fun showPendingScanMessage(orderId: Long, title: String, message: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Scan lagi") { _, _ -> scanPendingItems(orderId) }
+            .setNegativeButton("Selesai", null)
+            .show()
+    }
+
+    private fun handlePendingScan(orderId: Long, code: String) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        val product = ProductSearch.findByBarcode(products, code)
+        if (product == null) {
+            showPendingScanMessage(orderId, "Barcode belum terdaftar", "Barcode $code belum ada di daftar produk, jadi belum bisa dicocokkan dengan bon.")
+            return
+        }
+        val index = PendingMatch.itemIndexFor(order.items, product)
+        if (index >= 0) {
+            applyPendingScan(orderId, index, product)
+            return
+        }
+        // Nama di bon tidak mirip dengan produk: tanya barang bon yang mana (hanya yang belum terhubung & belum dicentang).
+        val open = order.items.withIndex().filter { (_, item) -> !item.isLinked && !item.isComplete }
+        if (open.isEmpty()) {
+            val already = order.items.any { it.productId == product.id && it.isComplete }
+            showPendingScanMessage(
+                orderId,
+                if (already) "Sudah lengkap" else "Tidak ada di bon",
+                if (already) "${product.name} sudah cocok semua jumlahnya."
+                else "${product.name} tidak ada di bon pesanan ini."
+            )
+            return
+        }
+        val labels = open.map { "${it.value.name} (x${it.value.qty})" } + "Bukan bagian dari pesanan ini"
+        MaterialAlertDialogBuilder(this)
+            .setTitle("${product.name} sama dengan barang bon yang mana?")
+            .setItems(labels.toTypedArray()) { _, which ->
+                if (which < open.size) applyPendingScan(orderId, open[which].index, product)
+                else scanPendingItems(orderId)
+            }
+            .setNegativeButton("Selesai", null)
+            .show()
+    }
+
+    private fun applyPendingScan(orderId: Long, index: Int, product: Product) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        val list = order.items.toMutableList()
+        val current = list.getOrNull(index) ?: return
+        val next = current.copy(productId = product.id, unitQty = 1, scanned = (current.scanned + 1).coerceAtMost(current.qty))
+        list[index] = next
+        savePendingItems(orderId, list)
+        refreshPendingIfShown()
+        if (list.all { it.isComplete }) {
+            Snackbar.make(binding.root, "✓ Semua barang cocok. Siap dimasukkan ke transaksi.", Snackbar.LENGTH_INDEFINITE)
+                .setAction("Masukkan") { confirmMovePendingToCart(orderId) }
+                .show()
+        } else {
+            toast("✓ ${product.name} (${next.scanned}/${next.qty})")
+            continuePendingScan(orderId)
+        }
+    }
+
+    // --- Masukkan ke transaksi ---
+
+    private fun confirmMovePendingToCart(orderId: Long) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        val ready = order.items.count { it.isComplete && it.isLinked }
+        val rest = order.items.size - ready
+        if (ready == 0) {
+            toast("Belum ada barang yang dicentang")
+            return
+        }
+        if (rest == 0) {
+            movePendingToCart(orderId)
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Masih ada barang belum cocok")
+            .setMessage("$ready barang sudah dicentang, $rest belum.\n\nMasukkan yang sudah dicentang saja ke transaksi? Sisanya tetap tersimpan di pesanan.")
+            .setPositiveButton("Masukkan yang dicentang") { _, _ -> movePendingToCart(orderId) }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun movePendingToCart(orderId: Long) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        val moved = mutableListOf<PendingItem>()
+        val kept = mutableListOf<PendingItem>()
+        order.items.forEach { pending ->
+            val product = if (pending.isComplete && pending.isLinked) products.firstOrNull { it.id == pending.productId } else null
+            if (product == null) {
+                kept += pending
+                return@forEach
+            }
+            val units = product.sellUnits()
+            val unit = units.firstOrNull { it.unitQty == pending.unitQty } ?: units[0]
+            CartOps.add(items, unit.cartName(product), unit.price, pending.qty, unit.cost, product.id, unit.unitQty)
+            moved += pending
+        }
+        if (moved.isEmpty()) {
+            showError("Produk untuk barang yang dicentang tidak ditemukan lagi di daftar produk.")
+            return
+        }
+        if (kept.isEmpty()) pendingOrderStore.markDone(orderId, System.currentTimeMillis())
+        else pendingOrderStore.replaceItems(orderId, kept)
+        LocalBackup.autoBackupAsync(this)
+        pendingOpenOrderId = null
+        renderItems()
+        toast("${moved.size} barang dimasukkan ke transaksi" + if (kept.isNotEmpty()) " (${kept.size} belum cocok tetap di pesanan)" else "")
+        openPage(Page.RECEIPT)
+    }
+
+    // ---------- Poin & diskon (aturannya dibuat pemilik toko) ----------
+
+    private fun invalidatePointBalances() = pointBalanceCache.clear()
+
+    /** Saldo poin pelanggan, dihitung dari riwayat penjualan + penyesuaian pemilik (disimpan sementara agar cepat). */
+    private fun pointBalanceOf(customerId: Long, excludeSaleId: Long = 0L): Int =
+        pointBalanceCache.getOrPut(customerId to excludeSaleId) {
+            LoyaltyCalc.balance(customerId, saleStore.all(), loyaltyStore.adjustments(), excludeSaleId)
+        }
+
+    /** Harga transaksi saat ini: subtotal, diskon, poin yang dipakai, total bayar, dan poin yang akan didapat. */
+    private fun currentPricing(): Pricing {
+        val cu = currentCustomer
+        val discount = if (loyalty.discountEnabled) appliedDiscount else null
+        val balance = if (cu != null && loyalty.pointsEnabled) pointBalanceOf(cu.id, currentSale?.id ?: 0L) else 0
+        val pricing = LoyaltyCalc.price(
+            items.sumOf { it.subtotal }, discount, pointsWanted, balance, cu != null, loyalty, ReceiptFormatter::rupiah
+        )
+        pointsWanted = pricing.pointsUsed
+        return pricing
+    }
+
+    private fun updateLoyaltyUi(pricing: Pricing) {
+        val r = binding.sectionReceipt
+        if (!loyalty.discountEnabled) appliedDiscount = null
+        val cu = currentCustomer
+        val showDiscount = loyalty.discountEnabled
+        val showPoints = loyalty.pointsEnabled && cu != null
+        r.layoutDiscountPoints.isVisible = showDiscount || showPoints
+        r.btnDiscount.isVisible = showDiscount
+        r.btnUsePoints.isVisible = showPoints
+        r.btnDiscount.text = if (pricing.discount > 0L) "Diskon -Rp ${ReceiptFormatter.rupiah(pricing.discount)}" else "Diskon"
+        r.btnUsePoints.text = if (pricing.pointsUsed > 0) "Poin ${pricing.pointsUsed}" else "Pakai poin"
+        r.txtPricingDetail.isVisible = pricing.hasAdjustment
+        if (pricing.hasAdjustment) {
+            r.txtPricingDetail.text = buildString {
+                append("Subtotal Rp ${ReceiptFormatter.rupiah(pricing.subtotal)}")
+                if (pricing.discount > 0L) {
+                    append("\nDiskon")
+                    if (pricing.discountLabel.isNotBlank()) append(" (${pricing.discountLabel})")
+                    append(": -Rp ${ReceiptFormatter.rupiah(pricing.discount)}")
+                }
+                if (pricing.pointsUsed > 0) append("\nPoin ${pricing.pointsUsed}: -Rp ${ReceiptFormatter.rupiah(pricing.pointsValue)}")
+            }
+        }
+        val info = when {
+            !loyalty.pointsEnabled -> null
+            cu == null -> "Pilih pelanggan agar bisa mengumpulkan dan memakai poin."
+            else -> {
+                val bal = pointBalanceOf(cu.id, currentSale?.id ?: 0L)
+                "Saldo poin ${cu.name}: $bal" + if (pricing.pointsEarned > 0) " • dapat +${pricing.pointsEarned} poin dari belanja ini" else ""
+            }
+        }
+        r.txtPointsInfo.isVisible = info != null
+        if (info != null) r.txtPointsInfo.text = info
+    }
+
+    private fun afterPricingChanged() {
+        updateTotals()
+        updateSaleStatus()
+    }
+
+    private fun askLong(title: String, message: String?, initial: Long, maxDigits: Int, onResult: (Long) -> Unit) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(maxDigits))
+            if (initial > 0L) setText(initial.toString())
+            selectAll()
+        }
+        val container = FrameLayout(this).apply {
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(input)
+        }
+        val builder = MaterialAlertDialogBuilder(this).setTitle(title).setView(container)
+        if (message != null) builder.setMessage(message)
+        val dialog = builder
+            .setPositiveButton("OK") { _, _ ->
+                input.text?.toString()?.trim()?.toLongOrNull()?.let(onResult)
+            }
+            .setNegativeButton("Batal", null)
+            .create()
+        input.setOnEditorActionListener { _, _, _ ->
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.performClick()
+            true
+        }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.showWithTopClose()
+        input.requestFocus()
+    }
+
+    /** Kasir memilih salah satu diskon buatan pemilik. Diskon manual wajib PIN pemilik. */
+    private fun showDiscountPicker() {
+        val subtotal = items.sumOf { it.subtotal }
+        if (subtotal <= 0L) {
+            toast("Tambahkan barang dulu.")
+            return
+        }
+        val labels = mutableListOf("Tanpa diskon")
+        val actions = mutableListOf<() -> Unit>({ appliedDiscount = null; afterPricingChanged() })
+        loyalty.discounts.forEach { d ->
+            labels += "${d.label(ReceiptFormatter::rupiah)}  (-Rp ${ReceiptFormatter.rupiah(d.amountOn(subtotal))})"
+            actions += { appliedDiscount = d; afterPricingChanged() }
+        }
+        if (loyalty.allowManualDiscount) {
+            labels += "Diskon manual (PIN pemilik)"
+            actions += { requireOwnerPin("Diskon manual hanya boleh dengan PIN pemilik toko.") { showManualDiscount() } }
+        }
+        if (labels.size == 1) {
+            toast("Belum ada pilihan diskon. Pemilik toko bisa menambahkannya di Lainnya → Poin & diskon.")
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pilih diskon")
+            .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
+            .setNegativeButton("Batal", null)
+            .showWithTopClose()
+    }
+
+    private fun showManualDiscount() {
+        val subtotal = items.sumOf { it.subtotal }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Diskon manual")
+            .setItems(arrayOf("Persen (%)", "Rupiah (Rp)")) { _, which ->
+                if (which == 0) {
+                    askLong("Diskon manual (%)", "Isi 1 sampai 100.", 0L, 3) { v ->
+                        if (v in 1L..100L) { appliedDiscount = Discount(0L, "Diskon manual", DiscountType.PERCENT, v); afterPricingChanged() }
+                        else toast("Isi antara 1 dan 100.")
+                    }
+                } else {
+                    askLong("Diskon manual (Rp)", "Paling banyak Rp ${ReceiptFormatter.rupiah(subtotal)} (total belanja).", 0L, 9) { v ->
+                        if (v in 1L..subtotal) { appliedDiscount = Discount(0L, "Diskon manual", DiscountType.NOMINAL, v); afterPricingChanged() }
+                        else toast("Diskon tidak boleh 0 atau lebih dari total belanja.")
+                    }
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .showWithTopClose()
+    }
+
+    private fun showUsePointsDialog() {
+        val cu = currentCustomer ?: return
+        val subtotal = items.sumOf { it.subtotal }
+        if (subtotal <= 0L) {
+            toast("Tambahkan barang dulu.")
+            return
+        }
+        val balance = pointBalanceOf(cu.id, currentSale?.id ?: 0L)
+        val afterDiscount = subtotal - (if (loyalty.discountEnabled) appliedDiscount?.amountOn(subtotal) ?: 0L else 0L)
+        val usable = LoyaltyCalc.maxUsable(balance, afterDiscount, loyalty)
+        if (usable <= 0) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Poin belum bisa dipakai")
+                .setMessage(
+                    "Saldo poin ${cu.name}: $balance.\n\n" +
+                        "Poin bisa dipakai bila minimal ${loyalty.minRedeem} poin, dan paling banyak membayar " +
+                        "${loyalty.maxRedeemPercent}% dari belanja. 1 poin = Rp ${ReceiptFormatter.rupiah(loyalty.pointValue)}."
+                )
+                .setPositiveButton("OK", null)
+                .showWithTopClose()
+            return
+        }
+        val labels = mutableListOf(
+            "Pakai $usable poin (-Rp ${ReceiptFormatter.rupiah(usable * loyalty.pointValue)})",
+            "Jumlah poin lain…"
+        )
+        val actions = mutableListOf<() -> Unit>(
+            { pointsWanted = usable; afterPricingChanged() },
+            {
+                askLong(
+                    "Jumlah poin", "Saldo $balance poin. Boleh dipakai ${loyalty.minRedeem} sampai $usable poin.",
+                    pointsWanted.toLong(), 7
+                ) { v ->
+                    if (v < loyalty.minRedeem || v > usable) toast("Isi antara ${loyalty.minRedeem} dan $usable poin.")
+                    else { pointsWanted = v.toInt(); afterPricingChanged() }
+                }
+            }
+        )
+        if (pointsWanted > 0) {
+            labels += "Tidak pakai poin"
+            actions += { pointsWanted = 0; afterPricingChanged() }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pakai poin ${cu.name} (saldo $balance)")
+            .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
+            .setNegativeButton("Batal", null)
+            .showWithTopClose()
+    }
+
+    // --- Halaman pengaturan (hanya terbuka dengan PIN pemilik) ---
+
+    private fun saveLoyalty(newSettings: LoyaltySettings) {
+        loyaltyStore.save(newSettings)
+        loyalty = newSettings
+        if (!loyalty.discountEnabled) appliedDiscount = null
+        if (!loyalty.pointsEnabled) pointsWanted = 0
+        invalidatePointBalances()
+        LocalBackup.autoBackupAsync(this)
+        if (shownPage == Page.LOYALTY) renderLoyaltyPage()
+        updateTotals()
+        updateSaleStatus()
+    }
+
+    private fun renderLoyaltyPage() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        val cardColor = ContextCompat.getColor(this, R.color.card)
+        val lineColor = ContextCompat.getColor(this, R.color.divider)
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
+        val soft = ContextCompat.getColor(this, R.color.text_secondary)
+        val brand = ContextCompat.getColor(this, R.color.brand)
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        fun rp(v: Long) = ReceiptFormatter.rupiah(v)
+
+        fun section(title: String): LinearLayout {
+            box.addView(TextView(this).apply {
+                text = title; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setTextColor(dark)
+                setPadding(dp(2), dp(16), 0, dp(6))
+            })
+            val card = pendingCard(cardColor, lineColor)
+            box.addView(card, LinearLayout.LayoutParams(match, wrap))
+            return card
+        }
+        fun note(parent: LinearLayout, text: String) = parent.addView(TextView(this).apply {
+            this.text = text; textSize = 13f; setTextColor(soft); setPadding(0, dp(4), 0, dp(4))
+        })
+        fun toggle(parent: LinearLayout, label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+            parent.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+                text = label; textSize = 15f; setTextColor(dark); isChecked = checked
+                setOnCheckedChangeListener { _, value -> onChange(value) }
+            }, LinearLayout.LayoutParams(match, wrap))
+        }
+        fun valueRow(parent: LinearLayout, title: String, value: String, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(2), dp(10), dp(2), dp(10)); isClickable = true; isFocusable = true
+                setOnClickListener { onClick() }
+            }
+            row.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(soft) })
+            row.addView(TextView(this).apply { text = "$value  ›"; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setTextColor(brand) })
+            parent.addView(row, LinearLayout.LayoutParams(match, wrap))
+        }
+
+        // ----- Poin -----
+        val pointCard = section("Poin pelanggan")
+        toggle(pointCard, "Aktifkan poin", loyalty.pointsEnabled) { saveLoyalty(loyalty.copy(pointsEnabled = it)) }
+        if (loyalty.pointsEnabled) {
+            valueRow(pointCard, "Dapat 1 poin setiap belanja", "Rp ${rp(loyalty.earnPerPoint)}") {
+                askLong("Belanja berapa untuk 1 poin?", "Contoh: 10000 berarti belanja Rp 10.000 dapat 1 poin.", loyalty.earnPerPoint, 9) { v ->
+                    if (v >= 1L) saveLoyalty(loyalty.copy(earnPerPoint = v)) else toast("Isi minimal Rp 1.")
+                }
+            }
+            valueRow(pointCard, "Nilai 1 poin saat dipakai", "Rp ${rp(loyalty.pointValue)}") {
+                askLong("Nilai 1 poin (Rp)", "Contoh: 100 berarti 50 poin = Rp 5.000.", loyalty.pointValue, 7) { v ->
+                    if (v >= 1L) saveLoyalty(loyalty.copy(pointValue = v)) else toast("Isi minimal Rp 1.")
+                }
+            }
+            valueRow(pointCard, "Poin minimal yang boleh dipakai", "${loyalty.minRedeem} poin") {
+                askLong("Poin minimal dipakai", null, loyalty.minRedeem.toLong(), 6) { v ->
+                    if (v >= 1L) saveLoyalty(loyalty.copy(minRedeem = v.toInt())) else toast("Isi minimal 1.")
+                }
+            }
+            valueRow(pointCard, "Poin paling banyak membayar", "${loyalty.maxRedeemPercent}% dari belanja") {
+                askLong("Batas poin (%)", "Isi 1 sampai 100. Contoh: 50 berarti poin hanya boleh membayar setengah belanja.", loyalty.maxRedeemPercent.toLong(), 3) { v ->
+                    if (v in 1L..100L) saveLoyalty(loyalty.copy(maxRedeemPercent = v.toInt())) else toast("Isi antara 1 dan 100.")
+                }
+            }
+            note(pointCard, "Poin hanya untuk pelanggan yang dipilih di transaksi. Poin dihitung dari total bayar (setelah diskon dan poin).")
+        } else {
+            note(pointCard, "Nyalakan agar pelanggan mengumpulkan poin tiap belanja dan bisa menukarnya jadi potongan harga.")
+        }
+
+        // ----- Diskon -----
+        val discountCard = section("Diskon")
+        toggle(discountCard, "Aktifkan diskon", loyalty.discountEnabled) { saveLoyalty(loyalty.copy(discountEnabled = it)) }
+        if (loyalty.discountEnabled) {
+            toggle(discountCard, "Kasir boleh diskon manual (wajib PIN pemilik)", loyalty.allowManualDiscount) {
+                saveLoyalty(loyalty.copy(allowManualDiscount = it))
+            }
+            if (loyalty.discounts.isEmpty()) note(discountCard, "Belum ada pilihan diskon. Tambahkan, misalnya \"Member 5%\" atau \"Promo Rp 2.000\".")
+            loyalty.discounts.forEach { d ->
+                valueRow(discountCard, d.name, if (d.type == DiscountType.PERCENT) "${d.value}%" else "Rp ${rp(d.value)}") { showDiscountEditor(d) }
+            }
+            discountCard.addView(pendingButton("Tambah diskon", true) { showDiscountEditor(null) },
+                LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+        } else {
+            note(discountCard, "Nyalakan agar kasir bisa memilih diskon yang kamu buat.")
+        }
+
+        // ----- Saldo poin pelanggan -----
+        if (loyalty.pointsEnabled) {
+            val saldoCard = section("Saldo poin pelanggan")
+            if (customers.isEmpty()) {
+                note(saldoCard, "Belum ada pelanggan.")
+            } else {
+                note(saldoCard, "Ketuk nama untuk menambah atau mengurangi poin.")
+                customers.sortedBy { it.name.lowercase() }.forEach { cu ->
+                    valueRow(saldoCard, cu.name, "${pointBalanceOf(cu.id)} poin") { showPointAdjust(cu) }
+                }
+            }
+        }
+    }
+
+    private fun showDiscountEditor(existing: Discount?) {
+        val pad = dp(24)
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, dp(8), pad, 0) }
+        val name = EditText(this).apply {
+            hint = "Nama diskon, mis. Member"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(30))
+            setText(existing?.name.orEmpty())
+        }
+        val group = android.widget.RadioGroup(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val rbPercent = android.widget.RadioButton(this).apply { text = "Persen (%)"; id = View.generateViewId() }
+        val rbNominal = android.widget.RadioButton(this).apply { text = "Rupiah (Rp)"; id = View.generateViewId() }
+        group.addView(rbPercent); group.addView(rbNominal)
+        group.check(if (existing?.type == DiscountType.NOMINAL) rbNominal.id else rbPercent.id)
+        val value = EditText(this).apply {
+            hint = "Besar diskon"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(9))
+            if (existing != null) setText(existing.value.toString())
+        }
+        column.addView(name); column.addView(group); column.addView(value)
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) "Tambah diskon" else "Ubah diskon")
+            .setView(column)
+            .setPositiveButton("Simpan", null)
+            .setNegativeButton("Batal", null)
+        if (existing != null) builder.setNeutralButton("Hapus", null)
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            ButtonIcons.decorateDialog(dialog)
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val label = name.text?.toString()?.trim().orEmpty()
+                val amount = value.text?.toString()?.trim()?.toLongOrNull() ?: 0L
+                val type = if (group.checkedRadioButtonId == rbNominal.id) DiscountType.NOMINAL else DiscountType.PERCENT
+                when {
+                    label.isEmpty() -> toast("Isi nama diskon.")
+                    type == DiscountType.PERCENT && amount !in 1L..100L -> toast("Persen harus 1 sampai 100.")
+                    type == DiscountType.NOMINAL && amount < 1L -> toast("Isi besar diskon.")
+                    else -> {
+                        val list = loyalty.discounts.toMutableList()
+                        if (existing == null) list += Discount(loyaltyStore.nextDiscountId(loyalty), label, type, amount)
+                        else {
+                            val i = list.indexOfFirst { it.id == existing.id }
+                            if (i >= 0) list[i] = existing.copy(name = label, type = type, value = amount)
+                        }
+                        if (appliedDiscount?.id == existing?.id && existing != null) appliedDiscount = null
+                        dialog.dismiss()
+                        saveLoyalty(loyalty.copy(discounts = list))
+                    }
+                }
+            }
+            if (existing != null) {
+                dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+                    dialog.dismiss()
+                    if (appliedDiscount?.id == existing.id) appliedDiscount = null
+                    saveLoyalty(loyalty.copy(discounts = loyalty.discounts.filter { it.id != existing.id }))
+                }
+            }
+        }
+        dialog.showWithTopClose()
+    }
+
+    private fun showPointAdjust(cu: Customer) {
+        val balance = pointBalanceOf(cu.id)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("${cu.name} · $balance poin")
+            .setItems(arrayOf("Tambah poin", "Kurangi poin")) { _, which ->
+                val add = which == 0
+                askLong(if (add) "Tambah poin" else "Kurangi poin", if (add) null else "Saldo sekarang $balance poin.", 0L, 7) { v ->
+                    val amount = v.toInt()
+                    when {
+                        amount <= 0 -> toast("Isi jumlah poin.")
+                        !add && amount > balance -> toast("Poin tidak cukup. Saldo $balance.")
+                        else -> {
+                            loyaltyStore.addAdjustment(cu.id, if (add) amount else -amount, "Penyesuaian pemilik")
+                            invalidatePointBalances()
+                            LocalBackup.autoBackupAsync(this)
+                            toast(if (add) "$amount poin ditambahkan" else "$amount poin dikurangi")
+                            renderLoyaltyPage()
+                            updateTotals()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Tutup", null)
+            .showWithTopClose()
     }
 
     // ---------- Retur barang (barang reject diambil sales, ditukar belakangan) ----------
@@ -2960,6 +3994,9 @@ class MainActivity : AppCompatActivity() {
                     val lineAmount = item.subtotal
                     rows += "PENJUALAN | ${date.format(Date(sale.time))} | $transactionLabel | ${item.name} x${item.qty} @ Rp ${ReceiptFormatter.rupiah(item.price)} = Rp ${ReceiptFormatter.rupiah(lineAmount)} | Rp ${ReceiptFormatter.rupiah(lineAmount)}"
                 }
+                if (sale.discount + sale.pointsValue > 0L) {
+                    rows += "POTONGAN STRUK | ${date.format(Date(sale.time))} | $transactionLabel | Diskon & poin | -Rp ${ReceiptFormatter.rupiah(sale.discount + sale.pointsValue)}"
+                }
                 // Subtotal setiap struk ditampilkan sendiri agar waktu dan jumlah tidak tergabung.
                 rows += "TOTAL STRUK | ${date.format(Date(sale.time))} | $transactionLabel | Subtotal transaksi | Rp ${ReceiptFormatter.rupiah(sale.total)}"
             }
@@ -3301,6 +4338,7 @@ class MainActivity : AppCompatActivity() {
                 runCatching {
                     val q = query.lowercase(Locale.ROOT)
                     val sales = if (kind == "ALL" || kind == "SALES") saleStore.all().filter { it.time in start..end && (q.isBlank() || listOf(it.receiptNo,it.cashier,it.customerName,it.items.joinToString(" ") { x -> x.name }).any { v -> v.lowercase(Locale.ROOT).contains(q) }) } else emptyList()
+                    invalidatePointBalances()
                     val salesDeleted = if (kind == "ALL" || kind == "SALES") saleStore.delete(sales.map { it.id }.toSet()) else 0
                     val expenseDeleted = if (kind == "ALL" || kind == "EXPENSE") expenseStore.deleteBetween(start,end,query) else 0
                     val stockDeleted = if (kind == "ALL" || kind == "STOCK") stockMovementStore.deleteBetween(start,end,query) else 0
@@ -3360,6 +4398,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Kembali ke halaman sebelumnya. False = sudah di Beranda (aplikasi boleh ditutup). */
     private fun goBack(): Boolean {
+        if (shownPage == Page.PENDING && pendingOpenOrderId != null) {
+            pendingOpenOrderId = null
+            renderPendingPage()
+            return true
+        }
         if (pageStack.size > 1) {
             pageStack.removeAt(pageStack.size - 1)
             navForward = false
@@ -3390,7 +4433,7 @@ class MainActivity : AppCompatActivity() {
         binding.sectionCode.root.isVisible = page == Page.CODE
         binding.sectionChrome.root.isVisible = page == Page.CHROME
         binding.sectionMore.root.isVisible = page == Page.MORE
-        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOWSTOCK || page == Page.RETURNS
+        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOWSTOCK || page == Page.RETURNS || page == Page.PENDING || page == Page.LOYALTY
         if (page != Page.STOCKCHECK && page != Page.LOSTITEMS) stockCheckUnlocked = false
         binding.sectionDocument.root.isVisible = page == Page.DOCUMENT
 
@@ -3425,6 +4468,8 @@ class MainActivity : AppCompatActivity() {
             Page.LOSTITEMS -> openLostItemsPage()
             Page.LOWSTOCK -> renderLowStockPage()
             Page.RETURNS -> renderReturnsPage()
+            Page.PENDING -> renderPendingPage()
+            Page.LOYALTY -> renderLoyaltyPage()
             Page.CUSTOMERS -> refreshCustomers()
             Page.DEBTS -> refreshDebts()
             else -> {}
@@ -3632,6 +4677,8 @@ class MainActivity : AppCompatActivity() {
         r.btnClearCustomer.setOnClickListener { setCurrentCustomer(null) }
         r.btnPickProduct.setOnClickListener { showProductPicker() }
         r.btnScanToCart.setOnClickListener { scanToCart() }
+        r.btnDiscount.setOnClickListener { showDiscountPicker() }
+        r.btnUsePoints.setOnClickListener { showUsePointsDialog() }
         r.btnAddItem.setOnClickListener { addItemFromInputs() }
         r.inputItemPrice.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
@@ -3750,10 +4797,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateTotals() {
         val r = binding.sectionReceipt
-        val total = items.sumOf { it.subtotal }
         val count = CartOps.totalQty(items)
-        r.txtTotalLabel.text = if (count > 0) "Total belanja · $count barang" else "Total belanja"
+        val pricing = currentPricing()
+        val total = pricing.total
+        r.txtTotalLabel.text = if (count > 0) "Total bayar · $count barang" else "Total bayar"
         r.txtTotal.text = "Rp ${ReceiptFormatter.rupiah(total)}"
+        updateLoyaltyUi(pricing)
         val paid = parseNumber(r.inputPaid.text?.toString())
         r.txtChange.text = when {
             paid == null -> "Kembalian: -"
@@ -4918,7 +5967,7 @@ class MainActivity : AppCompatActivity() {
     private fun showInstallmentSaleDialog() {
         val data = buildReceiptData()
         if (!validateReceipt(data)) return
-        val total = data.items.sumOf { it.subtotal }
+        val total = data.total
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), 0)
@@ -5431,6 +6480,7 @@ class MainActivity : AppCompatActivity() {
             else "${stat.transactions}x belanja • Rp ${ReceiptFormatter.rupiah(stat.total)}"
             val debtBalance = debts.filter { it.customerId == cu.id }.sumOf { it.remaining }
             if (debtBalance > 0L) info += "Sisa hutang ${money(debtBalance)}"
+            if (loyalty.pointsEnabled) info += "${pointBalanceOf(cu.id)} poin"
             row.txtCustomerInfo.text = info.joinToString(" • ")
             row.root.setOnClickListener { startShoppingFor(cu) }
             row.btnEditCustomer.setOnClickListener { showCustomerDialog(cu) }
@@ -5479,7 +6529,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun setCurrentCustomer(customer: Customer?) {
         currentCustomer = customer
+        pointsWanted = 0
         updateCustomerUi()
+        updateTotals()
         updateSaleStatus()
     }
 
@@ -5667,6 +6719,10 @@ class MainActivity : AppCompatActivity() {
         saveReceiptSettings()
         val r = binding.sectionReceipt
         val now = Date()
+        val pricing = currentPricing()
+        val cu = currentCustomer
+        val balanceAfter = if (cu != null && loyalty.pointsEnabled)
+            pointBalanceOf(cu.id, currentSale?.id ?: 0L) + pricing.pointsEarned - pricing.pointsUsed else -1
         return ReceiptData(
             storeName = prefs.storeName,
             storeInfo = prefs.storeInfo,
@@ -5676,7 +6732,13 @@ class MainActivity : AppCompatActivity() {
             footer = prefs.footer,
             dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(now),
             receiptNo = currentSale?.receiptNo ?: SimpleDateFormat("yyMMddHHmmss", Locale.US).format(now),
-            customer = currentCustomer?.name.orEmpty()
+            customer = cu?.name.orEmpty(),
+            discount = pricing.discount,
+            discountLabel = pricing.discountLabel,
+            pointsUsed = pricing.pointsUsed,
+            pointsValue = pricing.pointsValue,
+            pointsEarned = pricing.pointsEarned,
+            pointsBalance = balanceAfter.coerceAtLeast(-1)
         )
     }
 
@@ -5839,11 +6901,13 @@ class MainActivity : AppCompatActivity() {
     // ---------- Simpan penjualan ----------
 
     /** Kunci isi keranjang: bila sama, penjualan tidak perlu disimpan ulang. */
-    private fun cartKey(list: List<ReceiptItem>, paid: Long?, customerId: Long): String =
-        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.productId}\t${it.unitQty}" } + "#" + (paid ?: "") + "@" + customerId
+    private fun cartKey(list: List<ReceiptItem>, paid: Long?, customerId: Long, discount: Long = 0L, pointsUsed: Int = 0): String =
+        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.productId}\t${it.unitQty}" } + "#" + (paid ?: "") + "@" + customerId + "~" + discount + "/" + pointsUsed
 
     private fun isCartSaved(): Boolean =
-        currentSale != null && currentSaleKey == cartKey(items, parseNumber(binding.sectionReceipt.inputPaid.text?.toString()), currentCustomer?.id ?: 0L)
+        currentSale != null && currentSaleKey == currentPricing().let { pr ->
+            cartKey(items, parseNumber(binding.sectionReceipt.inputPaid.text?.toString()), currentCustomer?.id ?: 0L, pr.discount, pr.pointsUsed)
+        }
 
     /**
      * Menyimpan penjualan ke Riwayat. Dipanggil otomatis setelah struk berhasil dicetak.
@@ -5854,7 +6918,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun recordSale(data: ReceiptData, printed: Boolean, onSaved: (() -> Unit)? = null) {
         val customer = currentCustomer
-        val key = cartKey(data.items, data.paid, customer?.id ?: 0L)
+        val key = cartKey(data.items, data.paid, customer?.id ?: 0L, data.discount, data.pointsUsed)
         val existing = currentSale
         if (existing != null && key == currentSaleKey) {
             if (!printed) toast("Penjualan ini sudah tersimpan di Riwayat.")
@@ -5868,7 +6932,12 @@ class MainActivity : AppCompatActivity() {
             paid = data.paid,
             items = data.items,
             customerId = customer?.id ?: 0L,
-            customerName = customer?.name.orEmpty()
+            customerName = customer?.name.orEmpty(),
+            discount = data.discount,
+            discountLabel = data.discountLabel,
+            pointsUsed = data.pointsUsed,
+            pointsValue = data.pointsValue,
+            pointsEarned = data.pointsEarned
         )
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -5896,6 +6965,7 @@ class MainActivity : AppCompatActivity() {
             }
             result.onSuccess { res ->
                 val saved = res.sale
+                invalidatePointBalances()
                 products = productStore.all()
                 if (binding.sectionProducts.root.isVisible) renderProducts()
                 if (items.isNotEmpty()) {  // daftar belum dikosongkan selama menyimpan
@@ -5925,6 +6995,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startNewTransaction() {
+        appliedDiscount = null
+        pointsWanted = 0
         items.clear()
         currentSale = null
         currentSaleKey = null
@@ -6160,7 +7232,13 @@ class MainActivity : AppCompatActivity() {
             footer = prefs.footer,
             dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date(sale.time)),
             receiptNo = sale.receiptNo,
-            customer = sale.customerName
+            customer = sale.customerName,
+            discount = sale.discount,
+            discountLabel = sale.discountLabel,
+            pointsUsed = sale.pointsUsed,
+            pointsValue = sale.pointsValue,
+            pointsEarned = sale.pointsEarned,
+            pointsBalance = if (sale.customerId > 0L && loyalty.pointsEnabled) pointBalanceOf(sale.customerId) else -1
         )
     }
 
@@ -6173,6 +7251,9 @@ class MainActivity : AppCompatActivity() {
         val info = TextView(this).apply {
             text = buildString {
                 if (sale.customerName.isNotBlank()) append("Pelanggan: ${sale.customerName}\n")
+                if (sale.discount > 0L) append("Diskon: -Rp ${ReceiptFormatter.rupiah(sale.discount)}" + (if (sale.discountLabel.isNotBlank()) " (${sale.discountLabel})" else "") + "\n")
+                if (sale.pointsUsed > 0) append("Poin dipakai: ${sale.pointsUsed} (-Rp ${ReceiptFormatter.rupiah(sale.pointsValue)})\n")
+                if (sale.pointsEarned > 0) append("Poin didapat: ${sale.pointsEarned}\n")
                 append("Penjualan: Rp ${ReceiptFormatter.rupiah(sale.total)}\n")
                 append("Modal: Rp ${ReceiptFormatter.rupiah(sale.cost)}\n")
                 append("Keuntungan: ${rupiahSigned(sale.profit)}")
@@ -6320,6 +7401,7 @@ class MainActivity : AppCompatActivity() {
                 val updated = sale.copy(items = newItems)
                 try {
                     saleStore.update(updated)
+                    invalidatePointBalances()
                     runCatching { LocalBackup.autoBackup(this) }
                 } catch (e: Exception) {
                     showError("Gagal menyimpan modal: ${e.message}")
@@ -6362,6 +7444,7 @@ class MainActivity : AppCompatActivity() {
                     val deltas = StockOps.delta(actuallyRemoving.flatMap { it.items }, emptyList())
                     productStore.adjustStock(deltas)
                     try {
+                        invalidatePointBalances()
                         val removed = saleStore.delete(ids)
                         if (removed != actuallyRemoving.size) {
                             productStore.adjustStock(deltas.mapValues { -it.value })

@@ -22,16 +22,27 @@ data class Sale(
     val items: List<ReceiptItem>,
     /** Id pelanggan (0 = pelanggan umum). Nama disimpan juga supaya riwayat tidak berubah bila nama diganti. */
     val customerId: Long = 0L,
-    val customerName: String = ""
+    val customerName: String = "",
+    /** Potongan diskon (rupiah) dan namanya, mis. "Member 5%". */
+    val discount: Long = 0L,
+    val discountLabel: String = "",
+    /** Poin yang dipakai membayar, nilainya dalam rupiah, dan poin yang didapat dari transaksi ini. */
+    val pointsUsed: Int = 0,
+    val pointsValue: Long = 0L,
+    val pointsEarned: Int = 0
 ) {
-    val total: Long get() = items.sumOf { it.subtotal }
+    /** Jumlah harga barang sebelum diskon & poin. */
+    val gross: Long get() = items.sumOf { it.subtotal }
+
+    /** Yang dibayar pelanggan: harga barang dikurangi diskon dan poin. */
+    val total: Long get() = (gross - discount - pointsValue).coerceAtLeast(0L)
     val qty: Int get() = items.sumOf { it.qty }
 
     /** Modal dari barang yang modalnya diketahui. */
     val cost: Long get() = items.filter { it.cost > 0L }.sumOf { it.cost * it.qty }
 
-    /** Keuntungan dari barang yang modalnya diketahui. */
-    val profit: Long get() = items.filter { it.cost > 0L }.sumOf { (it.price - it.cost) * it.qty }
+    /** Keuntungan dari barang yang modalnya diketahui, sudah dikurangi diskon & poin yang ditukar. */
+    val profit: Long get() = items.filter { it.cost > 0L }.sumOf { (it.price - it.cost) * it.qty } - discount - pointsValue
 
     val hasUnknownCost: Boolean get() = items.any { it.cost <= 0L }
 }
@@ -39,6 +50,7 @@ data class Sale(
 /**
  * Format file riwayat (teks, kolom dipisah TAB):
  *   S  id  waktu  no_struk  uang_bayar  kasir  id_pelanggan  nama_pelanggan
+ *      diskon  nama_diskon  poin_dipakai  nilai_poin  poin_didapat
  *   I  nama  jumlah  harga_jual  modal  id_produk      (satu baris per barang)
  * Kolom yang tidak ada di file versi lama dianggap kosong.
  * Baris yang rusak dilewati, jadi file yang terpotong tidak membuat seluruh riwayat hilang.
@@ -53,7 +65,9 @@ object SaleCodec {
         append(sale.paid?.toString() ?: "").append('\t')
         append(clean(sale.cashier)).append('\t')
         append(sale.customerId).append('\t')
-        append(clean(sale.customerName)).append('\n')
+        append(clean(sale.customerName)).append('\t')
+        append(sale.discount).append('\t').append(clean(sale.discountLabel)).append('\t')
+        append(sale.pointsUsed).append('\t').append(sale.pointsValue).append('\t').append(sale.pointsEarned).append('\n')
         for (i in sale.items) {
             append("I\t").append(clean(i.name)).append('\t').append(i.qty).append('\t')
             append(i.price).append('\t').append(i.cost).append('\t').append(i.productId).append('\t').append(i.unitQty).append('\n')
@@ -95,7 +109,12 @@ object SaleCodec {
                             paid = p.getOrElse(4) { "" }.toLongOrNull(),
                             items = emptyList(),
                             customerId = p.getOrElse(6) { "" }.trim().toLongOrNull() ?: 0L,
-                            customerName = p.getOrElse(7) { "" }.trim()
+                            customerName = p.getOrElse(7) { "" }.trim(),
+                            discount = p.getOrElse(8) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+                            discountLabel = p.getOrElse(9) { "" }.trim(),
+                            pointsUsed = p.getOrElse(10) { "" }.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
+                            pointsValue = p.getOrElse(11) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+                            pointsEarned = p.getOrElse(12) { "" }.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
                         )
                     }
                 }
@@ -238,6 +257,9 @@ object SalesRecap {
                     unknownRevenue += i.subtotal
                 }
             }
+            // Diskon & poin yang ditukar mengurangi omzet dan keuntungan.
+            revenue -= s.discount + s.pointsValue
+            profit -= s.discount + s.pointsValue
         }
         return Recap(sales.size, qty, revenue, cost, profit, unknownQty, unknownRevenue)
     }
