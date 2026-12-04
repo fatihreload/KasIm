@@ -1016,6 +1016,9 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
+            managementRow(column, "Cek stok toko", "Samakan stok aplikasi dengan stok di toko (PIN)", "✅") {
+                requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.") { showStockCheck() }
+            }
             managementRow(column, "Peringatan stok menipis", "Lihat produk hampir habis atau stok nol", "📦") { showLowStock() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
@@ -1059,6 +1062,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { action() }
         }
         val iconRes = when {
+            title.contains("cek stok", ignoreCase = true) -> R.drawable.btn3d_check
             title.contains("stok menipis", ignoreCase = true) -> R.drawable.more3d_stock_alert
             title.contains("pengeluaran", ignoreCase = true) -> R.drawable.more3d_expense
             title.contains("riwayat stok", ignoreCase = true) -> R.drawable.more3d_stock_history
@@ -1379,6 +1383,177 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this).setTitle("Peringatan stok")
             .setMessage(message).setPositiveButton("OK", null)
             .setNeutralButton("Scan stok masuk") { _, _ -> scanForRestock() }.show()
+    }
+
+    /**
+     * Cek stok toko: pemilik mengisi jumlah barang yang benar-benar ada di toko.
+     * Sama dengan stok aplikasi = centang (✓), beda = tanda silang (✗).
+     */
+    private fun showStockCheck() {
+        val tracked = productStore.all().filter { it.trackStock }
+        if (tracked.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Cek stok toko")
+                .setMessage("Belum ada produk yang stoknya dihitung. Buka menu Produk, ubah produk, lalu centang \"Hitung stok produk ini\".")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val badColor = ContextCompat.getColor(this, R.color.status_error)
+        val hintColor = ContextCompat.getColor(this, R.color.text_hint)
+        val primary = ContextCompat.getColor(this, R.color.text_primary)
+        val entered = mutableMapOf<Long, String>()
+
+        fun physical(p: Product): Int? = entered[p.id]?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
+
+        val summary = TextView(this).apply {
+            textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(primary)
+            setPadding(0, 0, 0, dp(6))
+        }
+        fun refreshSummary() {
+            var same = 0; var diff = 0
+            tracked.forEach { p ->
+                val v = physical(p)
+                if (v != null) { if (v == p.stock) same++ else diff++ }
+            }
+            val left = tracked.size - same - diff
+            summary.text = "✓ $same cocok     ✗ $diff beda     • $left belum dicek"
+        }
+        val search = EditText(this).apply {
+            hint = "Cari produk…"; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        fun styleStatus(status: TextView, sub: TextView, p: Product) {
+            val v = physical(p)
+            when {
+                v == null -> { status.text = ""; sub.text = "Stok aplikasi: ${p.stock}"; sub.setTextColor(hintColor) }
+                v == p.stock -> { status.text = "✓"; status.setTextColor(okColor); sub.text = "Stok aplikasi: ${p.stock} • sesuai"; sub.setTextColor(okColor) }
+                else -> {
+                    val d = v - p.stock
+                    status.text = "✗"; status.setTextColor(badColor)
+                    sub.text = "Stok aplikasi: ${p.stock} • selisih ${if (d > 0) "+" else ""}$d"
+                    sub.setTextColor(badColor)
+                }
+            }
+        }
+
+        fun rebuild() {
+            list.removeAllViews()
+            val shown = ProductSearch.filter(tracked, search.text?.toString().orEmpty())
+            if (shown.isEmpty()) {
+                list.addView(TextView(this).apply { text = "Produk tidak ditemukan."; setTextColor(hintColor); setPadding(0, dp(12), 0, dp(12)) })
+                return
+            }
+            shown.forEach { p ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+                val col = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                col.addView(TextView(this).apply { text = p.name; textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(primary) })
+                val sub = TextView(this).apply { textSize = 12f }
+                col.addView(sub)
+                val status = TextView(this).apply {
+                    textSize = 26f; setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT)
+                }
+                val input = EditText(this).apply {
+                    hint = "Di toko"; setSingleLine(true); gravity = Gravity.CENTER
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    filters = arrayOf(android.text.InputFilter.LengthFilter(7))
+                    setText(entered[p.id].orEmpty())
+                    layoutParams = LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT)
+                    doAfterTextChanged {
+                        entered[p.id] = it?.toString().orEmpty()
+                        styleStatus(status, sub, p)
+                        refreshSummary()
+                    }
+                }
+                styleStatus(status, sub, p)
+                row.addView(col); row.addView(input); row.addView(status)
+                list.addView(row)
+                list.addView(View(this).apply {
+                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+                })
+            }
+        }
+        search.doAfterTextChanged { rebuild() }
+
+        val scroll = ScrollView(this).apply {
+            addView(list)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Hitung barang di toko, lalu isi jumlahnya. ✓ = sama dengan aplikasi, ✗ = berbeda."
+                textSize = 13f; setTextColor(hintColor); setPadding(0, 0, 0, dp(8))
+            })
+            addView(summary)
+            addView(search)
+            addView(scroll)
+        }
+        refreshSummary()
+        rebuild()
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Cek stok toko")
+            .setView(root)
+            .setPositiveButton("Samakan stok", null)
+            .setNegativeButton("Tutup", null)
+            .create()
+        dialog.setOnShowListener {
+            ButtonIcons.decorateDialog(dialog)
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val diffs = tracked.mapNotNull { p -> physical(p)?.takeIf { it != p.stock }?.let { p to it } }
+                if (diffs.isEmpty()) {
+                    toast("Tidak ada selisih yang perlu disamakan")
+                    return@setOnClickListener
+                }
+                val detail = diffs.joinToString("\n") { (p, v) -> "${p.name}: ${p.stock} → $v" }
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Samakan stok aplikasi?")
+                    .setMessage("Stok di aplikasi akan diubah mengikuti stok di toko:\n\n$detail\n\nPerubahan dicatat di Riwayat stok.")
+                    .setPositiveButton("Ya, samakan") { _, _ ->
+                        try {
+                            val current = productStore.all().associateBy { it.id }
+                            val deltas = mutableMapOf<Long, Int>()
+                            diffs.forEach { (p, v) ->
+                                val now = current[p.id] ?: return@forEach
+                                if (v != now.stock) deltas[p.id] = v - now.stock
+                            }
+                            productStore.adjustStock(deltas)
+                            val after = productStore.all().associateBy { it.id }
+                            deltas.forEach { (id, d) ->
+                                val b = current[id] ?: return@forEach
+                                val a = after[id]?.stock ?: (b.stock + d)
+                                runCatching { stockMovementStore.add(id, b.name, "Koreksi stok", d, b.stock, a, "Cek stok toko") }
+                            }
+                            LocalBackup.autoBackup(this)
+                        } catch (e: Exception) {
+                            showError("Gagal menyamakan stok: ${e.message}")
+                            return@setPositiveButton
+                        }
+                        products = productStore.all()
+                        renderProducts()
+                        dialog.dismiss()
+                        toast("Stok aplikasi sudah disamakan")
+                    }
+                    .setNegativeButton("Batal", null)
+                    .show()
+            }
+        }
+        dialog.show()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
 
     private fun showExpenses() {
@@ -2217,7 +2392,7 @@ class MainActivity : AppCompatActivity() {
         }
         r.checkPrintQr.setOnCheckedChangeListener { _, checked -> r.layoutReceiptQr.isVisible = checked }
 
-        r.btnPrintReceipt.setOnClickListener { printReceipt() }
+        r.btnPrintReceipt.setOnClickListener { showReceiptPreview() }
         r.btnInstallmentSale.setOnClickListener { showInstallmentSaleDialog() }
         r.btnSaveSale.setOnClickListener {
             val data = buildReceiptData()
@@ -4078,9 +4253,10 @@ class MainActivity : AppCompatActivity() {
 
         MaterialAlertDialogBuilder(this)
             .setTitle("Pratinjau struk")
+            .setMessage("Periksa struk di bawah. Jika sudah sesuai, tekan Cetak struk.")
             .setView(container)
-            .setPositiveButton("Cetak") { _, _ -> printReceipt() }
-            .setNegativeButton("Tutup", null)
+            .setPositiveButton("Cetak struk") { _, _ -> printReceipt() }
+            .setNegativeButton("Kembali", null)
             .show()
     }
 
@@ -4957,7 +5133,7 @@ class MainActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Buat PIN pemilik dulu")
                 .setMessage(
-                    "Menghapus atau mengubah riwayat penjualan hanya bisa dengan PIN pemilik toko, " +
+                    "Menghapus atau mengubah riwayat penjualan, dan membuka Cek stok, hanya bisa dengan PIN pemilik toko, " +
                         "tetapi PIN belum dibuat.\n\nSebaiknya PIN dibuat oleh pemilik toko sendiri."
                 )
                 .setPositiveButton("Buat PIN") { _, _ -> showCreatePin(changing = false, onDone = onGranted) }
