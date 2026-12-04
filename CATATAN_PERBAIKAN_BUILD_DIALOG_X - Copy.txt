@@ -1,0 +1,6 @@
+PERBAIKAN BUILD DIALOG IKON X
+1. Receiver extension showWithTopClose() di MainActivity.kt diubah menjadi com.google.android.material.dialog.MaterialAlertDialogBuilder.
+2. Ini membuat extension dapat dipanggil dari hasil method chaining setTitle/setMessage/setPositiveButton/setNegativeButton, yang mengembalikan tipe builder Material dasar.
+3. Return tetap androidx.appcompat.app.AlertDialog agar getButton() dan dismiss() dapat digunakan setelah dialog ditampilkan.
+
+Catatan verifikasi: assembleDebug belum dapat dijalankan di lingkungan ini karena Gradle 8.9 belum tersedia secara lokal dan services.gradle.org tidak dapat diakses (UnknownHostException). Jalankan ./gradlew assembleDebug pada lingkungan dengan internet.
