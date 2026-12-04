@@ -4246,15 +4246,21 @@ class MainActivity : AppCompatActivity() {
             isHorizontalScrollBarEnabled = true
             addView(previewContent, FrameLayout.LayoutParams(previewWidth, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
+        // Tinggi area struk dibatasi agar tombol "Cetak struk" dan "Kembali" selalu terlihat;
+        // struk yang panjang bisa digulir di dalam area ini.
+        val maxPreviewHeight = (resources.displayMetrics.heightPixels * 0.5f).toInt()
         val container = ScrollView(this).apply {
-            isFillViewport = true
+            isFillViewport = false
             addView(horizontal, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
+        val previewHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxPreviewHeight))
         }
 
         MaterialAlertDialogBuilder(this)
             .setTitle("Pratinjau struk")
-            .setMessage("Periksa struk di bawah. Jika sudah sesuai, tekan Cetak struk.")
-            .setView(container)
+            .setView(previewHost)
             .setPositiveButton("Cetak struk") { _, _ -> printReceipt() }
             .setNegativeButton("Kembali", null)
             .show()
