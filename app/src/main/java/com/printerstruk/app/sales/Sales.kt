@@ -56,7 +56,7 @@ object SaleCodec {
         append(clean(sale.customerName)).append('\n')
         for (i in sale.items) {
             append("I\t").append(clean(i.name)).append('\t').append(i.qty).append('\t')
-            append(i.price).append('\t').append(i.cost).append('\t').append(i.productId).append('\n')
+            append(i.price).append('\t').append(i.cost).append('\t').append(i.productId).append('\t').append(i.unitQty).append('\n')
         }
     }
 
@@ -106,8 +106,9 @@ object SaleCodec {
                     val price = p.getOrNull(3)?.toLongOrNull()
                     val cost = p.getOrNull(4)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
                     val productId = p.getOrNull(5)?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                    val unitQty = p.getOrNull(6)?.trim()?.toIntOrNull()?.coerceAtLeast(1) ?: 1
                     if (name.isNotEmpty() && qty != null && qty > 0 && price != null) {
-                        items += ReceiptItem(name, qty, price, cost, productId)
+                        items += ReceiptItem(name, qty, price, cost, productId, unitQty)
                     }
                 }
             }

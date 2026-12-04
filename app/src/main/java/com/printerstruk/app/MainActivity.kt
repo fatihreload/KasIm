@@ -115,6 +115,7 @@ import com.printerstruk.app.printer.TextSize
 import com.printerstruk.app.product.ExpiryOps
 import com.printerstruk.app.product.Product
 import com.printerstruk.app.product.ProductImageStore
+import com.printerstruk.app.product.SellUnit
 import com.printerstruk.app.product.ProductList
 import com.printerstruk.app.product.ProductSearch
 import com.printerstruk.app.product.ProductStore
@@ -3411,13 +3412,51 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Mengatur jumlah barang di keranjang (0 = dihapus). Barang baru ditambahkan bila belum ada. */
-    private fun setCartQty(name: String, price: Long, qty: Int, cost: Long, productId: Long = 0L) {
-        val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId }
+    private fun setCartQty(name: String, price: Long, qty: Int, cost: Long, productId: Long = 0L, unitQty: Int = 1) {
+        val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId && it.unitQty == unitQty }
         if (index >= 0) {
             CartOps.setQty(items, index, qty)
         } else if (qty > 0) {
-            CartOps.add(items, name, price, qty, cost, productId)
+            CartOps.add(items, name, price, qty, cost, productId, unitQty)
         }
+    }
+
+    /** Total satuan produk [productId] di keranjang (semua baris: satuan, pack, dus). */
+    private fun cartSatuanOf(productId: Long): Int =
+        items.filter { it.productId == productId }
+            .sumOf { it.qty.toLong() * it.unitQty.coerceAtLeast(1) }
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+    /** Ringkasan isi keranjang untuk satu produk, mis. "2 satuan, 1 pack". */
+    private fun cartSummaryOf(p: Product): String =
+        items.filter { it.productId == p.id }
+            .joinToString(", ") { "${it.qty} ${p.unitLabelOf(it.unitQty).lowercase()}" }
+
+    /** Menambah [qty] ke keranjang dalam satuan jual [unit], dengan pengecekan stok & kedaluwarsa. */
+    private fun addUnitToCart(p: Product, unit: SellUnit, qty: Int = 1, after: (Int) -> Unit = {}) {
+        val name = unit.cartName(p)
+        val current = CartOps.qtyOf(items, name, unit.price, p.id, unit.unitQty)
+        withStockCheck(p, current, current + qty, unit.unitQty) {
+            val newQty = CartOps.add(items, name, unit.price, qty, unit.cost, p.id, unit.unitQty)
+            renderItems()
+            after(newQty)
+        }
+    }
+
+    /** Produk dengan pack/dus: tanya dulu dijual dalam satuan apa. Produk biasa langsung satuan. */
+    private fun chooseSellUnit(p: Product, onChosen: (SellUnit) -> Unit) {
+        val units = p.sellUnits()
+        if (units.size == 1) { onChosen(units[0]); return }
+        val labels = units.map { u ->
+            val isi = if (u.unitQty > 1) " (isi ${u.unitQty})" else ""
+            val inCart = CartOps.qtyOf(items, u.cartName(p), u.price, p.id, u.unitQty)
+            "${u.label}$isi  •  Rp ${ReceiptFormatter.rupiah(u.price)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Jual ${p.name} dalam:")
+            .setItems(labels) { _, which -> onChosen(units[which]) }
+            .setNegativeButton("Batal", null)
+            .showWithTopClose()
     }
 
     /** Ketuk angka jumlah di daftar barang → ketik jumlah langsung. */
@@ -3425,7 +3464,7 @@ class MainActivity : AppCompatActivity() {
         val item = items.getOrNull(index) ?: return
         askNumber("Jumlah ${item.name}", item.qty) { qty ->
             withStockCheck(item, qty) {
-                setCartQty(item.name, item.price, qty, item.cost, item.productId)
+                setCartQty(item.name, item.price, qty, item.cost, item.productId, item.unitQty)
                 renderItems()
             }
         }
@@ -3490,7 +3529,7 @@ class MainActivity : AppCompatActivity() {
                 val view = convertView ?: layoutInflater.inflate(R.layout.row_product_picker, parent, false)
                 val p = getItem(position)
                 if (p != null) {
-                    val inCart = CartOps.qtyOf(items, p.name, p.price, p.id)
+                    val inCart = cartSatuanOf(p.id)
                     val remaining = (availableStock(p) - inCart).coerceAtLeast(0)
                     val name = view.findViewById<TextView>(R.id.txtPickerProductName)
                     val price = view.findViewById<TextView>(R.id.txtPickerProductPrice)
@@ -3504,10 +3543,14 @@ class MainActivity : AppCompatActivity() {
                         photo.clipToOutline = false
                     }
                     name.text = p.name
-                    price.text = "Rp ${ReceiptFormatter.rupiah(p.price)}"
-                    stock.text = if (p.trackStock) "Stok: $remaining" else "Stok tidak dibatasi"
+                    price.text = if (p.hasMultiUnit) {
+                        p.sellUnits().joinToString("  •  ") { "${it.label} Rp ${ReceiptFormatter.rupiah(it.price)}" }
+                    } else {
+                        "Rp ${ReceiptFormatter.rupiah(p.price)}"
+                    }
+                    stock.text = if (p.trackStock) "Stok: $remaining satuan" else "Stok tidak dibatasi"
                     stock.visibility = View.VISIBLE
-                    cart.text = if (inCart > 0) "Di keranjang: ×$inCart" else ""
+                    cart.text = if (inCart > 0) "Di keranjang: ${cartSummaryOf(p)}" else ""
                     cart.visibility = if (inCart > 0) View.VISIBLE else View.GONE
                     val low = p.trackStock && remaining <= StockOps.LOW_STOCK
                     stock.setTextColor(ContextCompat.getColor(this@MainActivity,
@@ -3526,7 +3569,7 @@ class MainActivity : AppCompatActivity() {
             pkb.txtPickerEmpty.isVisible = shown.isEmpty()
             val count = CartOps.totalQty(items)
             pkb.txtPickerInfo.text = if (count == 0) {
-                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah"
+                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah  •  Produk grosir: pilih satuannya"
             } else {
                 "Keranjang: $count barang  •  Total Rp ${ReceiptFormatter.rupiah(items.sumOf { it.subtotal })}"
             }
@@ -3534,21 +3577,21 @@ class MainActivity : AppCompatActivity() {
 
         pkb.listPicker.setOnItemClickListener { _, _, position, _ ->
             val p = shown.getOrNull(position) ?: return@setOnItemClickListener
-            val current = CartOps.qtyOf(items, p.name, p.price, p.id)
-            withStockCheck(p, current, current + 1) {
-                CartOps.add(items, p.name, p.price, 1, p.cost, p.id)
-                renderItems()
-                refresh()
+            chooseSellUnit(p) { unit ->
+                addUnitToCart(p, unit) { refresh() }
             }
         }
         pkb.listPicker.setOnItemLongClickListener { _, _, position, _ ->
             val p = shown.getOrNull(position) ?: return@setOnItemLongClickListener false
-            val current = CartOps.qtyOf(items, p.name, p.price, p.id)
-            askNumber("Jumlah ${p.name}", if (current > 0) current else 1) { qty ->
-                withStockCheck(p, current, qty) {
-                    setCartQty(p.name, p.price, qty, p.cost, p.id)
-                    renderItems()
-                    refresh()
+            chooseSellUnit(p) { unit ->
+                val name = unit.cartName(p)
+                val current = CartOps.qtyOf(items, name, unit.price, p.id, unit.unitQty)
+                askNumber("Jumlah ${unit.cartName(p)}", if (current > 0) current else 1) { qty ->
+                    withStockCheck(p, current, qty, unit.unitQty) {
+                        setCartQty(name, unit.price, qty, unit.cost, p.id, unit.unitQty)
+                        renderItems()
+                        refresh()
+                    }
                 }
             }
             true
@@ -3583,13 +3626,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addScannedToCart(product: Product) {
-        val current = CartOps.qtyOf(items, product.name, product.price, product.id)
-        withStockCheck(product, current, current + 1) {
-            val qty = CartOps.add(items, product.name, product.price, 1, product.cost, product.id)
-            renderItems()
-            Snackbar.make(binding.root, "${product.name} ditambahkan (jumlah: $qty)", Snackbar.LENGTH_LONG)
-                .setAction("Scan lagi") { scanToCart() }
-                .show()
+        // Barcode/QR yang sama dipakai semua satuan, jadi produk grosir ditanya dulu satuannya.
+        chooseSellUnit(product) { unit ->
+            addUnitToCart(product, unit) { qty ->
+                Snackbar.make(binding.root, "${unit.cartName(product)} ditambahkan (jumlah: $qty)", Snackbar.LENGTH_LONG)
+                    .setAction("Scan lagi") { scanToCart() }
+                    .show()
+            }
         }
     }
 
@@ -3720,7 +3763,10 @@ class MainActivity : AppCompatActivity() {
             val barcodeInfo = if (p.barcode.isEmpty()) "Tanpa barcode" else "Barcode: ${p.barcode}"
             val stockText = StockOps.label(p)
             val expiryText = ExpiryOps.label(p)
-            prow.txtProductInfo.text = listOf(costInfo, barcodeInfo, stockText, expiryText).filter { it.isNotEmpty() }.joinToString("\n")
+            val unitText = p.sellUnits().drop(1).joinToString("  •  ") {
+                "${it.label} (isi ${it.unitQty}): Rp ${ReceiptFormatter.rupiah(it.price)}"
+            }
+            prow.txtProductInfo.text = listOf(costInfo, unitText, barcodeInfo, stockText, expiryText).filter { it.isNotEmpty() }.joinToString("\n")
             if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) {
                 val alertRed = ContextCompat.getColor(this, R.color.status_error)
                 prow.txtProductName.setTextColor(alertRed)
@@ -3765,20 +3811,44 @@ class MainActivity : AppCompatActivity() {
         val pdb = DialogProductBinding.inflate(layoutInflater)
         formatRupiahInput(pdb.inputProductPrice)
         formatRupiahInput(pdb.inputProductCost)
+        formatRupiahInput(pdb.inputPackPrice); formatRupiahInput(pdb.inputPackCost)
+        formatRupiahInput(pdb.inputDusPrice); formatRupiahInput(pdb.inputDusCost)
         if (existing != null) {
             pdb.inputProductName.setText(existing.name)
             pdb.inputProductPrice.setText(existing.price.toString())
             if (existing.hasCost) pdb.inputProductCost.setText(existing.cost.toString())
             pdb.inputProductBarcode.setText(existing.barcode)
         }
+        // Satuan grosir: Pack dan Dus (opsional). Stok tetap dihitung dalam satuan.
+        if (existing != null) {
+            if (existing.hasPack) {
+                pdb.checkSellPack.isChecked = true
+                pdb.inputPackQty.setText(existing.packQty.toString())
+                pdb.inputPackPrice.setText(existing.packPrice.toString())
+                if (existing.packCost > 0L) pdb.inputPackCost.setText(existing.packCost.toString())
+            }
+            if (existing.hasDus) {
+                pdb.checkSellDus.isChecked = true
+                pdb.inputDusQty.setText(existing.dusQty.toString())
+                pdb.inputDusPrice.setText(existing.dusPrice.toString())
+                if (existing.dusCost > 0L) pdb.inputDusCost.setText(existing.dusCost.toString())
+            }
+        }
+        fun updateUnitBlocks() {
+            pdb.blockPack.isVisible = pdb.checkSellPack.isChecked
+            pdb.blockDus.isVisible = pdb.checkSellDus.isChecked
+        }
+        pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
+        pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
+        updateUnitBlocks()
         val profitHint = pdb.txtProductProfit.text
         fun updateProfit() {
             val price = parseNumber(pdb.inputProductPrice.text?.toString())
             val cost = parseNumber(pdb.inputProductCost.text?.toString())
             pdb.txtProductProfit.text = when {
                 price == null || cost == null || cost == 0L -> profitHint
-                price >= cost -> "Untung per pcs: Rp ${ReceiptFormatter.rupiah(price - cost)}"
-                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per pcs)"
+                price >= cost -> "Untung per satuan: Rp ${ReceiptFormatter.rupiah(price - cost)}"
+                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per satuan)"
             }
         }
         pdb.inputProductPrice.doAfterTextChanged { updateProfit() }
@@ -3878,6 +3948,34 @@ class MainActivity : AppCompatActivity() {
                     pdb.inputProductPrice.requestFocus()
                     return@setOnClickListener
                 }
+                val packOn = pdb.checkSellPack.isChecked
+                val dusOn = pdb.checkSellDus.isChecked
+                val packQty = (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
+                val packPrice = parseNumber(pdb.inputPackPrice.text?.toString()) ?: 0L
+                val packCost = parseNumber(pdb.inputPackCost.text?.toString()) ?: 0L
+                val dusQty = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
+                val dusPrice = parseNumber(pdb.inputDusPrice.text?.toString()) ?: 0L
+                val dusCost = parseNumber(pdb.inputDusCost.text?.toString()) ?: 0L
+                if (packOn && packQty < 2) {
+                    pdb.inputPackQty.error = "Isi minimal 2 satuan"
+                    pdb.inputPackQty.requestFocus()
+                    return@setOnClickListener
+                }
+                if (packOn && packPrice <= 0L) {
+                    pdb.inputPackPrice.error = "Isi harga jual pack"
+                    pdb.inputPackPrice.requestFocus()
+                    return@setOnClickListener
+                }
+                if (dusOn && dusQty < 2) {
+                    pdb.inputDusQty.error = "Isi minimal 2 satuan"
+                    pdb.inputDusQty.requestFocus()
+                    return@setOnClickListener
+                }
+                if (dusOn && dusPrice <= 0L) {
+                    pdb.inputDusPrice.error = "Isi harga jual dus"
+                    pdb.inputDusPrice.requestFocus()
+                    return@setOnClickListener
+                }
                 val owner = ProductList.barcodeOwner(products, barcode, existing?.id)
                 if (owner != null) {
                     pdb.inputProductBarcode.error = "Barcode sudah dipakai: ${owner.name}"
@@ -3885,7 +3983,13 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val saved = try {
-                    productStore.save(Product(existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue))
+                    productStore.save(
+                        Product(
+                            existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue,
+                            if (packOn) packQty else 0, if (packOn) packPrice else 0L, if (packOn) packCost else 0L,
+                            if (dusOn) dusQty else 0, if (dusOn) dusPrice else 0L, if (dusOn) dusCost else 0L
+                        )
+                    )
                 } catch (e: Exception) {
                     showError("Gagal menyimpan produk: ${e.message}")
                     return@setOnClickListener
@@ -3951,23 +4055,27 @@ class MainActivity : AppCompatActivity() {
      * Menjalankan [proceed]. Jika jumlah belanja baru melewati stok, tanya dulu
      * (hanya saat pertama kali melewati, bukan setiap kali tombol + ditekan).
      */
-    private fun withStockCheck(p: Product, currentQty: Int, wantedQty: Int, proceed: () -> Unit) {
+    private fun withStockCheck(p: Product, currentQty: Int, wantedQty: Int, unitQty: Int = 1, proceed: () -> Unit) {
         val fresh = products.firstOrNull { it.id == p.id } ?: p
         if (wantedQty > currentQty && ExpiryOps.isExpired(fresh)) {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Produk kedaluwarsa")
                 .setMessage("${fresh.name} sudah kedaluwarsa (${ExpiryOps.display(fresh.expiry)}).\n\nTetap dijual?")
-                .setPositiveButton("Tetap jual") { _, _ -> checkStockThen(fresh, currentQty, wantedQty, proceed) }
+                .setPositiveButton("Tetap jual") { _, _ -> checkStockThen(fresh, currentQty, wantedQty, unitQty, proceed) }
                 .setNegativeButton("Batal", null)
                 .showWithTopClose()
             return
         }
-        checkStockThen(fresh, currentQty, wantedQty, proceed)
+        checkStockThen(fresh, currentQty, wantedQty, unitQty, proceed)
     }
 
-    private fun checkStockThen(fresh: Product, currentQty: Int, wantedQty: Int, proceed: () -> Unit) {
+    /** Pengecekan stok dalam satuan: [currentQty]/[wantedQty] dalam satuan jual baris ini, dikali [unitQty]. */
+    private fun checkStockThen(fresh: Product, currentQty: Int, wantedQty: Int, unitQty: Int, proceed: () -> Unit) {
         val available = availableStock(fresh)
-        val exceeds = fresh.trackStock && wantedQty > available && wantedQty > currentQty && currentQty <= available
+        val cartNow = cartSatuanOf(fresh.id)
+        val cartWanted = (cartNow - currentQty.toLong() * unitQty + wantedQty.toLong() * unitQty)
+            .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        val exceeds = fresh.trackStock && cartWanted > available && cartWanted > cartNow && cartNow <= available
         if (!exceeds) {
             proceed()
             return
@@ -3975,7 +4083,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Stok tidak cukup")
             .setMessage(
-                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)}, sedangkan jumlah belanja menjadi $wantedQty.\n\n" +
+                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)} satuan, sedangkan belanja menjadi $cartWanted satuan.\n\n" +
                     "Tetap tambahkan? (stok di Produk bisa disetel ulang kapan saja)"
             )
             .setPositiveButton("Tetap tambahkan") { _, _ -> proceed() }
@@ -3985,7 +4093,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun withStockCheck(item: ReceiptItem, wantedQty: Int, proceed: () -> Unit) {
         val p = productOf(item)
-        if (p == null) proceed() else withStockCheck(p, item.qty, wantedQty, proceed)
+        if (p == null) proceed() else withStockCheck(p, item.qty, wantedQty, item.unitQty, proceed)
     }
 
     /** Tekan lama produk = tambah stok masuk. */
@@ -4002,7 +4110,13 @@ class MainActivity : AppCompatActivity() {
                 .showWithTopClose()
             return
         }
-        askNumber("Tambah stok ${p.name}", 1, "Stok sekarang: ${p.stock}. Isi jumlah barang yang baru masuk.") { qty ->
+        val isiInfo = listOfNotNull(
+            if (p.hasPack) "1 pack = ${p.packQty}" else null,
+            if (p.hasDus) "1 dus = ${p.dusQty}" else null
+        ).joinToString(", ")
+        val restockMessage = "Stok sekarang: ${p.stock} satuan. Isi jumlah yang baru masuk dalam satuan" +
+            (if (isiInfo.isNotEmpty()) " ($isiInfo satuan)." else ".")
+        askNumber("Tambah stok ${p.name}", 1, restockMessage) { qty ->
             if (qty <= 0) return@askNumber
             try {
                 val before = productStore.all().firstOrNull { it.id == p.id }?.stock ?: p.stock
@@ -5375,7 +5489,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Kunci isi keranjang: bila sama, penjualan tidak perlu disimpan ulang. */
     private fun cartKey(list: List<ReceiptItem>, paid: Long?, customerId: Long): String =
-        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.productId}" } + "#" + (paid ?: "") + "@" + customerId
+        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.productId}\t${it.unitQty}" } + "#" + (paid ?: "") + "@" + customerId
 
     private fun isCartSaved(): Boolean =
         currentSale != null && currentSaleKey == cartKey(items, parseNumber(binding.sectionReceipt.inputPaid.text?.toString()), currentCustomer?.id ?: 0L)

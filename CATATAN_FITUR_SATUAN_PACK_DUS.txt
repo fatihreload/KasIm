@@ -1,0 +1,25 @@
+FITUR BARU: SATUAN / PACK / DUS (eceran dan grosir)
+
+1. Tambah / Ubah produk
+   - Harga jual dan modal di bagian atas = SATUAN (eceran).
+   - Centang "Jual per Pack": isi 1 pack (jumlah satuan), modal pack (opsional), harga jual pack.
+   - Centang "Jual per Dus": isi 1 dus (dihitung dalam satuan), modal dus (opsional), harga jual dus.
+     Contoh: 1 dus = 10 pack x 12 = 120 satuan.
+   - Barcode/QR cuma satu per produk dan dipakai bersama oleh semua satuan.
+
+2. Stok selalu dihitung dalam SATUAN.
+   Menjual 1 pack mengurangi stok sebanyak isi pack, 1 dus sebanyak isi dus. Kembali normal otomatis
+   bila transaksi dihapus/diubah di Riwayat. Peringatan "Stok tidak cukup" juga memakai satuan.
+
+3. Transaksi
+   - Pilih produk: ketuk produk yang punya Pack/Dus -> muncul pilihan Satuan / Pack / Dus beserta harganya.
+     Tekan lama = pilih satuan lalu ketik jumlah.
+   - Scan barcode/QR: produk grosir menanyakan dulu satuannya (karena kodenya sama).
+   - Di struk/keranjang, nama baris diberi keterangan, mis. "Beras 5kg (Pack)" dan "Beras 5kg (Dus)".
+     Satuan eceran tetap memakai nama produk tanpa keterangan.
+   - Modal/keuntungan dihitung per satuan jual yang dipilih.
+
+4. Daftar produk menampilkan "Pack (isi N): Rp ..." dan "Dus (isi N): Rp ..." di bawah modal.
+
+5. Data lama tetap terbaca (produk lama = hanya satuan; penjualan lama = isi 1 satuan).
+   File produk format v5, file penjualan menambah kolom isi satuan.

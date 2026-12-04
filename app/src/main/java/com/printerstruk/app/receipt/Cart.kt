@@ -16,9 +16,10 @@ object CartOps {
         price: Long,
         qty: Int = 1,
         cost: Long = 0L,
-        productId: Long = 0L
+        productId: Long = 0L,
+        unitQty: Int = 1
     ): Int {
-        val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId }
+        val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId && it.unitQty == unitQty }
         return if (index >= 0) {
             val old = items[index]
             val newQty = (old.qty + qty).coerceAtMost(MAX_QTY)
@@ -30,13 +31,13 @@ object CartOps {
             newQty
         } else {
             val newQty = qty.coerceIn(1, MAX_QTY)
-            items.add(ReceiptItem(name, newQty, price, cost.coerceAtLeast(0L), productId.coerceAtLeast(0L)))
+            items.add(ReceiptItem(name, newQty, price, cost.coerceAtLeast(0L), productId.coerceAtLeast(0L), unitQty.coerceAtLeast(1)))
             newQty
         }
     }
 
-    fun qtyOf(items: List<ReceiptItem>, name: String, price: Long, productId: Long = 0L): Int =
-        items.firstOrNull { it.name == name && it.price == price && it.productId == productId }?.qty ?: 0
+    fun qtyOf(items: List<ReceiptItem>, name: String, price: Long, productId: Long = 0L, unitQty: Int = 1): Int =
+        items.firstOrNull { it.name == name && it.price == price && it.productId == productId && it.unitQty == unitQty }?.qty ?: 0
 
     /** Mengubah jumlah sebanyak [delta]. Barang dihapus bila jumlahnya menjadi 0. */
     fun changeQty(items: MutableList<ReceiptItem>, index: Int, delta: Int) {

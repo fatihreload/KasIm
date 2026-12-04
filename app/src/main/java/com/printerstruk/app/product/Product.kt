@@ -15,8 +15,35 @@ data class Product(
     /** Sisa stok. Hanya berarti bila [trackStock] true. */
     val stock: Int = 0,
     /** Tanggal kedaluwarsa format yyyy-MM-dd. Kosong = produk tidak punya tanggal kedaluwarsa. */
-    val expiry: String = ""
+    val expiry: String = "",
+    /** Isi 1 pack dalam satuan (0 = tidak dijual per pack). Stok selalu dihitung dalam satuan. */
+    val packQty: Int = 0,
+    val packPrice: Long = 0L,
+    val packCost: Long = 0L,
+    /** Isi 1 dus dalam satuan (0 = tidak dijual per dus). */
+    val dusQty: Int = 0,
+    val dusPrice: Long = 0L,
+    val dusCost: Long = 0L
 ) {
+    val hasPack: Boolean get() = packQty >= 2 && packPrice > 0L
+    val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
+    val hasMultiUnit: Boolean get() = hasPack || hasDus
+
+    /** Pilihan satuan jual: Satuan (eceran) selalu ada, Pack dan Dus bila diisi. */
+    fun sellUnits(): List<SellUnit> = buildList {
+        add(SellUnit(SellUnit.SATUAN, 1, price, cost))
+        if (hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
+        if (hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
+    }
+
+    /** Nama satuan untuk baris belanja yang isinya [unitQty] satuan. */
+    fun unitLabelOf(unitQty: Int): String = when {
+        unitQty <= 1 -> SellUnit.SATUAN
+        hasPack && unitQty == packQty -> SellUnit.PACK
+        hasDus && unitQty == dusQty -> SellUnit.DUS
+        else -> "isi $unitQty"
+    }
+
     val hasExpiry: Boolean get() = expiry.isNotEmpty()
     val hasCost: Boolean get() = cost > 0L
     val profitPerUnit: Long get() = price - cost
@@ -24,12 +51,12 @@ data class Product(
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd). Mudah dibaca dan tahan terhadap koma/titik di nama produk.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus). Mudah dibaca dan tahan terhadap koma/titik di nama produk.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v4"
+    private const val HEADER = "#printerstruk-produk v5"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -41,7 +68,9 @@ object ProductCodec {
             append(p.cost).append('\t')
             append(p.stock).append('\t')
             append(if (p.trackStock) "1" else "0").append('\t')
-            append(if (ExpiryOps.parse(p.expiry) != null) p.expiry else "").append('\n')
+            append(if (ExpiryOps.parse(p.expiry) != null) p.expiry else "").append('\t')
+            append(p.packQty).append('\t').append(p.packPrice).append('\t').append(p.packCost).append('\t')
+            append(p.dusQty).append('\t').append(p.dusPrice).append('\t').append(p.dusCost).append('\n')
         }
     }
 
@@ -59,7 +88,13 @@ object ProductCodec {
             val stock = parts.getOrElse(5) { "" }.trim().toIntOrNull() ?: 0
             val track = parts.getOrElse(6) { "" }.trim() == "1"
             val expiry = parts.getOrElse(7) { "" }.trim().takeIf { ExpiryOps.parse(it) != null } ?: ""
-            Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry)
+            fun num(i: Int) = parts.getOrElse(i) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+            var packQty = num(8).coerceAtMost(99_999L).toInt(); var packPrice = num(9); var packCost = num(10)
+            var dusQty = num(11).coerceAtMost(99_999L).toInt(); var dusPrice = num(12); var dusCost = num(13)
+            if (packQty < 2 || packPrice <= 0L) { packQty = 0; packPrice = 0L; packCost = 0L }
+            if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
+            Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
+                packQty, packPrice, packCost, dusQty, dusPrice, dusCost)
         }
         .toList()
 
@@ -179,5 +214,21 @@ object ExpiryOps {
             d <= WARN_DAYS -> "Segera kedaluwarsa: $date ($d hari lagi)"
             else -> "Kedaluwarsa: $date"
         }
+    }
+}
+
+/**
+ * Satu pilihan satuan jual sebuah produk. [unitQty] = jumlah satuan di dalamnya (Satuan 1, Pack/Dus = isi),
+ * dipakai untuk mengurangi stok. [price]/[cost] = harga jual / modal per satuan jual ini.
+ */
+data class SellUnit(val label: String, val unitQty: Int, val price: Long, val cost: Long) {
+
+    /** Nama baris belanja: nama produk, ditambah "(Pack)" / "(Dus)" untuk jual grosir. */
+    fun cartName(p: Product): String = if (unitQty <= 1) p.name else "${p.name} ($label)"
+
+    companion object {
+        const val SATUAN = "Satuan"
+        const val PACK = "Pack"
+        const val DUS = "Dus"
     }
 }

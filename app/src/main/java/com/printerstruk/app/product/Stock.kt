@@ -12,7 +12,10 @@ object StockOps {
     fun qtyByProduct(items: List<ReceiptItem>): Map<Long, Int> =
         items.filter { it.productId > 0L }
             .groupBy { it.productId }
-            .mapValues { (_, list) -> list.sumOf { it.qty } }
+            .mapValues { (_, list) ->
+                // Stok dihitung dalam satuan: 1 pack/dus mengurangi sebanyak isinya.
+                list.sumOf { it.qty.toLong() * it.unitQty.coerceAtLeast(1) }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            }
 
     /**
      * Perubahan stok bila isi transaksi berubah dari [old] menjadi [new]

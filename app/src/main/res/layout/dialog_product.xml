@@ -78,7 +78,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:hint="Modal (Rp)">
+                android:hint="Modal satuan (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductCost"
@@ -94,7 +94,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Harga jual (Rp)">
+                android:hint="Harga jual satuan (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductPrice"
@@ -111,15 +111,181 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Modal = harga beli per pcs. Boleh dikosongkan, tapi keuntungannya tidak bisa dihitung."
+            android:text="Modal = harga beli per satuan. Boleh dikosongkan, tapi keuntungannya tidak bisa dihitung."
             android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Satuan jual (eceran / grosir)"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Harga dan modal di atas untuk satuan (eceran). Centang Pack / Dus bila produk ini juga dijual grosir; saat transaksi kasir tinggal memilih satuannya."
+            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/checkSellPack"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Jual per Pack" />
+
+        <LinearLayout
+            android:id="@+id/blockPack"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/FieldLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Isi 1 pack (jumlah satuan)">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/inputPackQty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    android:maxLength="5" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/FieldLayout"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:hint="Modal pack (Rp)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/inputPackCost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext"
+                        android:inputType="number"
+                        android:maxLength="12" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/FieldLayout"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="Harga jual pack (Rp)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/inputPackPrice"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext"
+                        android:inputType="number"
+                        android:maxLength="12" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtPackHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Contoh: 1 pack isi 12 satuan. Saat 1 pack terjual, stok berkurang sebanyak isinya."
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+        </LinearLayout>
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/checkSellDus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Jual per Dus" />
+
+        <LinearLayout
+            android:id="@+id/blockDus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/FieldLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Isi 1 dus (jumlah satuan)">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/inputDusQty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    android:maxLength="5" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/FieldLayout"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:hint="Modal dus (Rp)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/inputDusCost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext"
+                        android:inputType="number"
+                        android:maxLength="12" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/FieldLayout"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="Harga jual dus (Rp)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/inputDusPrice"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionNext"
+                        android:inputType="number"
+                        android:maxLength="12" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtDusHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Hitung dalam satuan, bukan dalam pack. Contoh: 1 dus = 10 pack x 12 = 120 satuan. Saat 1 dus terjual, stok berkurang sebanyak isinya."
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+        </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductBarcode"
             style="@style/FieldLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Barcode (opsional)"
+            android:hint="Barcode (opsional, dipakai bersama semua satuan)"
             app:endIconContentDescription="Scan barcode"
             app:endIconDrawable="@drawable/ic_scan"
             app:endIconMode="custom">
@@ -149,7 +315,7 @@
             style="@style/FieldLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Stok saat ini (pcs)"
+            android:hint="Stok saat ini (dalam satuan)"
             android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputEditText
