@@ -1,6 +1,6 @@
-FITUR TRIAL 5 MENIT - VALIDASI SERVER CLOUDFLARE
+FITUR TRIAL 3 HARI - VALIDASI SERVER CLOUDFLARE
 
-- Tombol COBA GRATIS 5 MENIT mengirim deviceId ke Worker Cloudflare:
+- Tombol COBA GRATIS 3 HARI mengirim deviceId ke Worker Cloudflare:
   https://kasim-license-api.alfatih120114.workers.dev/trial/start
 - Saat layar aktivasi dibuka, aplikasi memeriksa /trial/status terlebih dahulu.
   Ini mencegah instal ulang aplikasi membuat trial baru pada perangkat yang sama.
@@ -12,13 +12,18 @@ FITUR TRIAL 5 MENIT - VALIDASI SERVER CLOUDFLARE
   diubah oleh integrasi trial ini.
 
 PENTING:
-- Worker Cloudflare harus tetap memiliki D1 binding bernama DB dan secret
+- Worker Cloudflare harus memiliki D1 binding bernama DB dan secret
   DEVICE_HASH_SECRET.
-- Endpoint POST /trial/start dan POST /trial/status harus menerima JSON
+- Endpoint POST /trial/start dan POST /trial/status menerima JSON
   {"deviceId":"..."} dan mengembalikan field success, allowed, newTrial,
   remainingSeconds.
-- Durasi pengujian tetap diatur di Worker (saat ini 300 detik / 5 menit).
-- Untuk mengubah durasi nanti, ubah nilai durasi di Worker, bukan di APK.
+- Durasi trial server adalah 259200 detik (3 hari). File Worker yang siap
+  di-deploy tersedia di cloudflare/worker.js.
+- Untuk mengaktifkan perubahan secara online, deploy file tersebut ke Worker
+  Cloudflare yang sama. Mengubah APK saja tidak mengubah durasi di server.
+- Trial yang sudah tercatat di database sebelum perubahan tetap memakai
+  expires_at lama. Perubahan durasi berlaku untuk perangkat yang memulai trial
+  setelah Worker baru di-deploy; trial lama tidak di-reset atau diperpanjang.
 - Cache lokal hanya dipakai untuk menghitung sisa waktu sesi yang telah
   disetujui server. Server tetap menjadi sumber keputusan trial.
 - Jika pengguna menghapus data aplikasi saat trial aktif, aplikasi akan

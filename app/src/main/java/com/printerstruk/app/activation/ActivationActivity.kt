@@ -64,14 +64,14 @@ class ActivationActivity : ComponentActivity() {
         root.addView(text("Aktivasi hanya berlaku untuk perangkat ini.", 14f, Color.GRAY))
 
         val trialInfo = if (LicenseManager.hasStartedTrial(this)) {
-            "Masa uji coba 5 menit sudah digunakan atau telah berakhir. Silakan aktivasi untuk melanjutkan."
+            "Masa uji coba 3 hari sudah digunakan atau telah berakhir. Silakan aktivasi untuk melanjutkan."
         } else {
-            "Coba semua fitur gratis selama 5 menit. Waktu dimulai saat tombol ditekan dan hanya tersedia satu kali pada perangkat ini."
+            "Coba semua fitur gratis selama 3 hari. Waktu dimulai saat tombol ditekan dan hanya tersedia satu kali pada perangkat ini."
         }
         val trialInfoView = text(trialInfo, 14f, Color.rgb(75, 85, 105))
         root.addView(trialInfoView)
         val trialButton = Button(this).apply {
-            text = if (LicenseManager.hasStartedTrial(this@ActivationActivity)) "TRIAL SUDAH DIGUNAKAN" else "COBA GRATIS 5 MENIT"
+            text = if (LicenseManager.hasStartedTrial(this@ActivationActivity)) "TRIAL SUDAH DIGUNAKAN" else "COBA GRATIS 3 HARI"
             isAllCaps = false
             isEnabled = !LicenseManager.hasStartedTrial(this@ActivationActivity)
             setTextColor(Color.WHITE)
@@ -161,7 +161,7 @@ class ActivationActivity : ComponentActivity() {
                 trialButton.text = "TRIAL SUDAH DIGUNAKAN"
                 trialButton.isEnabled = false
             } else if (!status.success && !LicenseManager.hasStartedTrial(this@ActivationActivity)) {
-                trialInfoView.text = "Hubungkan internet untuk memeriksa dan memulai trial gratis 5 menit."
+                trialInfoView.text = "Hubungkan internet untuk memeriksa dan memulai trial gratis 3 hari."
             }
         }
     }

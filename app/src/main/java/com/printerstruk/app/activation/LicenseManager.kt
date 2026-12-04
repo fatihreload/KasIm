@@ -18,7 +18,7 @@ object LicenseManager {
     private const val KEY_TRIAL_STARTED = "server_trial_started"
     private const val KEY_TRIAL_EXPIRES_AT = "server_trial_expires_at"
     private const val API_BASE = "https://kasim-license-api.alfatih120114.workers.dev"
-    const val TRIAL_DURATION_MS = 5L * 60L * 1000L
+    const val TRIAL_DURATION_MS = 3L * 24L * 60L * 60L * 1000L
 
     data class TrialResult(
         val success: Boolean,
