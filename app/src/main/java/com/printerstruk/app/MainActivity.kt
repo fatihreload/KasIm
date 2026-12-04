@@ -2332,10 +2332,6 @@ class MainActivity : AppCompatActivity() {
             isCursorVisible = false
             setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_search, 0)
         }
-        val btnSearch = Button(this).apply {
-            text = "Cari produk"
-            isAllCaps = false
-        }
         val qty = EditText(this).apply { hint = "Jumlah barang (contoh: 3)"; inputType = InputType.TYPE_CLASS_NUMBER }
         // Nominal per barang diisi otomatis dari harga produk (format Rp. 100.000).
         val amount = EditText(this).apply { hint = "Nominal per barang (otomatis dari produk)"; inputType = InputType.TYPE_CLASS_NUMBER }
@@ -2373,9 +2369,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         name.setOnClickListener { openPicker() }
-        btnSearch.setOnClickListener { openPicker() }
         updateTotal()
-        box.addView(name); box.addView(btnSearch); box.addView(qty); box.addView(amount); box.addView(sales); box.addView(totalText)
+        box.addView(name); box.addView(qty); box.addView(amount); box.addView(sales); box.addView(totalText)
 
         MaterialAlertDialogBuilder(this).setTitle("Catat retur barang").setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).showWithTopClose().also { dialog ->
@@ -6850,12 +6845,17 @@ class MainActivity : AppCompatActivity() {
             dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.performClick()
             true
         }
-        pb.inputPin.setOnEditorActionListener(done)
+        val confirmShown = pb.layoutPinConfirm.isVisible
+        pb.inputPin.setOnEditorActionListener(if (confirmShown) {
+            TextView.OnEditorActionListener { _, _, _ -> pb.inputPinConfirm.requestFocus(); true }
+        } else done)
         pb.inputPinConfirm.setOnEditorActionListener(done)
+        if (!confirmShown) pb.inputPin.imeOptions = EditorInfo.IME_ACTION_DONE
         dialog.showWithTopClose()
+        // PAN: dialog digeser naik di atas keyboard sehingga seluruh isi (PIN + Ulangi PIN) tampil tanpa digulir.
         dialog.window?.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
-                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
         )
         // Jangan biarkan konten dialog dikompresi saat keyboard angka tampil.
         dialog.window?.setLayout(
