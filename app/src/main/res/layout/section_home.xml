@@ -131,23 +131,6 @@
                             android:textStyle="bold" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
-
-                <!-- Lencana kecil penanda bahwa logo bisa diubah -->
-                <FrameLayout
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:layout_gravity="bottom|end"
-                    android:background="@drawable/bg_circle_brand"
-                    android:elevation="2dp">
-
-                    <ImageView
-                        android:layout_width="14dp"
-                        android:layout_height="14dp"
-                        android:layout_gravity="center"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_edit"
-                        android:tint="@color/on_hero" />
-                </FrameLayout>
             </FrameLayout>
         </LinearLayout>
 

@@ -82,6 +82,15 @@
                 </LinearLayout>
                 <ImageView style="@style/MoreRowChevron" />
             </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
+            <LinearLayout android:id="@+id/rowActivation" style="@style/MoreRow">
+                <ImageView android:layout_width="42dp" android:layout_height="42dp" android:layout_marginEnd="14dp" android:contentDescription="Ikon aktivasi" android:src="@drawable/tile_lock" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView style="@style/MoreRowTitle" android:text="Kode Aktivasi" />
+                    <TextView android:id="@+id/txtActivationStatus" style="@style/MoreRowSubtitle" android:text="Masukkan kode aktivasi lisensi" />
+                </LinearLayout>
+                <ImageView style="@style/MoreRowChevron" />
+            </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
     <TextView android:id="@+id/txtAppVersion" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:gravity="center" android:text="KasPin By Fatih" android:textColor="@color/text_hint" android:textSize="13sp" />

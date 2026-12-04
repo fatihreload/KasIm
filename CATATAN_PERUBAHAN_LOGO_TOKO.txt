@@ -20,3 +20,10 @@ PERUBAHAN BERANDA: LOGO TOKO & PERBAIKAN KARTU PENJUALAN
    gambar (toleransi BG_TOLERANCE) lalu menyimpan PNG transparan, dan kartu logo di Beranda
    tidak lagi diberi latar putih. Putih di dalam logo tetap aman. Latar bukan polos (foto/gradasi)
    dibiarkan; untuk itu unggah PNG transparan.
+
+7. Ikon pensil di pojok logo Beranda dihapus (tetap bisa diketuk untuk ubah/hapus logo).
+8. Lainnya > "Kode Aktivasi" (tepat di bawah TikTok Fatih): dialog untuk menempel kode aktivasi,
+   menampilkan status (Aktif Lifetime / trial / belum aktif) dan ID perangkat + tombol Salin ID.
+   Memakai LicenseManager.activate() yang sama dengan layar aktivasi, jadi bisa dipakai saat
+   trial masih berjalan tanpa keluar aplikasi. Kode: MainActivity (showActivationDialog,
+   refreshActivationRow), res/layout/section_more.xml (rowActivation).

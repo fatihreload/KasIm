@@ -809,6 +809,84 @@ class MainActivity : AppCompatActivity() {
             .showWithTopClose()
     }
 
+
+    // ---------- Aktivasi lisensi (menu Lainnya) ----------
+
+    /** Memperbarui keterangan status lisensi pada baris "Kode Aktivasi". */
+    private fun refreshActivationRow() {
+        binding.sectionMore.txtActivationStatus.text = when {
+            LicenseManager.isActivated(this) -> "Aktif · Lisensi Lifetime"
+            LicenseManager.isTrialActive(this) -> "Masa uji coba berjalan · ketuk untuk aktivasi"
+            else -> "Belum aktif · masukkan kode aktivasi"
+        }
+    }
+
+    /** Dialog untuk menempel kode aktivasi tanpa harus keluar dari aplikasi. */
+    private fun showActivationDialog() {
+        val activated = LicenseManager.isActivated(this)
+        val deviceId = LicenseManager.deviceId(this)
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+        }
+        content.addView(TextView(this).apply {
+            text = if (activated) "Status: Aktif (Lisensi Lifetime)\nAplikasi sudah diaktivasi untuk perangkat ini."
+            else "Status: Belum aktif\nHubungi penjual untuk mendapatkan kode, lalu tempel di bawah."
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        })
+        content.addView(TextView(this).apply {
+            text = "ID PERANGKAT\n$deviceId"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(12), 0, 0)
+            setTextIsSelectable(true)
+        })
+        val input = EditText(this).apply {
+            hint = "Tempel kode aktivasi"
+            minLines = 2
+            gravity = Gravity.TOP or Gravity.START
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+        }
+        if (!activated) {
+            content.addView(input, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) })
+        }
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle("Kode Aktivasi")
+            .setView(content)
+            .setNeutralButton("Salin ID", null)
+            .setNegativeButton("Tutup", null)
+        if (!activated) builder.setPositiveButton("Aktifkan", null)
+        val dialog = builder.create()
+        dialog.show()
+
+        // Tombol dipasang ulang agar dialog tidak tertutup saat kode salah atau ID disalin.
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ID Perangkat", deviceId))
+            toast("ID perangkat disalin")
+        }
+        if (!activated) {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val code = input.text.toString()
+                if (code.isBlank()) {
+                    toast("Tempel kode aktivasi terlebih dahulu")
+                } else if (LicenseManager.activate(this, code)) {
+                    toast("Aktivasi berhasil. Terima kasih!")
+                    refreshActivationRow()
+                    dialog.dismiss()
+                } else {
+                    toast("Kode tidak valid atau bukan untuk perangkat ini.")
+                }
+            }
+        }
+    }
+
     // ---------- Logo toko ----------
 
     /** Menampilkan logo toko di header Beranda; bila belum ada, tampil kotak ajakan "Tambah logo". */
@@ -1009,6 +1087,8 @@ class MainActivity : AppCompatActivity() {
         m.rowContactTikTok.setOnClickListener {
             openContactLink("https://www.tiktok.com/@fatihreload")
         }
+        refreshActivationRow()
+        m.rowActivation.setOnClickListener { showActivationDialog() }
 
         val version = try {
             packageManager.getPackageInfo(packageName, 0).versionName
