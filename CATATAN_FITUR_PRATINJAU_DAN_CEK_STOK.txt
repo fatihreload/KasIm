@@ -23,3 +23,12 @@ FITUR BARU
    Menu "Transaksi" di bar bawah diganti "Cek stok". Transaksi tetap dibuka dari kartu Transaksi di Beranda
    (dan dari pilihan pelanggan); tombol kembali di atas membawa kembali ke Beranda.
    Kolom modal di "Ubah modal" kini langsung berformat Rupiah (contoh: Rp 13.000).
+
+5. Cek stok: barang hilang
+   - Jika stok di toko kurang dari stok aplikasi, produk ditandai HILANG beserta nominalnya
+     (jumlah hilang x harga jual). Contoh: beras harga Rp. 150.000, stok aplikasi 10, di toko 9
+     -> "HILANG 1 = Rp. 150.000". Ringkasan di atas menampilkan total nilai barang hilang.
+   - Jika barang yang hilang sudah ditemukan, centang "Sudah ketemu": tanda berubah menjadi centang hijau
+     dan tidak dihitung sebagai hilang (dan tidak ikut dikoreksi saat "Samakan stok aplikasi").
+   - Isian cek stok hari ini tersimpan sementara, jadi tidak hilang saat pindah halaman. Dihapus setelah "Samakan stok" atau ganti hari.
+   - Kolom modal memakai format "Rp. 13.000".

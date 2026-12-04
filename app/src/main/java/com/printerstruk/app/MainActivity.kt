@@ -1386,6 +1386,33 @@ class MainActivity : AppCompatActivity() {
 
     private var stockCheckUnlocked = false
 
+    // Isian cek stok hari ini disimpan sementara agar tidak hilang saat berpindah halaman.
+    private fun stockCheckPrefs() = getSharedPreferences("stock_check", MODE_PRIVATE)
+    private fun stockCheckToday(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+    private fun loadStockCheckDraft(entered: MutableMap<Long, String>, found: MutableSet<Long>) {
+        val sp = stockCheckPrefs()
+        if (sp.getString("date", "") != stockCheckToday()) return
+        sp.getString("data", "").orEmpty().lines().forEach { line ->
+            val parts = line.split('\t')
+            val id = parts.getOrNull(0)?.toLongOrNull() ?: return@forEach
+            val value = parts.getOrElse(1) { "" }
+            if (value.isNotEmpty()) entered[id] = value
+            if (parts.getOrElse(2) { "" } == "1") found += id
+        }
+    }
+
+    private fun saveStockCheckDraft(entered: Map<Long, String>, found: Set<Long>) {
+        val data = entered.filterValues { it.isNotBlank() }
+            .map { (id, v) -> "$id\t${v.filter { it.isDigit() }}\t${if (id in found) "1" else "0"}" }
+            .joinToString("\n")
+        stockCheckPrefs().edit().putString("date", stockCheckToday()).putString("data", data).apply()
+    }
+
+    private fun clearStockCheckDraft() {
+        stockCheckPrefs().edit().clear().apply()
+    }
+
     /** Halaman Cek stok dibuka: minta PIN pemilik toko dulu, baru isi halaman ditampilkan. */
     private fun openStockCheckPage() {
         stockCheckUnlocked = false
@@ -1440,8 +1467,13 @@ class MainActivity : AppCompatActivity() {
         val hintColor = ContextCompat.getColor(this, R.color.text_hint)
         val primary = ContextCompat.getColor(this, R.color.text_primary)
         val entered = mutableMapOf<Long, String>()
+        val found = mutableSetOf<Long>()   // barang hilang yang sudah ketemu
+        loadStockCheckDraft(entered, found)
 
         fun physical(p: Product): Int? = entered[p.id]?.trim()?.toIntOrNull()?.takeIf { it >= 0 }
+        fun rp(value: Long) = "Rp. ${ReceiptFormatter.rupiah(value)}"
+        /** Barang hilang yang belum ketemu: stok toko kurang dari stok aplikasi. */
+        fun isMissing(p: Product): Boolean { val v = physical(p); return v != null && v < p.stock && p.id !in found }
 
         val summary = TextView(this).apply {
             textSize = 14f; setTypeface(typeface, Typeface.BOLD)
@@ -1455,7 +1487,10 @@ class MainActivity : AppCompatActivity() {
                 if (v != null) { if (v == p.stock) same++ else diff++ }
             }
             val left = tracked.size - same - diff
-            summary.text = "✓ $same cocok     ✗ $diff beda     • $left belum dicek"
+            val lostItems = tracked.filter { isMissing(it) }
+            val lost = lostItems.sumOf { p -> (p.stock - (physical(p) ?: p.stock)).toLong() * p.price }
+            summary.text = "✓ $same cocok     ✗ $diff beda     • $left belum dicek" +
+                if (lostItems.isNotEmpty()) "\nBarang hilang: ${lostItems.size} produk, total ${rp(lost)}" else ""
         }
         val search = EditText(this).apply {
             hint = "Cari produk…"; setSingleLine(true)
@@ -1463,15 +1498,29 @@ class MainActivity : AppCompatActivity() {
         }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        fun styleStatus(status: TextView, sub: TextView, p: Product) {
+        fun styleStatus(status: TextView, sub: TextView, foundBox: android.widget.CheckBox, p: Product) {
             val v = physical(p)
+            val shortage = v != null && v < p.stock
+            foundBox.visibility = if (shortage) View.VISIBLE else View.GONE
             when {
                 v == null -> { status.text = ""; sub.text = "Stok aplikasi: ${p.stock}"; sub.setTextColor(hintColor) }
                 v == p.stock -> { status.text = "✓"; status.setTextColor(okColor); sub.text = "Stok aplikasi: ${p.stock} • sesuai"; sub.setTextColor(okColor) }
+                shortage -> {
+                    val missing = p.stock - v!!
+                    val value = missing.toLong() * p.price
+                    if (p.id in found) {
+                        status.text = "✓"; status.setTextColor(okColor)
+                        sub.text = "Stok aplikasi: ${p.stock} • hilang $missing (${rp(value)}) sudah ketemu"
+                        sub.setTextColor(okColor)
+                    } else {
+                        status.text = "✗"; status.setTextColor(badColor)
+                        sub.text = "Stok aplikasi: ${p.stock} • HILANG $missing = ${rp(value)}"
+                        sub.setTextColor(badColor)
+                    }
+                }
                 else -> {
-                    val d = v - p.stock
                     status.text = "✗"; status.setTextColor(badColor)
-                    sub.text = "Stok aplikasi: ${p.stock} • selisih ${if (d > 0) "+" else ""}$d"
+                    sub.text = "Stok aplikasi: ${p.stock} • lebih ${v!! - p.stock} dari stok aplikasi"
                     sub.setTextColor(badColor)
                 }
             }
@@ -1496,6 +1545,11 @@ class MainActivity : AppCompatActivity() {
                 col.addView(TextView(this).apply { text = p.name; textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(primary) })
                 val sub = TextView(this).apply { textSize = 12f }
                 col.addView(sub)
+                val foundBox = android.widget.CheckBox(this).apply {
+                    text = "Sudah ketemu"; textSize = 13f
+                    isChecked = p.id in found
+                }
+                col.addView(foundBox)
                 val status = TextView(this).apply {
                     textSize = 26f; setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -1508,11 +1562,19 @@ class MainActivity : AppCompatActivity() {
                     layoutParams = LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT)
                     doAfterTextChanged {
                         entered[p.id] = it?.toString().orEmpty()
-                        styleStatus(status, sub, p)
+                        if (found.remove(p.id)) foundBox.isChecked = false
+                        styleStatus(status, sub, foundBox, p)
                         refreshSummary()
+                        saveStockCheckDraft(entered, found)
                     }
                 }
-                styleStatus(status, sub, p)
+                foundBox.setOnCheckedChangeListener { _, checked ->
+                    if (checked) found += p.id else found -= p.id
+                    styleStatus(status, sub, foundBox, p)
+                    refreshSummary()
+                    saveStockCheckDraft(entered, found)
+                }
+                styleStatus(status, sub, foundBox, p)
                 row.addView(col); row.addView(input); row.addView(status)
                 list.addView(row)
                 list.addView(View(this).apply {
@@ -1528,12 +1590,15 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
             ButtonIcons.setIcon(this, R.drawable.btn3d_refresh, 22, 8)
             setOnClickListener {
-                val diffs = tracked.mapNotNull { p -> physical(p)?.takeIf { it != p.stock }?.let { p to it } }
+                val diffs = tracked.mapNotNull { p -> physical(p)?.takeIf { it != p.stock && !(it < p.stock && p.id in found) }?.let { p to it } }
                 if (diffs.isEmpty()) {
                     toast("Tidak ada selisih yang perlu disamakan")
                     return@setOnClickListener
                 }
-                val detail = diffs.joinToString("\n") { (p, v) -> "${p.name}: ${p.stock} → $v" }
+                val detail = diffs.joinToString("\n") { (p, v) ->
+                    val extra = if (v < p.stock) " (hilang ${p.stock - v} = ${rp((p.stock - v).toLong() * p.price)})" else ""
+                    "${p.name}: ${p.stock} → $v$extra"
+                }
                 MaterialAlertDialogBuilder(this@MainActivity)
                     .setTitle("Samakan stok aplikasi?")
                     .setMessage("Stok di aplikasi akan diubah mengikuti stok di toko:\n\n$detail\n\nPerubahan dicatat di Riwayat stok.")
@@ -1550,7 +1615,7 @@ class MainActivity : AppCompatActivity() {
                             deltas.forEach { (id, d) ->
                                 val b = current[id] ?: return@forEach
                                 val a = after[id]?.stock ?: (b.stock + d)
-                                runCatching { stockMovementStore.add(id, b.name, "Koreksi stok", d, b.stock, a, "Cek stok toko") }
+                                runCatching { stockMovementStore.add(id, b.name, "Koreksi stok", d, b.stock, a, if (d < 0) "Cek stok toko: barang hilang" else "Cek stok toko: stok lebih") }
                             }
                             LocalBackup.autoBackup(this@MainActivity)
                         } catch (e: Exception) {
@@ -1560,6 +1625,7 @@ class MainActivity : AppCompatActivity() {
                         products = productStore.all()
                         renderProducts()
                         toast("Stok aplikasi sudah disamakan")
+                        clearStockCheckDraft()
                         renderStockCheckPage()
                     }
                     .setNegativeButton("Batal", null)
@@ -1568,7 +1634,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         box.addView(TextView(this).apply {
-            text = "Hitung barang di toko, lalu isi jumlahnya. ✓ = sama dengan aplikasi, ✗ = berbeda."
+            text = "Hitung barang di toko, lalu isi jumlahnya. ✓ = sama dengan aplikasi, ✗ = berbeda. Barang yang kurang ditandai HILANG beserta nominalnya; centang \"Sudah ketemu\" jika barangnya ditemukan."
             textSize = 13f; setTextColor(hintColor)
         })
         box.addView(summary)
@@ -3032,7 +3098,7 @@ class MainActivity : AppCompatActivity() {
     private fun money(value: Long): String = "Rp ${ReceiptFormatter.rupiah(value)}"
 
     /** Menampilkan nominal langsung dalam format Rupiah, misalnya Rp 100.000. */
-    private fun formatRupiahInput(editText: EditText) {
+    private fun formatRupiahInput(editText: EditText, prefix: String = "Rp ") {
         var changing = false
         editText.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -3040,7 +3106,7 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(editable: android.text.Editable?) {
                 if (changing) return
                 val digits = editable?.toString()?.filter { it.isDigit() }?.take(15).orEmpty()
-                val formatted = if (digits.isEmpty()) "" else "Rp ${ReceiptFormatter.rupiah(digits.toLongOrNull() ?: 0L)}"
+                val formatted = if (digits.isEmpty()) "" else "$prefix${ReceiptFormatter.rupiah(digits.toLongOrNull() ?: 0L)}"
                 if (editable?.toString() != formatted) {
                     changing = true
                     editText.setText(formatted)
@@ -4778,7 +4844,7 @@ class MainActivity : AppCompatActivity() {
                 hint = "Modal per barang (Rp)"
                 setSingleLine(true)
                 inputType = InputType.TYPE_CLASS_NUMBER
-                formatRupiahInput(this)
+                formatRupiahInput(this, "Rp. ")
                 if (item.cost > 0L) setText(item.cost.toString())
             }
             fun refresh() {
