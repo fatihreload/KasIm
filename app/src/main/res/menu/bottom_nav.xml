@@ -5,9 +5,9 @@
         android:icon="@drawable/btn3d_home"
         android:title="Beranda" />
     <item
-        android:id="@+id/navReceipt"
-        android:icon="@drawable/btn3d_cart"
-        android:title="Transaksi" />
+        android:id="@+id/navStockCheck"
+        android:icon="@drawable/btn3d_check"
+        android:title="Cek stok" />
     <item
         android:id="@+id/navProducts"
         android:icon="@drawable/btn3d_box"

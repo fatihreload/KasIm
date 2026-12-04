@@ -5,7 +5,7 @@ FITUR BARU
    Jika sudah sesuai tekan "Cetak struk"; jika belum tekan "Kembali" lalu perbaiki daftar belanja.
    Transaksi baru dicatat ke Riwayat dan stok baru berkurang setelah struk benar-benar dicetak.
 
-2. Cek stok toko (Lainnya > Manajemen Toko > Cek stok toko)
+2. Cek stok toko (menu bawah: Beranda, Cek stok, Produk, Telegram, Lainnya)
    - Dilindungi PIN pemilik toko.
    - Daftar semua produk yang stoknya dihitung. Isi kolom "Di toko" dengan jumlah barang yang ada di toko.
    - Sama dengan stok aplikasi: tanda centang hijau (✓). Berbeda: tanda silang merah (✗) beserta selisihnya.
@@ -18,3 +18,8 @@ FITUR BARU
    - Tombol baru "Ubah modal" (hanya muncul jika transaksi punya barang input manual), dilindungi PIN pemilik.
      Pemilik mengisi modal per barang manual; keuntungan langsung dihitung. Nama, jumlah, dan harga jual tidak berubah,
      jadi total penjualan tetap sama.
+
+4. Perubahan menu bawah
+   Menu "Transaksi" di bar bawah diganti "Cek stok". Transaksi tetap dibuka dari kartu Transaksi di Beranda
+   (dan dari pilihan pelanggan); tombol kembali di atas membawa kembali ke Beranda.
+   Kolom modal di "Ubah modal" kini langsung berformat Rupiah (contoh: Rp 13.000).

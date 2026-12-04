@@ -407,6 +407,13 @@
                         android:visibility="gone" />
 
                     <include
+                        android:id="@+id/sectionStockCheck"
+                        layout="@layout/section_stockcheck"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone" />
+
+                    <include
                         android:id="@+id/sectionMore"
                         layout="@layout/section_more"
                         android:layout_width="match_parent"

@@ -755,7 +755,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Navigasi halaman ----------
 
-    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT }
+    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK }
 
     private fun pageTitle(page: Page): String = when (page) {
         Page.HOME -> "Beranda"
@@ -764,6 +764,7 @@ class MainActivity : AppCompatActivity() {
         Page.CUSTOMERS -> "Pelanggan"
         Page.DEBTS -> "Hutang & Piutang"
         Page.MORE -> "Lainnya"
+        Page.STOCKCHECK -> "Cek Stok Toko"
         Page.HISTORY -> "Riwayat Penjualan"
         Page.REPORT -> "Laporan & Rekap"
         Page.TELEGRAM -> "Telegram"
@@ -781,6 +782,7 @@ class MainActivity : AppCompatActivity() {
         Page.CUSTOMERS -> "Ketuk nama untuk mulai belanja"
         Page.DEBTS -> "Catatan tagihan dan pembayaran pelanggan"
         Page.MORE -> "Semua menu & pengaturan"
+        Page.STOCKCHECK -> "Samakan stok aplikasi dengan stok toko"
         Page.HISTORY -> "Semua transaksi tersimpan"
         Page.REPORT -> "Ringkasan omzet dan penjualan"
         Page.TELEGRAM -> "Pengaturan dan laporan melalui Telegram"
@@ -794,7 +796,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navIdFor(root: Page): Int = when (root) {
-        Page.RECEIPT -> R.id.navReceipt
+        Page.STOCKCHECK -> R.id.navStockCheck
         Page.PRODUCTS -> R.id.navProducts
         Page.TELEGRAM -> R.id.navTelegram
         Page.MORE -> R.id.navMore
@@ -802,7 +804,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rootForNav(itemId: Int): Page = when (itemId) {
-        R.id.navReceipt -> Page.RECEIPT
+        R.id.navStockCheck -> Page.STOCKCHECK
         R.id.navProducts -> Page.PRODUCTS
         R.id.navTelegram -> Page.TELEGRAM
         R.id.navMore -> Page.MORE
@@ -854,7 +856,7 @@ class MainActivity : AppCompatActivity() {
             setHistoryPeriod(PeriodKind.TODAY)
             openPage(Page.REPORT)
         }
-        h.tileReceipt.setOnClickListener { selectRoot(Page.RECEIPT) }
+        h.tileReceipt.setOnClickListener { openPage(Page.RECEIPT) }
         h.tileProducts.setOnClickListener { selectRoot(Page.PRODUCTS) }
         h.tileCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
         h.tileHistory.setOnClickListener { openPage(Page.HISTORY) }
@@ -1016,9 +1018,6 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
-            managementRow(column, "Cek stok toko", "Samakan stok aplikasi dengan stok di toko (PIN)", "✅") {
-                requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.") { showStockCheck() }
-            }
             managementRow(column, "Peringatan stok menipis", "Lihat produk hampir habis atau stok nol", "📦") { showLowStock() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
@@ -1385,18 +1384,55 @@ class MainActivity : AppCompatActivity() {
             .setNeutralButton("Scan stok masuk") { _, _ -> scanForRestock() }.show()
     }
 
+    private var stockCheckUnlocked = false
+
+    /** Halaman Cek stok dibuka: minta PIN pemilik toko dulu, baru isi halaman ditampilkan. */
+    private fun openStockCheckPage() {
+        stockCheckUnlocked = false
+        renderStockCheckLocked()
+        requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.") {
+            stockCheckUnlocked = true
+            renderStockCheckPage()
+        }
+    }
+
+    private fun renderStockCheckLocked() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        box.addView(TextView(this).apply {
+            text = "🔒  Cek stok dilindungi PIN pemilik toko."
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(0, dp(24), 0, dp(12))
+        })
+        box.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text = "Buka dengan PIN"
+            isAllCaps = false
+            ButtonIcons.setIcon(this, R.drawable.btn3d_lock, 22, 8)
+            setOnClickListener {
+                requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.") {
+                    stockCheckUnlocked = true
+                    renderStockCheckPage()
+                }
+            }
+        })
+    }
+
     /**
      * Cek stok toko: pemilik mengisi jumlah barang yang benar-benar ada di toko.
      * Sama dengan stok aplikasi = centang (✓), beda = tanda silang (✗).
      */
-    private fun showStockCheck() {
+    private fun renderStockCheckPage() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
         val tracked = productStore.all().filter { it.trackStock }
         if (tracked.isEmpty()) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Cek stok toko")
-                .setMessage("Belum ada produk yang stoknya dihitung. Buka menu Produk, ubah produk, lalu centang \"Hitung stok produk ini\".")
-                .setPositiveButton("OK", null)
-                .show()
+            box.addView(TextView(this).apply {
+                text = "Belum ada produk yang stoknya dihitung. Buka menu Produk, ubah produk, lalu centang \"Hitung stok produk ini\"."
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(0, dp(24), 0, 0)
+            })
             return
         }
         val okColor = ContextCompat.getColor(this, R.color.status_ok)
@@ -1410,7 +1446,7 @@ class MainActivity : AppCompatActivity() {
         val summary = TextView(this).apply {
             textSize = 14f; setTypeface(typeface, Typeface.BOLD)
             setTextColor(primary)
-            setPadding(0, 0, 0, dp(6))
+            setPadding(0, dp(8), 0, dp(6))
         }
         fun refreshSummary() {
             var same = 0; var diff = 0
@@ -1487,40 +1523,18 @@ class MainActivity : AppCompatActivity() {
         }
         search.doAfterTextChanged { rebuild() }
 
-        val scroll = ScrollView(this).apply {
-            addView(list)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(TextView(this@MainActivity).apply {
-                text = "Hitung barang di toko, lalu isi jumlahnya. ✓ = sama dengan aplikasi, ✗ = berbeda."
-                textSize = 13f; setTextColor(hintColor); setPadding(0, 0, 0, dp(8))
-            })
-            addView(summary)
-            addView(search)
-            addView(scroll)
-        }
-        refreshSummary()
-        rebuild()
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Cek stok toko")
-            .setView(root)
-            .setPositiveButton("Samakan stok", null)
-            .setNegativeButton("Tutup", null)
-            .create()
-        dialog.setOnShowListener {
-            ButtonIcons.decorateDialog(dialog)
-            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        val syncButton = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Samakan stok aplikasi"
+            isAllCaps = false
+            ButtonIcons.setIcon(this, R.drawable.btn3d_refresh, 22, 8)
+            setOnClickListener {
                 val diffs = tracked.mapNotNull { p -> physical(p)?.takeIf { it != p.stock }?.let { p to it } }
                 if (diffs.isEmpty()) {
                     toast("Tidak ada selisih yang perlu disamakan")
                     return@setOnClickListener
                 }
                 val detail = diffs.joinToString("\n") { (p, v) -> "${p.name}: ${p.stock} → $v" }
-                MaterialAlertDialogBuilder(this)
+                MaterialAlertDialogBuilder(this@MainActivity)
                     .setTitle("Samakan stok aplikasi?")
                     .setMessage("Stok di aplikasi akan diubah mengikuti stok di toko:\n\n$detail\n\nPerubahan dicatat di Riwayat stok.")
                     .setPositiveButton("Ya, samakan") { _, _ ->
@@ -1538,22 +1552,31 @@ class MainActivity : AppCompatActivity() {
                                 val a = after[id]?.stock ?: (b.stock + d)
                                 runCatching { stockMovementStore.add(id, b.name, "Koreksi stok", d, b.stock, a, "Cek stok toko") }
                             }
-                            LocalBackup.autoBackup(this)
+                            LocalBackup.autoBackup(this@MainActivity)
                         } catch (e: Exception) {
                             showError("Gagal menyamakan stok: ${e.message}")
                             return@setPositiveButton
                         }
                         products = productStore.all()
                         renderProducts()
-                        dialog.dismiss()
                         toast("Stok aplikasi sudah disamakan")
+                        renderStockCheckPage()
                     }
                     .setNegativeButton("Batal", null)
                     .show()
             }
         }
-        dialog.show()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
+        box.addView(TextView(this).apply {
+            text = "Hitung barang di toko, lalu isi jumlahnya. ✓ = sama dengan aplikasi, ✗ = berbeda."
+            textSize = 13f; setTextColor(hintColor)
+        })
+        box.addView(summary)
+        box.addView(search)
+        box.addView(list)
+        box.addView(syncButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        refreshSummary()
+        rebuild()
     }
 
     private fun showExpenses() {
@@ -2133,7 +2156,7 @@ class MainActivity : AppCompatActivity() {
             .showWithTopClose("Backup & Restore")
     }
 
-    /** Pindah ke salah satu menu bawah (Beranda, Transaksi, Produk, Lainnya). */
+    /** Pindah ke salah satu menu bawah (Beranda, Cek stok, Produk, Telegram, Lainnya). */
     private fun selectRoot(root: Page) {
         if (binding.bottomNav.selectedItemId == navIdFor(root) && pageStack.size <= 1) {
             pageStack.clear()
@@ -2186,6 +2209,8 @@ class MainActivity : AppCompatActivity() {
         binding.sectionCode.root.isVisible = page == Page.CODE
         binding.sectionChrome.root.isVisible = page == Page.CHROME
         binding.sectionMore.root.isVisible = page == Page.MORE
+        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK
+        if (page != Page.STOCKCHECK) stockCheckUnlocked = false
         binding.sectionDocument.root.isVisible = page == Page.DOCUMENT
 
         if (!isHome) {
@@ -2211,6 +2236,7 @@ class MainActivity : AppCompatActivity() {
                 refreshHistory()
             }
             Page.TELEGRAM -> updateTelegramUi()
+            Page.STOCKCHECK -> openStockCheckPage()
             Page.CUSTOMERS -> refreshCustomers()
             Page.DEBTS -> refreshDebts()
             else -> {}
@@ -3945,7 +3971,7 @@ class MainActivity : AppCompatActivity() {
     private fun startShoppingFor(customer: Customer) {
         fun go() {
             setCurrentCustomer(customer)
-            selectRoot(Page.RECEIPT)
+            openPage(Page.RECEIPT)
         }
         when {
             items.isEmpty() -> go()
@@ -4752,11 +4778,11 @@ class MainActivity : AppCompatActivity() {
                 hint = "Modal per barang (Rp)"
                 setSingleLine(true)
                 inputType = InputType.TYPE_CLASS_NUMBER
-                filters = arrayOf<InputFilter>(InputFilter.LengthFilter(9))
+                formatRupiahInput(this)
                 if (item.cost > 0L) setText(item.cost.toString())
             }
             fun refresh() {
-                val cost = input.text?.toString()?.trim()?.toLongOrNull() ?: 0L
+                val cost = parseNumber(input.text?.toString()) ?: 0L
                 if (cost <= 0L) {
                     profitText.text = "Modal belum diisi, tidak dihitung"
                     profitText.setTextColor(hintColor)
@@ -4799,7 +4825,7 @@ class MainActivity : AppCompatActivity() {
                 val newItems = sale.items.mapIndexed { index, item ->
                     val field = inputs[index]
                     if (field == null) item
-                    else item.copy(cost = field.text?.toString()?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
+                    else item.copy(cost = parseNumber(field.text?.toString()) ?: 0L)
                 }
                 val updated = sale.copy(items = newItems)
                 try {
