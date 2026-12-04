@@ -27,3 +27,8 @@ PERUBAHAN BERANDA: LOGO TOKO & PERBAIKAN KARTU PENJUALAN
    Memakai LicenseManager.activate() yang sama dengan layar aktivasi, jadi bisa dipakai saat
    trial masih berjalan tanpa keluar aplikasi. Kode: MainActivity (showActivationDialog,
    refreshActivationRow), res/layout/section_more.xml (rowActivation).
+
+9. Pergantian mode siang/malam: dulu ada jeda dan layar sempat setengah terang/gelap karena
+   AppCompat membuat ulang seluruh MainActivity. Kini tangkapan layar diambil sebelum tema
+   diterapkan (captureThemeSnapshot), ditempel di Activity baru, lalu dipudarkan 260 ms setelah
+   tampilan baru selesai digambar (playThemeSwitchFade). Hasilnya transisi halus tanpa kilatan.

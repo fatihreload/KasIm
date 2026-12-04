@@ -449,6 +449,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        playThemeSwitchFade()
         ensureDebtReminderNotifications()
         prefs = Prefs(this)
         productStore = ProductStore(this)
@@ -1164,6 +1165,50 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
+    /** Menyimpan tangkapan layar (termasuk bulatan toggle yang sudah bergeser) untuk transisi tema. */
+    private fun captureThemeSnapshot() {
+        try {
+            val decor = window.decorView
+            if (decor.width <= 0 || decor.height <= 0) return
+            val bmp = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+            decor.draw(Canvas(bmp))
+            themeSwitchSnapshot?.recycle()
+            themeSwitchSnapshot = bmp
+        } catch (_: Throwable) {
+            themeSwitchSnapshot = null
+        }
+    }
+
+    /**
+     * Dipanggil di Activity baru setelah pergantian tema: menampilkan tangkapan layar lama
+     * di atas tampilan baru, lalu memudarkannya setelah tampilan baru selesai digambar.
+     */
+    private fun playThemeSwitchFade() {
+        val snapshot = themeSwitchSnapshot ?: return
+        themeSwitchSnapshot = null
+        val decor = window.decorView as? ViewGroup ?: run { snapshot.recycle(); return }
+        val overlay = ImageView(this).apply {
+            setImageBitmap(snapshot)
+            scaleType = ImageView.ScaleType.FIT_XY
+            isClickable = true // cegah ketukan tembus selama transisi
+            elevation = 1000f
+        }
+        decor.addView(overlay, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Tunggu tampilan baru benar-benar digambar sebelum mulai memudar.
+        binding.root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                binding.root.viewTreeObserver.removeOnPreDrawListener(this)
+                overlay.animate().alpha(0f).setDuration(260L).withEndAction {
+                    decor.removeView(overlay)
+                    snapshot.recycle()
+                }.start()
+                return true
+            }
+        })
+    }
+
     /** True bila tampilan sedang mode malam (mengikuti sistem HP bila belum pernah dipilih). */
     private fun isNightModeActive(): Boolean = when (prefs.themeMode) {
         "dark" -> true
@@ -1198,6 +1243,9 @@ class MainActivity : AppCompatActivity() {
             val goNight = !isNightModeActive()
             prefs.themeMode = if (goNight) "dark" else "light"
             render(goNight)
+            // Foto layar saat ini dipakai sebagai penutup selama Activity dibuat ulang,
+            // lalu dipudarkan perlahan sehingga tidak ada jeda atau kilatan setengah terang.
+            captureThemeSnapshot()
             // Terapkan tema langsung; AppCompat akan membuat ulang Activity bila diperlukan.
             AppCompatDelegate.setDefaultNightMode(
                 if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
@@ -6925,6 +6973,9 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        /** Tangkapan layar sementara untuk transisi halus saat berganti mode siang/malam. */
+        private var themeSwitchSnapshot: Bitmap? = null
+
         private const val STATE_PAGES = "pages"
         private const val RECENT_ROWS = 3
         private const val MAX_SALE_ROWS = 300
