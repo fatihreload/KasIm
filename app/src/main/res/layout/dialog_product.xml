@@ -128,5 +128,32 @@
             android:text="Stok berkurang otomatis setiap penjualan tersimpan. Isi angka ini hanya untuk menyetel stok sesuai hitungan di rak."
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:visibility="gone" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/layoutProductExpiry"
+            style="@style/FieldLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Tanggal kedaluwarsa (opsional)"
+            app:endIconContentDescription="Hapus tanggal"
+            app:endIconDrawable="@android:drawable/ic_menu_close_clear_cancel"
+            app:endIconMode="custom">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/inputProductExpiry"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:cursorVisible="false"
+                android:focusable="false"
+                android:inputType="none" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Ketuk kolom untuk memilih tanggal. Kosongkan jika produk tidak punya tanggal kedaluwarsa."
+            android:textAppearance="?attr/textAppearanceBodySmall" />
     </LinearLayout>
 </ScrollView>

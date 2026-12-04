@@ -47,3 +47,20 @@ FITUR BARU
    - "Produk" diganti "Stok menipis" (halaman daftar produk yang habis [merah] atau menipis [kuning]),
      dengan tombol "Scan stok masuk" dan "Buka daftar produk".
    - Produk tetap dibuka dari kartu Produk di Beranda. Baris "Peringatan stok menipis" di Manajemen Toko dihapus (sudah ada di menu bawah).
+
+8. Tanggal kedaluwarsa produk
+   - Tambah/Ubah produk: kolom "Tanggal kedaluwarsa (opsional)" (ketuk untuk pilih tanggal, ikon silang untuk menghapus).
+   - Daftar Produk menampilkan keterangan kedaluwarsa; merah bila sudah lewat. Ringkasan di atas daftar menghitung jumlah yang kedaluwarsa.
+   - Menu bawah "Stok menipis" (judul halaman: Peringatan Stok) kini juga menampilkan "SUDAH KEDALUWARSA" (merah)
+     dan "SEGERA KEDALUWARSA" (kuning, 30 hari ke depan). Produk yang stoknya sudah habis tidak diperingatkan.
+   - Saat produk kedaluwarsa dimasukkan ke keranjang transaksi muncul peringatan "Tetap jual / Batal".
+   - File produk disimpan format v4 (tambah kolom tanggal); file lama tetap terbaca.
+
+9. Buat barcode / QR produk sekaligus (Produk > tombol "Buat barcode / QR produk")
+   - Pilih jenis: Barcode (EAN-13, kode internal toko awalan 2) atau QR code.
+   - Daftar produk yang belum punya kode sudah tercentang semua (bisa Pilih semua / pilih sebagian).
+     Centang "Tampilkan juga produk yang sudah punya kode" untuk cetak ulang (kode lama tidak diganti).
+   - Tekan "Buat sekarang": semua kode dibuat dan disimpan ke produk sekaligus (tidak satu per satu),
+     lalu muncul pratinjau semua label. Tombol "Cetak semua" mencetak semuanya dalam satu kali cetak
+     (nama produk, gambar kode, angka kode, garis pemisah untuk disobek). Maksimal 200 produk sekali buat.
+   - Kode yang dibuat bisa dipakai untuk scan di Transaksi dan Produk seperti barcode biasa.

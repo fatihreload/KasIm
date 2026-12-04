@@ -13,20 +13,23 @@ data class Product(
     /** true = stok produk ini dihitung otomatis (berkurang saat terjual). */
     val trackStock: Boolean = false,
     /** Sisa stok. Hanya berarti bila [trackStock] true. */
-    val stock: Int = 0
+    val stock: Int = 0,
+    /** Tanggal kedaluwarsa format yyyy-MM-dd. Kosong = produk tidak punya tanggal kedaluwarsa. */
+    val expiry: String = ""
 ) {
+    val hasExpiry: Boolean get() = expiry.isNotEmpty()
     val hasCost: Boolean get() = cost > 0L
     val profitPerUnit: Long get() = price - cost
 }
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0). Mudah dibaca dan tahan terhadap koma/titik di nama produk.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd). Mudah dibaca dan tahan terhadap koma/titik di nama produk.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v3"
+    private const val HEADER = "#printerstruk-produk v4"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -37,7 +40,8 @@ object ProductCodec {
             append(clean(p.barcode)).append('\t')
             append(p.cost).append('\t')
             append(p.stock).append('\t')
-            append(if (p.trackStock) "1" else "0").append('\n')
+            append(if (p.trackStock) "1" else "0").append('\t')
+            append(if (ExpiryOps.parse(p.expiry) != null) p.expiry else "").append('\n')
         }
     }
 
@@ -54,7 +58,8 @@ object ProductCodec {
             val cost = parts.getOrElse(4) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
             val stock = parts.getOrElse(5) { "" }.trim().toIntOrNull() ?: 0
             val track = parts.getOrElse(6) { "" }.trim() == "1"
-            Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock)
+            val expiry = parts.getOrElse(7) { "" }.trim().takeIf { ExpiryOps.parse(it) != null } ?: ""
+            Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry)
         }
         .toList()
 
@@ -114,4 +119,65 @@ object ProductSearch {
 
     fun findByBarcode(products: List<Product>, code: String): Product? =
         products.firstOrNull { ProductList.sameBarcode(it.barcode, code) }
+}
+
+/** Perhitungan tanggal kedaluwarsa produk. */
+object ExpiryOps {
+
+    /** Produk dianggap segera kedaluwarsa bila sisa harinya sebesar ini atau kurang. */
+    const val WARN_DAYS = 30
+
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+
+    /** Tanggal yyyy-MM-dd menjadi awal hari (milidetik) di zona waktu HP; null bila tidak valid. */
+    fun parse(text: String): Long? {
+        if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(text)) return null
+        return try {
+            val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            f.isLenient = false
+            f.parse(text)?.time
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun format(year: Int, month: Int, day: Int): String = "%04d-%02d-%02d".format(year, month, day)
+
+    /** yyyy-MM-dd menjadi dd/MM/yyyy untuk ditampilkan. */
+    fun display(text: String): String =
+        if (parse(text) == null) "" else "${text.substring(8, 10)}/${text.substring(5, 7)}/${text.substring(0, 4)}"
+
+    /** Sisa hari sampai kedaluwarsa (negatif = sudah lewat, 0 = hari ini); null bila tanpa tanggal. */
+    fun daysLeft(p: Product, now: Long = System.currentTimeMillis()): Int? {
+        val expiry = parse(p.expiry) ?: return null
+        val cal = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        return Math.round((expiry - cal.timeInMillis).toDouble() / DAY_MS).toInt()
+    }
+
+    /** Produk yang stoknya sudah habis tidak perlu diperingatkan kedaluwarsanya. */
+    private fun hasStockLeft(p: Product) = !p.trackStock || p.stock > 0
+
+    fun isExpired(p: Product, now: Long = System.currentTimeMillis()): Boolean =
+        hasStockLeft(p) && (daysLeft(p, now) ?: 1) < 0
+
+    fun isNear(p: Product, now: Long = System.currentTimeMillis()): Boolean {
+        val d = daysLeft(p, now) ?: return false
+        return hasStockLeft(p) && d in 0..WARN_DAYS
+    }
+
+    /** Teks kedaluwarsa untuk daftar produk (kosong bila tanpa tanggal). */
+    fun label(p: Product, now: Long = System.currentTimeMillis()): String {
+        val d = daysLeft(p, now) ?: return ""
+        val date = display(p.expiry)
+        return when {
+            d < 0 -> "KEDALUWARSA $date (${-d} hari lalu)"
+            d == 0 -> "Kedaluwarsa HARI INI ($date)"
+            d <= WARN_DAYS -> "Segera kedaluwarsa: $date ($d hari lagi)"
+            else -> "Kedaluwarsa: $date"
+        }
+    }
 }

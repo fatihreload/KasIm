@@ -3,6 +3,9 @@ package com.printerstruk.app.printer
 import com.printerstruk.app.receipt.PrintLine
 import com.printerstruk.app.receipt.ReceiptFormatter
 
+/** Satu label produk: [title] nama produk, [caption] angka kode di bawah gambar, [image] barcode/QR. */
+class CodeLabel(val title: String, val caption: String, val image: MonoImage)
+
 /** Menyusun data byte siap kirim untuk setiap jenis cetakan. */
 object PrintJobs {
 
@@ -39,6 +42,29 @@ object PrintJobs {
             b.align(Align.CENTER)
             ReceiptFormatter.wrap(caption.trim(), paper.columns).forEach { b.line(it) }
             b.align(Align.LEFT)
+        }
+        return b.feed(END_FEED).build()
+    }
+
+    /**
+     * Mencetak label barcode/QR banyak produk sekaligus dalam satu pekerjaan cetak:
+     * nama produk, gambar kode, lalu angka kodenya; antar label diberi garis putus-putus untuk disobek.
+     */
+    fun productLabels(labels: List<CodeLabel>, paper: Paper): ByteArray {
+        require(labels.isNotEmpty()) { "Tidak ada label untuk dicetak." }
+        val b = EscPosBuilder().init()
+        labels.forEachIndexed { index, label ->
+            b.align(Align.CENTER).bold(true)
+            ReceiptFormatter.wrap(label.title.trim(), paper.columns).forEach { b.line(it) }
+            b.bold(false)
+            b.image(fit(label.image, paper))
+            b.align(Align.CENTER).line(label.caption)
+            b.align(Align.LEFT)
+            if (index < labels.size - 1) {
+                b.feed(1)
+                b.line("- ".repeat(paper.columns / 2).trimEnd())
+                b.feed(1)
+            }
         }
         return b.feed(END_FEED).build()
     }

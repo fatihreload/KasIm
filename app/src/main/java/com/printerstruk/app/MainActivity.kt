@@ -104,6 +104,7 @@ import com.printerstruk.app.databinding.ItemRecentRowBinding
 import com.printerstruk.app.printer.Align
 import com.printerstruk.app.printer.BluetoothUtils
 import com.printerstruk.app.printer.CodeGenerator
+import com.printerstruk.app.printer.CodeLabel
 import com.printerstruk.app.printer.CodeType
 import com.printerstruk.app.printer.ImageUtils
 import com.printerstruk.app.printer.MonoImage
@@ -111,6 +112,7 @@ import com.printerstruk.app.printer.Paper
 import com.printerstruk.app.printer.PrintJobs
 import com.printerstruk.app.printer.PrinterConnection
 import com.printerstruk.app.printer.TextSize
+import com.printerstruk.app.product.ExpiryOps
 import com.printerstruk.app.product.Product
 import com.printerstruk.app.product.ProductList
 import com.printerstruk.app.product.ProductSearch
@@ -770,7 +772,7 @@ class MainActivity : AppCompatActivity() {
         Page.MORE -> "Lainnya"
         Page.STOCKCHECK -> "Cek Stok Toko"
         Page.LOSTITEMS -> "Barang Hilang"
-        Page.LOWSTOCK -> "Stok Menipis"
+        Page.LOWSTOCK -> "Peringatan Stok"
         Page.HISTORY -> "Riwayat Penjualan"
         Page.REPORT -> "Laporan & Rekap"
         Page.TELEGRAM -> "Telegram"
@@ -790,7 +792,7 @@ class MainActivity : AppCompatActivity() {
         Page.MORE -> "Semua menu & pengaturan"
         Page.STOCKCHECK -> "Samakan stok aplikasi dengan stok toko"
         Page.LOSTITEMS -> "Catatan barang hilang dari cek stok"
-        Page.LOWSTOCK -> "Produk yang hampir habis atau stok nol"
+        Page.LOWSTOCK -> "Stok hampir habis dan produk kedaluwarsa"
         Page.HISTORY -> "Semua transaksi tersimpan"
         Page.REPORT -> "Ringkasan omzet dan penjualan"
         Page.TELEGRAM -> "Pengaturan dan laporan melalui Telegram"
@@ -1881,16 +1883,48 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Halaman Stok menipis (menu bawah): produk dengan stok nol atau di bawah batas minimum. */
+    /**
+     * Halaman Peringatan stok (menu bawah "Stok menipis"): produk habis / menipis,
+     * lalu produk yang sudah kedaluwarsa dan yang segera kedaluwarsa.
+     */
     private fun renderLowStockPage() {
         val box = binding.sectionStockCheck.root as LinearLayout
         box.removeAllViews()
         val okColor = ContextCompat.getColor(this, R.color.status_ok)
         val badColor = ContextCompat.getColor(this, R.color.status_error)
         val warnColor = 0xFFB45309.toInt()
+        val warnBg = 0xFFFFF3D6.toInt()
         val dark = 0xFF121B3A.toInt()
+        val now = System.currentTimeMillis()
         val low = productStore.all().filter { it.trackStock && it.stock <= StockOps.LOW_STOCK }.sortedBy { it.stock }
+        val all = productStore.all()
+        val expired = all.filter { ExpiryOps.isExpired(it, now) }.sortedBy { ExpiryOps.daysLeft(it, now) }
+        val near = all.filter { ExpiryOps.isNear(it, now) }.sortedBy { ExpiryOps.daysLeft(it, now) }
 
+        fun header(text: String, color: Int) = box.addView(TextView(this).apply {
+            this.text = text
+            textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(color)
+            setPadding(0, dp(16), 0, dp(4))
+        })
+        fun card(title: String, detail: String, tint: Int, bg: Int) {
+            val c = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(bg)
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), tint)
+                }
+            }
+            c.addView(TextView(this).apply {
+                text = title
+                textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(tint)
+            })
+            c.addView(TextView(this).apply { text = detail; textSize = 13f; setTextColor(dark) })
+            box.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+
+        // ---- Stok
         box.addView(TextView(this).apply {
             if (low.isEmpty()) {
                 text = "✓  Semua produk punya stok di atas batas minimum (${StockOps.LOW_STOCK})"
@@ -1904,25 +1938,33 @@ class MainActivity : AppCompatActivity() {
         })
         low.forEach { p ->
             val empty = p.stock <= 0
-            val tint = if (empty) badColor else warnColor
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = GradientDrawable().apply {
-                    setColor(if (empty) ContextCompat.getColor(this@MainActivity, R.color.status_error_bg) else 0xFFFFF3D6.toInt())
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), tint)
-                }
+            card(
+                (if (empty) "✗ HABIS  •  " else "⚠ MENIPIS  •  ") + p.name,
+                "Sisa stok: ${p.stock}",
+                if (empty) badColor else warnColor,
+                if (empty) ContextCompat.getColor(this, R.color.status_error_bg) else warnBg
+            )
+        }
+
+        // ---- Kedaluwarsa
+        if (expired.isNotEmpty()) {
+            header("✗  SUDAH KEDALUWARSA: ${expired.size} produk", badColor)
+            expired.forEach { p ->
+                card("✗ KEDALUWARSA  •  ${p.name}",
+                    ExpiryOps.label(p, now) + if (p.trackStock) "\nSisa stok: ${p.stock}" else "",
+                    badColor, ContextCompat.getColor(this, R.color.status_error_bg))
             }
-            card.addView(TextView(this).apply {
-                text = (if (empty) "✗ HABIS  •  " else "⚠ MENIPIS  •  ") + p.name
-                textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(tint)
-            })
-            card.addView(TextView(this).apply {
-                text = "Sisa stok: ${p.stock}"
-                textSize = 13f; setTextColor(dark)
-            })
-            box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+        if (near.isNotEmpty()) {
+            header("⚠  SEGERA KEDALUWARSA (${ExpiryOps.WARN_DAYS} hari): ${near.size} produk", warnColor)
+            near.forEach { p ->
+                card("⚠ ${p.name}",
+                    ExpiryOps.label(p, now) + if (p.trackStock) "\nSisa stok: ${p.stock}" else "",
+                    warnColor, warnBg)
+            }
+        }
+        if (expired.isEmpty() && near.isEmpty()) {
+            header("✓  Tidak ada produk kedaluwarsa atau segera kedaluwarsa", okColor)
         }
 
         fun outlined(label: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
@@ -1936,6 +1978,240 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
         box.addView(outlined("Buka daftar produk") { openPage(Page.PRODUCTS) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+    }
+
+    // ---------- Buat barcode / QR produk sekaligus ----------
+
+    /** Digit cek EAN-13 untuk 12 digit pertama. */
+    private fun ean13CheckDigit(first12: String): Int {
+        val sum = first12.mapIndexed { i, c -> (c - '0') * (if (i % 2 == 0) 1 else 3) }.sum()
+        return (10 - sum % 10) % 10
+    }
+
+    /** Kode internal toko 13 digit (awalan 2 = rentang kode dalam toko), dijamin belum dipakai produk lain. */
+    private fun nextInternalCode(used: MutableSet<String>): String {
+        val sp = getSharedPreferences("batch_code", MODE_PRIVATE)
+        var serial = sp.getLong("serial", 0L)
+        while (true) {
+            serial++
+            val first12 = "2" + serial.toString().padStart(11, '0')
+            val code = first12 + ean13CheckDigit(first12)
+            if (code !in used) {
+                used += code
+                sp.edit().putLong("serial", serial).apply()
+                return code
+            }
+        }
+    }
+
+    /** Membuat gambar kode untuk sebuah produk; barcode yang bukan angka EAN-13 jatuh ke Code 128. */
+    private fun codeImageFor(code: String, qr: Boolean): MonoImage {
+        val currentPaper = paper
+        if (qr) return CodeGenerator.generate(CodeType.QR, code, currentPaper, 55)
+        val ean = code.length == 13 && code.all { it.isDigit() }
+        return try {
+            CodeGenerator.generate(if (ean) CodeType.EAN13 else CodeType.CODE128, code, currentPaper, 85)
+        } catch (e: IllegalArgumentException) {
+            CodeGenerator.generate(CodeType.CODE128, code, currentPaper, 85)
+        }
+    }
+
+    /**
+     * Pilih banyak produk sekaligus, pilih Barcode atau QR, lalu buat kodenya semua dalam sekali tekan.
+     * Produk yang belum punya kode diberi kode baru; hasilnya siap dicetak sekaligus.
+     */
+    private fun showBatchCodeDialog() {
+        if (products.isEmpty()) {
+            toast("Belum ada produk. Tambah produk dulu.")
+            return
+        }
+        val primary = ContextCompat.getColor(this, R.color.text_primary)
+        val hintColor = ContextCompat.getColor(this, R.color.text_hint)
+        val checked = mutableSetOf<Long>()
+        var includeExisting = false
+        val boxes = mutableMapOf<Long, android.widget.CheckBox>()
+
+        val typeGroup = android.widget.RadioGroup(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val radioBarcode = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "Barcode"; isChecked = true }
+        val radioQr = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "QR code" }
+        typeGroup.addView(radioBarcode)
+        typeGroup.addView(radioQr, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(24) })
+
+        val existingBox = android.widget.CheckBox(this).apply {
+            text = "Tampilkan juga produk yang sudah punya kode (hanya cetak ulang, kode lama tidak diganti)"
+            textSize = 13f
+        }
+        val selectAll = android.widget.CheckBox(this).apply { text = "Pilih semua"; setTypeface(typeface, Typeface.BOLD) }
+        val countText = TextView(this).apply { textSize = 12f; setTextColor(hintColor) }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var updatingAll = false
+
+        fun visibleProducts() = products.filter { includeExisting || it.barcode.isEmpty() }
+            .sortedBy { it.name.lowercase() }
+
+        fun refreshCount() {
+            val vis = visibleProducts()
+            val withoutCode = vis.count { it.id in checked && it.barcode.isEmpty() }
+            val reprint = vis.count { it.id in checked && it.barcode.isNotEmpty() }
+            countText.text = "Dipilih ${checked.size} dari ${vis.size} produk" +
+                (if (withoutCode > 0) " • $withoutCode dibuatkan kode baru" else "") +
+                (if (reprint > 0) " • $reprint cetak ulang" else "")
+            updatingAll = true
+            selectAll.isChecked = vis.isNotEmpty() && vis.all { it.id in checked }
+            updatingAll = false
+        }
+
+        fun rebuild() {
+            list.removeAllViews()
+            boxes.clear()
+            val vis = visibleProducts()
+            checked.retainAll(vis.map { it.id }.toSet())
+            if (vis.isEmpty()) {
+                list.addView(TextView(this).apply {
+                    text = "Semua produk sudah punya barcode/QR.\nCentang pilihan di atas untuk mencetak ulang."
+                    setTextColor(hintColor); setPadding(0, dp(12), 0, dp(12))
+                })
+            }
+            vis.forEach { p ->
+                list.addView(android.widget.CheckBox(this).apply {
+                    text = p.name + "  •  Rp. ${ReceiptFormatter.rupiah(p.price)}" +
+                        if (p.barcode.isNotEmpty()) "\nSudah ada kode: ${p.barcode}" else ""
+                    textSize = 14f
+                    setTextColor(primary)
+                    isChecked = p.id in checked
+                    setOnCheckedChangeListener { _, on ->
+                        if (on) checked += p.id else checked -= p.id
+                        refreshCount()
+                    }
+                    boxes[p.id] = this
+                })
+            }
+            refreshCount()
+        }
+        // Semua produk tanpa kode dipilih dari awal.
+        checked += products.filter { it.barcode.isEmpty() }.map { it.id }
+        existingBox.setOnCheckedChangeListener { _, on ->
+            includeExisting = on
+            rebuild()
+        }
+        selectAll.setOnCheckedChangeListener { _, on ->
+            if (updatingAll) return@setOnCheckedChangeListener
+            val vis = visibleProducts()
+            if (on) checked += vis.map { it.id } else checked.removeAll(vis.map { it.id }.toSet())
+            rebuild()
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Pilih jenis kode:"
+                textSize = 13f; setTextColor(hintColor)
+            })
+            addView(typeGroup)
+            addView(existingBox)
+            addView(selectAll)
+            addView(countText)
+            addView(ScrollView(this@MainActivity).apply { addView(list) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.38f).toInt()))
+        }
+        rebuild()
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Buat barcode / QR produk")
+            .setView(root)
+            .setPositiveButton("Buat sekarang", null)
+            .setNegativeButton("Batal", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val chosen = products.filter { it.id in checked }.sortedBy { it.name.lowercase() }
+                if (chosen.isEmpty()) {
+                    toast("Pilih minimal satu produk")
+                    return@setOnClickListener
+                }
+                if (chosen.size > 200) {
+                    toast("Maksimal 200 produk sekali buat")
+                    return@setOnClickListener
+                }
+                val qr = radioQr.isChecked
+                val labels = try {
+                    generateProductCodes(chosen, qr)
+                } catch (e: Exception) {
+                    showError("Gagal membuat kode: ${e.message}")
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                showProductLabelsPreview(labels, qr)
+            }
+        }
+        dialog.show()
+    }
+
+    /** Memberi kode baru ke produk yang belum punya, menyimpannya, lalu menyusun label cetak semua produk terpilih. */
+    private fun generateProductCodes(chosen: List<Product>, qr: Boolean): List<CodeLabel> {
+        val used = products.map { it.barcode }.filter { it.isNotEmpty() }.toMutableSet()
+        val labels = mutableListOf<CodeLabel>()
+        var created = 0
+        chosen.forEach { p ->
+            val code = if (p.barcode.isEmpty()) nextInternalCode(used) else p.barcode
+            val image = codeImageFor(code, qr)   // dibuat dulu agar produk tidak berubah bila kode gagal dibuat
+            if (p.barcode.isEmpty()) {
+                productStore.save(p.copy(barcode = code))
+                created++
+            }
+            labels += CodeLabel(p.name, code, image)
+        }
+        products = productStore.all()
+        renderProducts()
+        if (created > 0) runCatching { LocalBackup.autoBackup(this) }
+        return labels
+    }
+
+    /** Pratinjau semua label; satu tombol untuk mencetak semuanya dalam sekali cetak. */
+    private fun showProductLabelsPreview(labels: List<CodeLabel>, qr: Boolean) {
+        val primary = ContextCompat.getColor(this, R.color.text_primary)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        labels.forEach { label ->
+            list.addView(TextView(this).apply {
+                text = label.title
+                textSize = 14f; setTypeface(typeface, Typeface.BOLD); setTextColor(primary)
+                setPadding(0, dp(12), 0, dp(4))
+            })
+            list.addView(ImageView(this).apply {
+                ImageUtils.show(this, label.image)
+                adjustViewBounds = true
+                setBackgroundColor(0xFFFFFFFF.toInt())
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            })
+            list.addView(TextView(this).apply {
+                text = label.caption
+                textSize = 12f; gravity = Gravity.CENTER
+                setTextColor(primary)
+            })
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Kode sudah tersimpan di produk. Tekan Cetak semua untuk mencetak ${labels.size} label sekaligus."
+                textSize = 13f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_hint))
+            })
+            addView(ScrollView(this@MainActivity).apply { addView(list) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.5f).toInt()))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("${labels.size} ${if (qr) "QR code" else "barcode"} siap cetak")
+            .setView(root)
+            .setPositiveButton("Cetak semua (${labels.size})") { _, _ ->
+                val currentPaper = paper
+                printJob("${labels.size} label ${if (qr) "QR" else "barcode"}") {
+                    PrintJobs.productLabels(labels, currentPaper)
+                }
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
     }
 
     private fun showExpenses() {
@@ -3102,6 +3378,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupProducts() {
         val pr = binding.sectionProducts
         pr.btnAddProduct.setOnClickListener { showProductDialog(null) }
+        pr.btnBatchCode.setOnClickListener { showBatchCodeDialog() }
         pr.btnScanProduct.setOnClickListener {
             startScan("Scan barcode produk yang mau didaftarkan") { code ->
                 val existing = ProductSearch.findByBarcode(products, code)
@@ -3135,8 +3412,9 @@ class MainActivity : AppCompatActivity() {
             }
             val barcodeInfo = if (p.barcode.isEmpty()) "Tanpa barcode" else "Barcode: ${p.barcode}"
             val stockText = StockOps.label(p)
-            prow.txtProductInfo.text = if (stockText.isEmpty()) "$costInfo\n$barcodeInfo" else "$costInfo\n$barcodeInfo\n$stockText"
-            if (StockOps.isLow(p)) {
+            val expiryText = ExpiryOps.label(p)
+            prow.txtProductInfo.text = listOf(costInfo, barcodeInfo, stockText, expiryText).filter { it.isNotEmpty() }.joinToString("\n")
+            if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) {
                 val alertRed = android.graphics.Color.rgb(198, 40, 40)
                 prow.txtProductName.setTextColor(alertRed)
                 prow.txtProductInfo.setTextColor(alertRed)
@@ -3155,6 +3433,8 @@ class MainActivity : AppCompatActivity() {
         var countText = if (query.isBlank()) "${products.size} produk" else "${found.size} dari ${products.size} produk"
         val lowCount = products.count { StockOps.isLow(it) }
         if (lowCount > 0) countText += " • $lowCount stok menipis/habis"
+        val expiredCount = products.count { ExpiryOps.isExpired(it) }
+        if (expiredCount > 0) countText += " • $expiredCount kedaluwarsa"
         if (found.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
         pr.txtProductCount.text = countText
 
@@ -3195,6 +3475,18 @@ class MainActivity : AppCompatActivity() {
         pdb.inputProductCost.doAfterTextChanged { updateProfit() }
         updateProfit()
         if (!prefillBarcode.isNullOrEmpty()) pdb.inputProductBarcode.setText(prefillBarcode)
+        var expiryValue = existing?.expiry.orEmpty()
+        fun showExpiry() { pdb.inputProductExpiry.setText(ExpiryOps.display(expiryValue)) }
+        showExpiry()
+        pdb.inputProductExpiry.setOnClickListener {
+            val now = Calendar.getInstance()
+            val initial = ExpiryOps.parse(expiryValue)?.let { Calendar.getInstance().apply { timeInMillis = it } } ?: now
+            DatePickerDialog(this, { _, y, m, d ->
+                expiryValue = ExpiryOps.format(y, m + 1, d)
+                showExpiry()
+            }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH)).show()
+        }
+        pdb.layoutProductExpiry.setEndIconOnClickListener { expiryValue = ""; showExpiry() }
         pdb.checkTrackStock.isChecked = existing?.trackStock == true
         if (existing != null && existing.trackStock) {
             pdb.inputProductStock.setText(existing.stock.coerceAtLeast(0).toString())
@@ -3253,7 +3545,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val saved = try {
-                    productStore.save(Product(existing?.id ?: 0L, name, price, barcode, cost, track, stock))
+                    productStore.save(Product(existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue))
                 } catch (e: Exception) {
                     showError("Gagal menyimpan produk: ${e.message}")
                     return@setOnClickListener
@@ -3311,6 +3603,19 @@ class MainActivity : AppCompatActivity() {
      */
     private fun withStockCheck(p: Product, currentQty: Int, wantedQty: Int, proceed: () -> Unit) {
         val fresh = products.firstOrNull { it.id == p.id } ?: p
+        if (wantedQty > currentQty && ExpiryOps.isExpired(fresh)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Produk kedaluwarsa")
+                .setMessage("${fresh.name} sudah kedaluwarsa (${ExpiryOps.display(fresh.expiry)}).\n\nTetap dijual?")
+                .setPositiveButton("Tetap jual") { _, _ -> checkStockThen(fresh, currentQty, wantedQty, proceed) }
+                .setNegativeButton("Batal", null)
+                .showWithTopClose()
+            return
+        }
+        checkStockThen(fresh, currentQty, wantedQty, proceed)
+    }
+
+    private fun checkStockThen(fresh: Product, currentQty: Int, wantedQty: Int, proceed: () -> Unit) {
         val available = availableStock(fresh)
         val exceeds = fresh.trackStock && wantedQty > available && wantedQty > currentQty && currentQty <= available
         if (!exceeds) {
