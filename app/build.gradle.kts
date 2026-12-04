@@ -1,3 +1,4 @@
+import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -28,7 +29,7 @@ android {
     // Release signing: isi app/keystore.properties dan letakkan keystore di folder app/.
     // File rahasia tidak disertakan di ZIP dan diabaikan Git.
     val releasePropsFile = rootProject.file("app/keystore.properties")
-    val releaseProps = java.util.Properties()
+    val releaseProps = Properties()
     if (releasePropsFile.exists()) {
         releasePropsFile.inputStream().use { releaseProps.load(it) }
     }
