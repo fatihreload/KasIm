@@ -819,13 +819,15 @@ class MainActivity : AppCompatActivity() {
             h.imgHomeLogo.setImageBitmap(bitmap)
             h.imgHomeLogo.isVisible = true
             h.layoutHomeLogoEmpty.isVisible = false
-            // Latar putih agar logo berwarna gelap maupun terang tetap jelas terbaca.
-            h.cardHomeLogo.setCardBackgroundColor(android.graphics.Color.WHITE)
+            // Kartu dibuat transparan tanpa garis tepi agar latar logo benar-benar hilang.
+            h.cardHomeLogo.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+            h.cardHomeLogo.strokeWidth = 0
         } else {
             h.imgHomeLogo.setImageDrawable(null)
             h.imgHomeLogo.isVisible = false
             h.layoutHomeLogoEmpty.isVisible = true
             h.cardHomeLogo.setCardBackgroundColor(android.graphics.Color.argb(0x33, 0xFF, 0xFF, 0xFF))
+            h.cardHomeLogo.strokeWidth = dp(1)
         }
     }
 

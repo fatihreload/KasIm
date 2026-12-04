@@ -14,3 +14,9 @@ PERUBAHAN BERANDA: LOGO TOKO & PERBAIKAN KARTU PENJUALAN
 4. Dialog "Logo toko": pilihan diberi ikon 3D (galeri untuk upload/ganti, tempat sampah untuk hapus).
 5. Nama toko di Beranda diwarnai lewat StoreNameStyle.kt: kata pertama putih, sisanya gradasi
    kuning ke emas (contoh "Toko" putih + "Al Fatih" emas). Nama satu kata seluruhnya emas.
+
+6. Latar logo (JPEG): JPEG tidak mendukung transparansi, jadi sekadar mengubah ke PNG tidak
+   menghilangkan latar. StoreLogoStore.save() kini menghapus latar polos yang tersambung ke tepi
+   gambar (toleransi BG_TOLERANCE) lalu menyimpan PNG transparan, dan kartu logo di Beranda
+   tidak lagi diberi latar putih. Putih di dalam logo tetap aman. Latar bukan polos (foto/gradasi)
+   dibiarkan; untuk itu unggah PNG transparan.
