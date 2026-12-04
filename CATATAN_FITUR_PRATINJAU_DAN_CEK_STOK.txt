@@ -35,3 +35,15 @@ FITUR BARU
    - Stok toko yang lebih dari aplikasi: tombol "Samakan stok yang lebih".
    - Isian cek stok hari ini tersimpan sementara, dihapus setelah disimpan atau ganti hari.
    - Kolom modal memakai format "Rp. 13.000".
+
+6. Halaman Barang hilang (terpisah dari Cek stok)
+   - Di halaman Cek stok ada kotak pintasan (merah jika masih ada yang hilang). Ketuk untuk membuka halaman "Barang Hilang".
+   - Di halaman Barang Hilang: kartu merah = masih hilang, kartu hijau = sudah ketemu.
+     Tombol "Barang ketemu" (stok bertambah lagi), "Hapus" per catatan, dan "Hapus semua yang sudah ketemu".
+     Menghapus catatan yang belum ketemu tidak mengembalikan stok (ada peringatan).
+   - PIN pemilik hanya diminta sekali saat masuk Cek stok; berlaku juga untuk halaman Barang Hilang.
+
+7. Menu bawah: Beranda, Cek stok, Stok menipis, Telegram, Lainnya
+   - "Produk" diganti "Stok menipis" (halaman daftar produk yang habis [merah] atau menipis [kuning]),
+     dengan tombol "Scan stok masuk" dan "Buka daftar produk".
+   - Produk tetap dibuka dari kartu Produk di Beranda. Baris "Peringatan stok menipis" di Manajemen Toko dihapus (sudah ada di menu bawah).

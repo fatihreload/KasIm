@@ -759,7 +759,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Navigasi halaman ----------
 
-    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK }
+    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK }
 
     private fun pageTitle(page: Page): String = when (page) {
         Page.HOME -> "Beranda"
@@ -769,6 +769,8 @@ class MainActivity : AppCompatActivity() {
         Page.DEBTS -> "Hutang & Piutang"
         Page.MORE -> "Lainnya"
         Page.STOCKCHECK -> "Cek Stok Toko"
+        Page.LOSTITEMS -> "Barang Hilang"
+        Page.LOWSTOCK -> "Stok Menipis"
         Page.HISTORY -> "Riwayat Penjualan"
         Page.REPORT -> "Laporan & Rekap"
         Page.TELEGRAM -> "Telegram"
@@ -787,6 +789,8 @@ class MainActivity : AppCompatActivity() {
         Page.DEBTS -> "Catatan tagihan dan pembayaran pelanggan"
         Page.MORE -> "Semua menu & pengaturan"
         Page.STOCKCHECK -> "Samakan stok aplikasi dengan stok toko"
+        Page.LOSTITEMS -> "Catatan barang hilang dari cek stok"
+        Page.LOWSTOCK -> "Produk yang hampir habis atau stok nol"
         Page.HISTORY -> "Semua transaksi tersimpan"
         Page.REPORT -> "Ringkasan omzet dan penjualan"
         Page.TELEGRAM -> "Pengaturan dan laporan melalui Telegram"
@@ -801,7 +805,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun navIdFor(root: Page): Int = when (root) {
         Page.STOCKCHECK -> R.id.navStockCheck
-        Page.PRODUCTS -> R.id.navProducts
+        Page.LOWSTOCK -> R.id.navLowStock
+        Page.LOSTITEMS -> R.id.navStockCheck
         Page.TELEGRAM -> R.id.navTelegram
         Page.MORE -> R.id.navMore
         else -> R.id.navHome
@@ -809,7 +814,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun rootForNav(itemId: Int): Page = when (itemId) {
         R.id.navStockCheck -> Page.STOCKCHECK
-        R.id.navProducts -> Page.PRODUCTS
+        R.id.navLowStock -> Page.LOWSTOCK
         R.id.navTelegram -> Page.TELEGRAM
         R.id.navMore -> Page.MORE
         else -> Page.HOME
@@ -861,7 +866,7 @@ class MainActivity : AppCompatActivity() {
             openPage(Page.REPORT)
         }
         h.tileReceipt.setOnClickListener { openPage(Page.RECEIPT) }
-        h.tileProducts.setOnClickListener { selectRoot(Page.PRODUCTS) }
+        h.tileProducts.setOnClickListener { openPage(Page.PRODUCTS) }
         h.tileCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
         h.tileHistory.setOnClickListener { openPage(Page.HISTORY) }
         h.tileText.setOnClickListener { openPage(Page.TEXT) }
@@ -1022,7 +1027,6 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
-            managementRow(column, "Peringatan stok menipis", "Lihat produk hampir habis atau stok nol", "📦") { showLowStock() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
             managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
@@ -1379,15 +1383,6 @@ class MainActivity : AppCompatActivity() {
     private fun normalizePurchaseName(value: String): String = value.lowercase(Locale.ROOT)
         .replace(Regex("[^a-z0-9]"), "")
 
-    private fun showLowStock() {
-        val low = productStore.all().filter { it.trackStock && it.stock <= StockOps.LOW_STOCK }
-        val message = if (low.isEmpty()) "Semua produk memiliki stok di atas batas minimum (${StockOps.LOW_STOCK})."
-            else low.joinToString("\n") { "${it.name}: ${it.stock} ${if (it.stock <= 0) "(HABIS)" else "(MENIPIS)"}" }
-        MaterialAlertDialogBuilder(this).setTitle("Peringatan stok")
-            .setMessage(message).setPositiveButton("OK", null)
-            .setNeutralButton("Scan stok masuk") { _, _ -> scanForRestock() }.show()
-    }
-
     private var stockCheckUnlocked = false
 
     // Isian cek stok hari ini disimpan sementara agar tidak hilang saat berpindah halaman.
@@ -1418,7 +1413,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Halaman Cek stok dibuka: minta PIN pemilik toko dulu, baru isi halaman ditampilkan. */
     private fun openStockCheckPage() {
-        stockCheckUnlocked = false
+        if (stockCheckUnlocked) { renderStockCheckPage(); return }   // kembali dari daftar barang hilang
         renderStockCheckLocked()
         requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.") {
             stockCheckUnlocked = true
@@ -1463,65 +1458,36 @@ class MainActivity : AppCompatActivity() {
         val hintColor = ContextCompat.getColor(this, R.color.text_hint)
         val primary = ContextCompat.getColor(this, R.color.text_primary)
         val dark = 0xFF121B3A.toInt()
-        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
         fun rp(value: Long) = "Rp. ${ReceiptFormatter.rupiah(value)}"
 
-        // ---- Daftar barang hilang (merah) dan barang yang sudah ketemu (hijau)
+        // ---- Pintasan ke halaman Barang hilang (halaman terpisah)
         val lostAll = lostItemStore.all()
         if (lostAll.isNotEmpty()) {
             val lostOpen = lostAll.filter { !it.isFound }
-            val foundRecent = lostAll.filter { it.isFound }.take(5)
-            box.addView(TextView(this).apply {
-                if (lostOpen.isEmpty()) {
-                    text = "✓  Tidak ada barang hilang yang belum ketemu"
-                    setTextColor(okColor)
-                } else {
-                    text = "⚠  BARANG HILANG: ${lostOpen.size} catatan • total ${rp(lostOpen.sumOf { it.value })}"
-                    setTextColor(badColor)
+            val hasOpen = lostOpen.isNotEmpty()
+            val banner = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(ContextCompat.getColor(this@MainActivity, if (hasOpen) R.color.status_error_bg else R.color.status_ok_bg))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), if (hasOpen) badColor else okColor)
                 }
-                textSize = 15f; setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dp(4), 0, dp(4))
-            })
-            (lostOpen + foundRecent).forEach { item ->
-                val isFound = item.isFound
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                    background = GradientDrawable().apply {
-                        setColor(ContextCompat.getColor(this@MainActivity, if (isFound) R.color.status_ok_bg else R.color.status_error_bg))
-                        cornerRadius = dp(14).toFloat()
-                        setStroke(dp(1), if (isFound) okColor else badColor)
-                    }
-                }
-                card.addView(TextView(this).apply {
-                    text = (if (isFound) "✓ KETEMU  •  " else "⚠ HILANG  •  ") + item.productName
-                    textSize = 15f; setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(if (isFound) okColor else badColor)
-                })
-                card.addView(TextView(this).apply {
-                    text = "${item.qty} barang x ${rp(item.unitPrice)} = ${rp(item.value)}"
-                    textSize = 13f; setTextColor(dark)
-                })
-                card.addView(TextView(this).apply {
-                    text = "Hilang: ${dateFormat.format(Date(item.time))}" +
-                        if (isFound) "\nKetemu: ${dateFormat.format(Date(item.foundTime))} • stok sudah dikembalikan" else ""
-                    textSize = 12f; setTextColor(dark)
-                })
-                if (!isFound) {
-                    card.addView(com.google.android.material.button.MaterialButton(
-                        this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
-                    ).apply {
-                        text = "Barang ketemu"
-                        isAllCaps = false
-                        ButtonIcons.setIcon(this, R.drawable.btn3d_check, 20, 6)
-                        setOnClickListener { confirmLostFound(item) }
-                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
-                }
-                box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openPage(Page.LOSTITEMS) }
             }
-            box.addView(View(this).apply {
-                setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(16); bottomMargin = dp(8) })
+            banner.addView(TextView(this).apply {
+                text = if (hasOpen) "⚠ BARANG HILANG: ${lostOpen.size} catatan • total ${rp(lostOpen.sumOf { it.value })}"
+                    else "✓ Tidak ada barang hilang yang belum ketemu"
+                textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(if (hasOpen) badColor else okColor)
+            })
+            banner.addView(TextView(this).apply {
+                text = "Ketuk untuk melihat daftar barang hilang  ›"
+                textSize = 12f; setTextColor(dark)
+            })
+            box.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         }
 
         if (tracked.isEmpty()) {
@@ -1755,7 +1721,7 @@ class MainActivity : AppCompatActivity() {
                 renderProducts()
                 clearStockCheckDraft()
                 toast("Barang hilang tersimpan")
-                renderStockCheckPage()
+                refreshLostUi()
             }
             .setNegativeButton("Batal", null)
             .show()
@@ -1782,10 +1748,194 @@ class MainActivity : AppCompatActivity() {
                 products = productStore.all()
                 renderProducts()
                 toast("Barang ketemu, stok ${item.productName} kembali normal")
-                renderStockCheckPage()
+                refreshLostUi()
             }
             .setNegativeButton("Batal", null)
             .show()
+    }
+
+    /** Render ulang halaman yang sedang tampil (Cek stok atau Barang hilang). */
+    private fun refreshLostUi() {
+        if (pageStack.lastOrNull() == Page.LOSTITEMS) renderLostItemsPage() else renderStockCheckPage()
+    }
+
+    private fun openLostItemsPage() {
+        if (stockCheckUnlocked) { renderLostItemsPage(); return }
+        // Dibuka langsung tanpa lewat Cek stok (mis. aplikasi dibuka ulang): minta PIN dulu.
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        requireOwnerPin("Masukkan PIN pemilik toko untuk membuka daftar barang hilang.") {
+            stockCheckUnlocked = true
+            renderLostItemsPage()
+        }
+    }
+
+    /** Halaman Barang hilang: kartu merah = masih hilang, hijau = sudah ketemu. Bisa dihapus. */
+    private fun renderLostItemsPage() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val badColor = ContextCompat.getColor(this, R.color.status_error)
+        val dark = 0xFF121B3A.toInt()
+        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        fun rp(value: Long) = "Rp. ${ReceiptFormatter.rupiah(value)}"
+        fun outlined(label: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = label
+            isAllCaps = false
+            ButtonIcons.iconFor(label)?.let { ButtonIcons.setIcon(this, it, 20, 6) }
+            setOnClickListener { onClick() }
+        }
+
+        val all = lostItemStore.all()
+        if (all.isEmpty()) {
+            box.addView(TextView(this).apply {
+                text = "Belum ada catatan barang hilang.\nBarang yang kurang saat Cek stok bisa disimpan sebagai hilang."
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(0, dp(24), 0, 0)
+            })
+            return
+        }
+        val open = all.filter { !it.isFound }
+        val found = all.filter { it.isFound }
+        box.addView(TextView(this).apply {
+            if (open.isEmpty()) {
+                text = "✓  Tidak ada barang hilang yang belum ketemu"
+                setTextColor(okColor)
+            } else {
+                text = "⚠  MASIH HILANG: ${open.size} catatan • total ${rp(open.sumOf { it.value })}"
+                setTextColor(badColor)
+            }
+            textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, dp(4))
+        })
+
+        (open + found).forEach { item ->
+            val isFound = item.isFound
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(ContextCompat.getColor(this@MainActivity, if (isFound) R.color.status_ok_bg else R.color.status_error_bg))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), if (isFound) okColor else badColor)
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = (if (isFound) "✓ KETEMU  •  " else "⚠ HILANG  •  ") + item.productName
+                textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(if (isFound) okColor else badColor)
+            })
+            card.addView(TextView(this).apply {
+                text = "${item.qty} barang x ${rp(item.unitPrice)} = ${rp(item.value)}"
+                textSize = 13f; setTextColor(dark)
+            })
+            card.addView(TextView(this).apply {
+                text = "Hilang: ${dateFormat.format(Date(item.time))}" +
+                    if (isFound) "\nKetemu: ${dateFormat.format(Date(item.foundTime))} • stok sudah dikembalikan" else ""
+                textSize = 12f; setTextColor(dark)
+            })
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            if (!isFound) {
+                actions.addView(outlined("Barang ketemu") { confirmLostFound(item) },
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            actions.addView(outlined("Hapus") { confirmDeleteLost(item) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (!isFound) marginStart = dp(8) })
+            card.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+
+        if (found.isNotEmpty()) {
+            box.addView(outlined("Hapus semua yang sudah ketemu") {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Hapus yang sudah ketemu?")
+                    .setMessage("${found.size} catatan barang yang sudah ketemu akan dihapus dari daftar. Stok aplikasi tidak berubah.")
+                    .setPositiveButton("Hapus") { _, _ ->
+                        lostItemStore.deleteFound()
+                        runCatching { LocalBackup.autoBackup(this) }
+                        toast("Catatan yang sudah ketemu dihapus")
+                        renderLostItemsPage()
+                    }
+                    .setNegativeButton("Batal", null)
+                    .show()
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+        }
+    }
+
+    private fun confirmDeleteLost(item: LostItem) {
+        val note = if (item.isFound) "Stok aplikasi tidak berubah."
+            else "Barang ini belum ketemu: stok aplikasi TIDAK dikembalikan. Gunakan \"Barang ketemu\" jika barangnya ketemu."
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus catatan?")
+            .setMessage("${item.productName} (${item.qty} barang) dihapus dari daftar barang hilang.\n\n$note")
+            .setPositiveButton("Hapus") { _, _ ->
+                lostItemStore.delete(item.id)
+                runCatching { LocalBackup.autoBackup(this) }
+                toast("Catatan dihapus")
+                renderLostItemsPage()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    /** Halaman Stok menipis (menu bawah): produk dengan stok nol atau di bawah batas minimum. */
+    private fun renderLowStockPage() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val badColor = ContextCompat.getColor(this, R.color.status_error)
+        val warnColor = 0xFFB45309.toInt()
+        val dark = 0xFF121B3A.toInt()
+        val low = productStore.all().filter { it.trackStock && it.stock <= StockOps.LOW_STOCK }.sortedBy { it.stock }
+
+        box.addView(TextView(this).apply {
+            if (low.isEmpty()) {
+                text = "✓  Semua produk punya stok di atas batas minimum (${StockOps.LOW_STOCK})"
+                setTextColor(okColor)
+            } else {
+                text = "⚠  ${low.size} produk habis atau menipis (batas minimum ${StockOps.LOW_STOCK})"
+                setTextColor(badColor)
+            }
+            textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(4), 0, dp(4))
+        })
+        low.forEach { p ->
+            val empty = p.stock <= 0
+            val tint = if (empty) badColor else warnColor
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(if (empty) ContextCompat.getColor(this@MainActivity, R.color.status_error_bg) else 0xFFFFF3D6.toInt())
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), tint)
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = (if (empty) "✗ HABIS  •  " else "⚠ MENIPIS  •  ") + p.name
+                textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(tint)
+            })
+            card.addView(TextView(this).apply {
+                text = "Sisa stok: ${p.stock}"
+                textSize = 13f; setTextColor(dark)
+            })
+            box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+
+        fun outlined(label: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = label
+            isAllCaps = false
+            setOnClickListener { onClick() }
+        }
+        box.addView(outlined("Scan stok masuk") { scanForRestock() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+        box.addView(outlined("Buka daftar produk") { openPage(Page.PRODUCTS) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
     }
 
     private fun showExpenses() {
@@ -2418,8 +2568,8 @@ class MainActivity : AppCompatActivity() {
         binding.sectionCode.root.isVisible = page == Page.CODE
         binding.sectionChrome.root.isVisible = page == Page.CHROME
         binding.sectionMore.root.isVisible = page == Page.MORE
-        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK
-        if (page != Page.STOCKCHECK) stockCheckUnlocked = false
+        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOWSTOCK
+        if (page != Page.STOCKCHECK && page != Page.LOSTITEMS) stockCheckUnlocked = false
         binding.sectionDocument.root.isVisible = page == Page.DOCUMENT
 
         if (!isHome) {
@@ -2446,6 +2596,8 @@ class MainActivity : AppCompatActivity() {
             }
             Page.TELEGRAM -> updateTelegramUi()
             Page.STOCKCHECK -> openStockCheckPage()
+            Page.LOSTITEMS -> openLostItemsPage()
+            Page.LOWSTOCK -> renderLowStockPage()
             Page.CUSTOMERS -> refreshCustomers()
             Page.DEBTS -> refreshDebts()
             else -> {}
@@ -2809,7 +2961,7 @@ class MainActivity : AppCompatActivity() {
                     "Masukkan dulu produk toko di menu Produk. Setelah itu, saat ada pembeli " +
                         "cukup pilih produknya di sini tanpa mengetik lagi."
                 )
-                .setPositiveButton("Buka Produk") { _, _ -> selectRoot(Page.PRODUCTS) }
+                .setPositiveButton("Buka Produk") { _, _ -> openPage(Page.PRODUCTS) }
                 .setNegativeButton("Nanti", null)
                 .show()
             return

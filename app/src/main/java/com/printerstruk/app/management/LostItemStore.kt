@@ -54,6 +54,17 @@ class LostItemStore(context: Context) {
         write(all().map { if (it.id == id) it.copy(foundTime = foundTime) else it })
     }
 
+    @Synchronized
+    fun delete(id: Long) {
+        write(all().filter { it.id != id })
+    }
+
+    /** Hapus semua catatan yang sudah ketemu (stok sudah dikembalikan saat ditandai ketemu). */
+    @Synchronized
+    fun deleteFound() {
+        write(all().filter { !it.isFound })
+    }
+
     private fun write(items: List<LostItem>) {
         val text = items.sortedBy { it.time }.joinToString("\n") {
             listOf(it.id, it.time, it.productId, clean(it.productName), it.qty, it.unitPrice, it.foundTime).joinToString("\t")

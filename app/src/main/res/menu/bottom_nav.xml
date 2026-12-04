@@ -9,9 +9,9 @@
         android:icon="@drawable/btn3d_check"
         android:title="Cek stok" />
     <item
-        android:id="@+id/navProducts"
-        android:icon="@drawable/btn3d_box"
-        android:title="Produk" />
+        android:id="@+id/navLowStock"
+        android:icon="@drawable/more3d_stock_alert"
+        android:title="Stok menipis" />
     <item
         android:id="@+id/navTelegram"
         android:icon="@drawable/btn3d_send"
