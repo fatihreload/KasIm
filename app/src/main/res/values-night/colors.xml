@@ -38,4 +38,6 @@
     <color name="neon_text_glow">#CC00E5FF</color>
     <color name="neon_indicator">#3300E5FF</color>
     <color name="neon_nav_line">#CC00E5FF</color>
+    <color name="status_warn">#FFB74D</color>
+    <color name="status_warn_bg">#4A3A17</color>
 </resources>

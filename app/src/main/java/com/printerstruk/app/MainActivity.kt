@@ -114,6 +114,7 @@ import com.printerstruk.app.printer.PrinterConnection
 import com.printerstruk.app.printer.TextSize
 import com.printerstruk.app.product.ExpiryOps
 import com.printerstruk.app.product.Product
+import com.printerstruk.app.product.ProductImageStore
 import com.printerstruk.app.product.ProductList
 import com.printerstruk.app.product.ProductSearch
 import com.printerstruk.app.product.ProductStore
@@ -188,6 +189,38 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var customerStore: CustomerStore
     private val evidencePhotoStore by lazy { EvidencePhotoStore(this) }
+    private val productImageStore by lazy { ProductImageStore(this) }
+
+    // Gambar produk: hasil kamera/galeri dikompres ke file sementara, lalu diserahkan ke dialog produk.
+    private var pendingProductPhotoCameraFile: File? = null
+    private var pendingProductPhotoCallback: ((File) -> Unit)? = null
+
+    private val productPhotoCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val photo = pendingProductPhotoCameraFile
+        val callback = pendingProductPhotoCallback
+        pendingProductPhotoCameraFile = null
+        pendingProductPhotoCallback = null
+        if (saved && photo != null && photo.exists() && callback != null) {
+            runCatching { productImageStore.compressToTemp(photo) }
+                .onSuccess { callback(it) }
+                .onFailure { toast("Gagal memproses gambar: ${it.message}") }
+        }
+        photo?.delete()
+    }
+
+    private val productPhotoGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val callback = pendingProductPhotoCallback
+        pendingProductPhotoCallback = null
+        if (uri != null && callback != null) {
+            runCatching { productImageStore.compressToTemp(uri) }
+                .onSuccess { callback(it) }
+                .onFailure { toast("Gagal memproses gambar: ${it.message}") }
+        }
+    }
+
+    private val productPhotoPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchProductPhotoCamera() else toast("Izin kamera ditolak. Gunakan \"Pilih dari galeri\".")
+    }
     private var pendingEvidenceCameraFile: File? = null
     private var pendingEvidenceCallback: ((String) -> Unit)? = null
     private var pendingEvidencePrefix: String = "evidence"
@@ -1459,7 +1492,7 @@ class MainActivity : AppCompatActivity() {
         val badColor = ContextCompat.getColor(this, R.color.status_error)
         val hintColor = ContextCompat.getColor(this, R.color.text_hint)
         val primary = ContextCompat.getColor(this, R.color.text_primary)
-        val dark = 0xFF121B3A.toInt()
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
         fun rp(value: Long) = "Rp. ${ReceiptFormatter.rupiah(value)}"
 
         // ---- Pintasan ke halaman Barang hilang (halaman terpisah)
@@ -1778,7 +1811,7 @@ class MainActivity : AppCompatActivity() {
         box.removeAllViews()
         val okColor = ContextCompat.getColor(this, R.color.status_ok)
         val badColor = ContextCompat.getColor(this, R.color.status_error)
-        val dark = 0xFF121B3A.toInt()
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
         val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
         fun rp(value: Long) = "Rp. ${ReceiptFormatter.rupiah(value)}"
         fun outlined(label: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
@@ -1892,9 +1925,9 @@ class MainActivity : AppCompatActivity() {
         box.removeAllViews()
         val okColor = ContextCompat.getColor(this, R.color.status_ok)
         val badColor = ContextCompat.getColor(this, R.color.status_error)
-        val warnColor = 0xFFB45309.toInt()
-        val warnBg = 0xFFFFF3D6.toInt()
-        val dark = 0xFF121B3A.toInt()
+        val warnColor = ContextCompat.getColor(this, R.color.status_warn)
+        val warnBg = ContextCompat.getColor(this, R.color.status_warn_bg)
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
         val now = System.currentTimeMillis()
         val low = productStore.all().filter { it.trackStock && it.stock <= StockOps.LOW_STOCK }.sortedBy { it.stock }
         val all = productStore.all()
@@ -3256,6 +3289,13 @@ class MainActivity : AppCompatActivity() {
                     val price = view.findViewById<TextView>(R.id.txtPickerProductPrice)
                     val stock = view.findViewById<TextView>(R.id.txtPickerProductStock)
                     val cart = view.findViewById<TextView>(R.id.txtPickerProductCart)
+                    val photo = view.findViewById<ImageView>(R.id.imgPickerProduct)
+                    if (!bindProductPhoto(photo, p.id, 52)) {
+                        // Baris dipakai ulang oleh daftar: kembalikan ke ikon bawaan bila produk tanpa gambar.
+                        photo.setImageResource(R.drawable.ic_row_box)
+                        photo.scaleType = ImageView.ScaleType.FIT_CENTER
+                        photo.clipToOutline = false
+                    }
                     name.text = p.name
                     price.text = "Rp ${ReceiptFormatter.rupiah(p.price)}"
                     stock.text = if (p.trackStock) "Stok: $remaining" else "Stok tidak dibatasi"
@@ -3394,6 +3434,66 @@ class MainActivity : AppCompatActivity() {
         renderProducts()
     }
 
+    private fun launchProductPhotoCamera() {
+        try {
+            val file = File(cacheDir, "product_capture_${System.currentTimeMillis()}.jpg")
+            pendingProductPhotoCameraFile = file
+            productPhotoCameraLauncher.launch(FileProvider.getUriForFile(this, "$packageName.fileprovider", file))
+        } catch (e: Exception) {
+            pendingProductPhotoCameraFile = null
+            pendingProductPhotoCallback = null
+            showError("Kamera tidak bisa dibuka: ${e.message}")
+        }
+    }
+
+    /** Pilih sumber gambar produk (kamera / galeri). Hasilnya sudah dikompres: [onReady] menerima file sementara. */
+    private fun chooseProductPhoto(onReady: (File) -> Unit) {
+        MaterialAlertDialogBuilder(this).setTitle("Gambar produk")
+            .setItems(arrayOf("Ambil foto dengan kamera", "Pilih dari galeri")) { _, which ->
+                pendingProductPhotoCallback = onReady
+                if (which == 0) {
+                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        launchProductPhotoCamera()
+                    } else {
+                        productPhotoPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                } else {
+                    productPhotoGalleryLauncher.launch("image/*")
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    /** Menampilkan gambar produk (bila ada) pada [view] dengan sudut membulat; bila tidak ada, ikon bawaan dibiarkan. */
+    private fun bindProductPhoto(view: ImageView, productId: Long, thumbDp: Int, radiusDp: Int = 10): Boolean {
+        val bmp = productImageStore.thumbnail(productId, dp(thumbDp)) ?: return false
+        view.clearColorFilter()
+        view.setImageBitmap(bmp)
+        view.scaleType = ImageView.ScaleType.CENTER_CROP
+        val radius = dp(radiusDp).toFloat()
+        view.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, v.width, v.height, radius)
+            }
+        }
+        view.clipToOutline = true
+        return true
+    }
+
+    private fun showProductPhoto(p: Product) {
+        val file = productImageStore.fileOf(p.id)
+        val bmp = if (file.exists()) android.graphics.BitmapFactory.decodeFile(file.absolutePath) else null
+        if (bmp == null) { toast("Produk ini belum punya gambar"); return }
+        val image = ImageView(this).apply {
+            setImageBitmap(bmp)
+            adjustViewBounds = true
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        MaterialAlertDialogBuilder(this).setTitle(p.name).setView(image)
+            .setPositiveButton("Tutup", null).show()
+    }
+
     private fun renderProducts() {
         val pr = binding.sectionProducts
         val query = pr.inputProductSearch.text?.toString().orEmpty()
@@ -3415,13 +3515,16 @@ class MainActivity : AppCompatActivity() {
             val expiryText = ExpiryOps.label(p)
             prow.txtProductInfo.text = listOf(costInfo, barcodeInfo, stockText, expiryText).filter { it.isNotEmpty() }.joinToString("\n")
             if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) {
-                val alertRed = android.graphics.Color.rgb(198, 40, 40)
+                val alertRed = ContextCompat.getColor(this, R.color.status_error)
                 prow.txtProductName.setTextColor(alertRed)
                 prow.txtProductInfo.setTextColor(alertRed)
                 prow.txtProductPrice.setTextColor(alertRed)
                 prow.imgRowIcon.setColorFilter(alertRed)
             }
             prow.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(p.price)}"
+            if (bindProductPhoto(prow.imgRowIcon, p.id, 48)) {
+                prow.imgRowIcon.setOnClickListener { showProductPhoto(p) }
+            }
             prow.root.setOnClickListener { showProductDialog(p) }
             prow.root.setOnLongClickListener {
                 showRestockDialog(p)
@@ -3475,6 +3578,36 @@ class MainActivity : AppCompatActivity() {
         pdb.inputProductCost.doAfterTextChanged { updateProfit() }
         updateProfit()
         if (!prefillBarcode.isNullOrEmpty()) pdb.inputProductBarcode.setText(prefillBarcode)
+        // Gambar produk: dipilih dulu ke file sementara, baru disimpan permanen saat tombol Simpan ditekan.
+        var pendingPhoto: File? = null
+        var removePhoto = false
+        fun showPhoto() {
+            val temp = pendingPhoto
+            when {
+                temp != null -> pdb.imgProductPhoto.setImageBitmap(android.graphics.BitmapFactory.decodeFile(temp.absolutePath))
+                !removePhoto && existing != null && productImageStore.has(existing.id) ->
+                    pdb.imgProductPhoto.setImageBitmap(productImageStore.thumbnail(existing.id, dp(96)))
+                else -> pdb.imgProductPhoto.setImageResource(R.drawable.ic_row_box)
+            }
+            val hasPhoto = temp != null || (!removePhoto && existing != null && productImageStore.has(existing.id))
+            pdb.btnProductPhotoClear.isVisible = hasPhoto
+            pdb.btnProductPhotoPick.text = if (hasPhoto) "Ganti gambar" else "Pilih gambar"
+        }
+        showPhoto()
+        pdb.btnProductPhotoPick.setOnClickListener {
+            chooseProductPhoto { temp ->
+                pendingPhoto?.delete()
+                pendingPhoto = temp
+                removePhoto = false
+                showPhoto()
+            }
+        }
+        pdb.btnProductPhotoClear.setOnClickListener {
+            pendingPhoto?.delete()
+            pendingPhoto = null
+            removePhoto = true
+            showPhoto()
+        }
         var expiryValue = existing?.expiry.orEmpty()
         fun showExpiry() { pdb.inputProductExpiry.setText(ExpiryOps.display(expiryValue)) }
         showExpiry()
@@ -3550,6 +3683,14 @@ class MainActivity : AppCompatActivity() {
                     showError("Gagal menyimpan produk: ${e.message}")
                     return@setOnClickListener
                 }
+                try {
+                    val temp = pendingPhoto
+                    if (temp != null) productImageStore.commit(saved.id, temp)
+                    else if (removePhoto) productImageStore.delete(saved.id)
+                    pendingPhoto = null
+                } catch (e: Exception) {
+                    toast("Produk tersimpan, tetapi gambar gagal disimpan: ${e.message}")
+                }
                 products = productStore.all()
                 renderProducts()
                 LocalBackup.autoBackup(this)
@@ -3565,6 +3706,7 @@ class MainActivity : AppCompatActivity() {
                         .setPositiveButton("Hapus") { _, _ ->
                             try {
                                 productStore.delete(existing.id)
+                                productImageStore.delete(existing.id)
                             } catch (e: Exception) {
                                 showError("Gagal menghapus produk: ${e.message}")
                                 return@setPositiveButton
@@ -3579,6 +3721,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        dialog.setOnDismissListener { pendingPhoto?.delete(); pendingPhoto = null }
         dialog.showWithTopClose()
     }
 

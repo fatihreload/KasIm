@@ -50,4 +50,6 @@
     <color name="neon_text_glow">#00000000</color>
     <color name="neon_indicator">#E3EBFF</color>
     <color name="neon_nav_line">#00000000</color>
+    <color name="status_warn">#B45309</color>
+    <color name="status_warn_bg">#FFF3D6</color>
 </resources>

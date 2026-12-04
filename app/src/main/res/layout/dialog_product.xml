@@ -12,6 +12,47 @@
         android:paddingTop="8dp"
         android:paddingEnd="24dp">
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/imgProductPhoto"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:background="@drawable/bg_cart_row"
+                android:contentDescription="Gambar produk"
+                android:padding="4dp"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_row_box" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnProductPhotoPick"
+                    style="@style/Widget.Kasir.Button.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Pilih gambar" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnProductPhotoClear"
+                    style="@style/Widget.Kasir.Button.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Hapus gambar" />
+            </LinearLayout>
+        </LinearLayout>
+
         <com.google.android.material.textfield.TextInputLayout
             style="@style/FieldLayout"
             android:layout_width="match_parent"

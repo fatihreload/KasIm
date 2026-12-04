@@ -64,3 +64,14 @@ FITUR BARU
      lalu muncul pratinjau semua label. Tombol "Cetak semua" mencetak semuanya dalam satu kali cetak
      (nama produk, gambar kode, angka kode, garis pemisah untuk disobek). Maksimal 200 produk sekali buat.
    - Kode yang dibuat bisa dipakai untuk scan di Transaksi dan Produk seperti barcode biasa.
+
+10. Gambar produk
+   - Tambah/Ubah produk: gambar di bagian atas dialog. Tombol "Pilih gambar" (kamera atau galeri), "Ganti gambar", "Hapus gambar".
+   - Gambar otomatis dikecilkan (sisi terpanjang 480 px) dan dikompres JPEG (target sekitar 20-45 KB per gambar); foto asli tidak disimpan.
+     Foto kamera yang miring otomatis diluruskan.
+   - Tampil di daftar Produk (ketuk gambar untuk memperbesar) dan di layar "Pilih produk" saat Transaksi.
+   - Disimpan di folder aplikasi (product_images), ikut Backup & Restore, dan terhapus bila produknya dihapus.
+   - Gambar tidak ikut dicetak di struk.
+
+11. Perbaikan tampilan mode gelap pada Barang Hilang, Cek stok, dan Peringatan Stok:
+   teks kartu kini mengikuti tema (terang/gelap) sehingga selalu terbaca.
