@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main, master ]
   pull_request:
-  workflow_dispatch:   # tombol "Run workflow" untuk build manual
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +14,6 @@ jobs:
     name: Build APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
-
     steps:
       - name: Ambil kode dari repository
         uses: actions/checkout@v4
@@ -26,7 +25,6 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      # Android SDK sudah terpasang di server GitHub; cukup setujui lisensinya.
       - name: Siapkan Android SDK
         run: |
           echo "Android SDK: $ANDROID_HOME"
@@ -35,13 +33,46 @@ jobs:
       - name: Izinkan gradlew dijalankan
         run: chmod +x ./gradlew
 
-      - name: Build APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Build APK Debug
+        run: ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Siapkan keystore Release (jika GitHub Secrets tersedia)
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+            cat > app/keystore.properties <<EOF
+          storeFile=release-key.jks
+          storePassword=${{ secrets.RELEASE_STORE_PASSWORD }}
+          keyAlias=${{ secrets.RELEASE_KEY_ALIAS }}
+          keyPassword=${{ secrets.RELEASE_KEY_PASSWORD }}
+          EOF
+          fi
+
+      - name: Build APK Release bertanda tangan
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            echo "Secret keystore belum diatur; APK Release ditunda."
+          fi
+
+      - name: Upload APK Debug
         uses: actions/upload-artifact@v4
         with:
-          name: PrinterStruk-${{ github.run_number }}
+          name: KasIm2-Debug-${{ github.run_number }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload APK Release
+        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: KasIm2-Release-${{ github.run_number }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
           retention-days: 30

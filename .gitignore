@@ -1,0 +1,6 @@
+
+
+# Rahasia signing APK Release
+app/keystore.properties
+app/*.jks
+app/*.keystore

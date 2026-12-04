@@ -25,8 +25,30 @@ android {
         }
     }
 
+    // Release signing: isi app/keystore.properties dan letakkan keystore di folder app/.
+    // File rahasia tidak disertakan di ZIP dan diabaikan Git.
+    val releasePropsFile = rootProject.file("app/keystore.properties")
+    val releaseProps = java.util.Properties()
+    if (releasePropsFile.exists()) {
+        releasePropsFile.inputStream().use { releaseProps.load(it) }
+    }
+
+    signingConfigs {
+        if (releasePropsFile.exists()) {
+            create("release") {
+                storeFile = file(releaseProps.getProperty("storeFile"))
+                storePassword = releaseProps.getProperty("storePassword")
+                keyAlias = releaseProps.getProperty("keyAlias")
+                keyPassword = releaseProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releasePropsFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

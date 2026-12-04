@@ -1,0 +1,44 @@
+PANDUAN RELEASE APK — KASIM2 / KASPIN BY FATIH
+================================================
+
+Project ini memakai applicationId com.printerstruk.app dan versi 2.1 (versionCode 12).
+Konfigurasi Release disiapkan, tetapi APK belum dikompilasi di sini.
+
+A. Buat keystore (sekali saja)
+1. Buka Terminal Android Studio pada folder utama project.
+2. Jalankan:
+   keytool -genkeypair -v -keystore app/release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias kasim
+3. Buat app/keystore.properties berdasarkan app/keystore.properties.example.
+4. Isi storePassword, keyAlias, keyPassword sesuai saat membuat keystore.
+5. Jangan kirim/unggah keystore dan password ke chat atau repository publik. Simpan cadangan aman.
+
+B. Build APK Release di Windows
+Jalankan dari folder utama project:
+   .\gradlew.bat clean assembleRelease
+
+Hasil:
+   app\build\outputs\apk\release\app-release.apk
+
+C. Build di GitHub Actions (opsional)
+Untuk workflow menghasilkan APK Release bertanda tangan, tambahkan Repository Settings >
+Secrets and variables > Actions, dengan empat secret:
+- RELEASE_KEYSTORE_BASE64 : isi base64 dari file app/release-key.jks
+  PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("app/release-key.jks"))
+- RELEASE_STORE_PASSWORD : password keystore
+- RELEASE_KEY_ALIAS : kasim (atau alias yang dibuat)
+- RELEASE_KEY_PASSWORD : password key
+
+Tanpa secret keystore, workflow hanya membuat APK Debug. Dengan secret lengkap, workflow juga
+membuat APK Release dan mengunggahnya sebagai artifact.
+
+D. Penting sebelum memasang
+- Pertahankan applicationId dan gunakan keystore yang sama untuk semua update.
+- Jangan hilangkan file keystore atau password. Jika hilang, update aplikasi yang sama bisa gagal.
+- Sebelum distribusi, uji instalasi, Bluetooth printer, scan barcode, notifikasi, transaksi,
+  stok, backup/restore, dan fitur aktivasi.
+- Jangan uninstall versi lama sebelum memastikan data sudah dicadangkan.
+- Pastikan versi dinaikkan (versionCode) untuk rilis pembaruan berikutnya.
+
+Catatan:
+- File ZIP ini tidak berisi keystore Release maupun password.
+- Belum ada APK Release jadi; APK harus dibangun dengan Android SDK/Gradle pada PC atau GitHub Actions.
