@@ -1,0 +1,26 @@
+CATATAN PERUBAHAN ANIMASI
+=========================
+
+Perubahan tampilan menu            Animasi                  Lokasi
+---------------------------------  -----------------------  ---------------------------------------------
+Membuka menu                       Fade + slide             Motion.toggleMenu (menu Lainnya, Manajemen Toko)
+Tombol ditekan                     Scale kecil (0,93-0,98)  Motion.PressScale, dipasang di MainActivity.dispatchTouchEvent
+Kartu dashboard                    Fade-in bertahap         Motion.staggerIn (Beranda, jeda 55 ms per kartu)
+Perpindahan halaman                Slide halus              Motion.pageIn, dipanggil dari showPage()
+Membuka dialog                     Zoom + fade              res/anim/dialog_enter|exit.xml + tema materialAlertDialogTheme
+Angka penjualan                    Count-up                 Motion.countUp (Penjualan Hari Ini, jumlah transaksi)
+Notifikasi                         Slide dari atas          Motion.banner, menggantikan Toast di toast()
+Loading                            Skeleton shimmer         Motion.skeleton (transaksi terakhir di Beranda, Riwayat)
+Ganti mode malam/siang             Transisi warna lembut    Bulatan bergeser 200 ms, lalu cross-fade 420 ms
+
+Catatan perilaku
+- Semua animasi mengikuti "Skala durasi animasi" di HP; bila dimatikan, perubahan langsung tanpa gerak.
+- Skeleton baru muncul bila data belum tiba setelah 160 ms, supaya tidak berkedip.
+- Bila sebuah dialog sedang terbuka, pesan notifikasi memakai Toast biasa (banner akan tertutup bayangan dialog).
+- Efek tombol mengecil berlaku di layar utama aplikasi; tombol di dalam dialog memakai riak bawaan Material.
+- Setelah ganti tema atau layar diputar, animasi masuk Beranda dilewati agar tidak bertabrakan dengan cross-fade.
+
+File yang berubah
+- BARU : app/src/main/java/com/printerstruk/app/Motion.kt
+- BARU : res/anim/dialog_enter.xml, res/anim/dialog_exit.xml, res/values/ids.xml
+- UBAH : res/values/themes.xml (tema dialog), MainActivity.kt

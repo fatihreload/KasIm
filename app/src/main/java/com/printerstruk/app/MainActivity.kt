@@ -33,6 +33,7 @@ import android.text.InputFilter
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -275,6 +276,13 @@ class MainActivity : AppCompatActivity() {
     private var syncingNav = false
     private var homeJob: Job? = null
 
+    // Animasi (lihat Motion.kt)
+    private var shownPage: Page? = null
+    private var navForward = true
+    private var skipFirstPageAnim = false
+    private var themeSwitching = false
+    private val pressScale by lazy { Motion.PressScale(this) }
+
     private val paper: Paper get() = prefs.paper
 
     // ---------- Izin & hasil dari layar lain ----------
@@ -450,6 +458,8 @@ class MainActivity : AppCompatActivity() {
         }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // Setelah ganti tema / putar layar, jangan memutar animasi masuk di bawah penutup transisi.
+        skipFirstPageAnim = themeSwitchSnapshot != null || savedInstanceState != null
         playThemeSwitchFade()
         ensureDebtReminderNotifications()
         prefs = Prefs(this)
@@ -1016,6 +1026,7 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.setOnItemSelectedListener { item ->
             if (!syncingNav) {
                 val root = rootForNav(item.itemId)
+                navForward = rootIndex(root) >= rootIndex(pageStack.firstOrNull() ?: Page.HOME)
                 pageStack.clear()
                 pageStack.add(root)
                 showPage(root)
@@ -1026,6 +1037,7 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.setOnItemReselectedListener { item ->
             val root = rootForNav(item.itemId)
             if (pageStack.size > 1) {
+                navForward = false
                 pageStack.clear()
                 pageStack.add(root)
                 showPage(root)
@@ -1201,7 +1213,8 @@ class MainActivity : AppCompatActivity() {
         binding.root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 binding.root.viewTreeObserver.removeOnPreDrawListener(this)
-                overlay.animate().alpha(0f).setDuration(260L).withEndAction {
+                overlay.animate().alpha(0f).setDuration(420L)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)).withEndAction {
                     decor.removeView(overlay)
                     snapshot.recycle()
                 }.start()
@@ -1227,12 +1240,24 @@ class MainActivity : AppCompatActivity() {
         // Jarak geser bulatan: lebar jalur 72dp - 2 x 3dp margin - bulatan 30dp = 36dp.
         val travel = 36f * resources.displayMetrics.density
 
-        fun render(night: Boolean) {
-            // Perbarui posisi dan label tanpa animasi agar respons terasa langsung.
+        fun render(night: Boolean, animate: Boolean = false) {
+            val thumbX = if (night) travel else 0f
+            val sunAlpha = if (night) 0.55f else 1f
+            val moonAlpha = if (night) 1f else 0.55f
             h.viewToggleThumb.animate().cancel()
-            h.viewToggleThumb.translationX = if (night) travel else 0f
-            h.imgToggleSun.alpha = if (night) 0.55f else 1f
-            h.imgToggleMoon.alpha = if (night) 1f else 0.55f
+            h.imgToggleSun.animate().cancel()
+            h.imgToggleMoon.animate().cancel()
+            if (animate) {
+                // Bulatan bergeser lembut; awal tampil (animate = false) tetap langsung.
+                val ip = android.view.animation.AccelerateDecelerateInterpolator()
+                h.viewToggleThumb.animate().translationX(thumbX).setDuration(200L).setInterpolator(ip).start()
+                h.imgToggleSun.animate().alpha(sunAlpha).setDuration(200L).start()
+                h.imgToggleMoon.animate().alpha(moonAlpha).setDuration(200L).start()
+            } else {
+                h.viewToggleThumb.translationX = thumbX
+                h.imgToggleSun.alpha = sunAlpha
+                h.imgToggleMoon.alpha = moonAlpha
+            }
             h.txtThemeLabel.text = if (night) "Mode Malam" else "Mode Siang"
             h.toggleDayNight.contentDescription =
                 if (night) "Mode malam aktif. Ketuk untuk mode siang"
@@ -1241,16 +1266,27 @@ class MainActivity : AppCompatActivity() {
 
         render(isNightModeActive())
         h.toggleDayNight.setOnClickListener {
+            if (themeSwitching) return@setOnClickListener
+            themeSwitching = true
             val goNight = !isNightModeActive()
             prefs.themeMode = if (goNight) "dark" else "light"
-            render(goNight)
-            // Foto layar saat ini dipakai sebagai penutup selama Activity dibuat ulang,
-            // lalu dipudarkan perlahan sehingga tidak ada jeda atau kilatan setengah terang.
-            captureThemeSnapshot()
-            // Terapkan tema langsung; AppCompat akan membuat ulang Activity bila diperlukan.
-            AppCompatDelegate.setDefaultNightMode(
-                if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            )
+            render(goNight, animate = true)
+            // Tunggu bulatan selesai bergeser, lalu foto layar dipakai sebagai penutup selama
+            // Activity dibuat ulang dan dipudarkan perlahan (transisi warna lembut).
+            h.toggleDayNight.postDelayed({
+                captureThemeSnapshot()
+                val mine = themeSwitchSnapshot
+                // Terapkan tema; AppCompat akan membuat ulang Activity bila diperlukan.
+                AppCompatDelegate.setDefaultNightMode(
+                    if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                )
+                // Bila Activity ternyata tidak dibuat ulang (tema sudah sama dengan sistem),
+                // buang foto layar lama agar tidak dipakai di pembuatan Activity berikutnya.
+                h.toggleDayNight.postDelayed({
+                    themeSwitching = false
+                    if (themeSwitchSnapshot === mine) themeSwitchSnapshot = null
+                }, 800L)
+            }, 220L)
         }
     }
 
@@ -1280,7 +1316,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(card, insertAt + 1)
         card.visibility = View.GONE
         heading.setOnClickListener {
-            card.visibility = if (card.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            Motion.toggleMenu(card)
         }
     }
 
@@ -1299,7 +1335,7 @@ class MainActivity : AppCompatActivity() {
             heading.isClickable = true
             heading.isFocusable = true
             heading.setOnClickListener {
-                card.visibility = if (card.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                Motion.toggleMenu(card)
             }
         }
     }
@@ -3034,6 +3070,7 @@ class MainActivity : AppCompatActivity() {
     /** Pindah ke salah satu menu bawah (Beranda, Cek stok, Produk, Telegram, Lainnya). */
     private fun selectRoot(root: Page) {
         if (binding.bottomNav.selectedItemId == navIdFor(root) && pageStack.size <= 1) {
+            navForward = false
             pageStack.clear()
             pageStack.add(root)
             showPage(root)
@@ -3050,6 +3087,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             pageStack.add(page)
         }
+        navForward = true
         showPage(page)
     }
 
@@ -3057,6 +3095,7 @@ class MainActivity : AppCompatActivity() {
     private fun goBack(): Boolean {
         if (pageStack.size > 1) {
             pageStack.removeAt(pageStack.size - 1)
+            navForward = false
             showPage(pageStack.last())
             return true
         }
@@ -3100,6 +3139,10 @@ class MainActivity : AppCompatActivity() {
             binding.scrollView.scrollTo(0, 0)
         }
 
+        val previousPage = shownPage
+        shownPage = page
+        if (previousPage != page) animatePageChange(page, previousPage)
+
         when (page) {
             Page.HOME -> {
                 binding.scrollHome.scrollTo(0, 0)
@@ -3125,6 +3168,41 @@ class MainActivity : AppCompatActivity() {
             syncingNav = true
             binding.bottomNav.selectedItemId = navId
             syncingNav = false
+        }
+    }
+
+    /** Efek tombol mengecil saat disentuh berlaku di seluruh layar (lihat Motion.PressScale). */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        pressScale.onTouch(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Urutan menu bawah, dipakai untuk menentukan arah geser saat pindah tab. */
+    private fun rootIndex(root: Page): Int {
+        val id = navIdFor(root)
+        val menu = binding.bottomNav.menu
+        for (i in 0 until menu.size()) if (menu.getItem(i).itemId == id) return i
+        return 0
+    }
+
+    /** Kartu-kartu di Beranda (baris header, status, penjualan, menu, transaksi terakhir). */
+    private fun homeCards(): List<View> {
+        val root = binding.sectionHome.root as? ViewGroup ?: return emptyList()
+        for (i in 0 until root.childCount) {
+            val column = root.getChildAt(i) as? LinearLayout ?: continue
+            return (0 until column.childCount).map { column.getChildAt(it) }
+                .filter { it.visibility == View.VISIBLE }
+        }
+        return emptyList()
+    }
+
+    private fun animatePageChange(page: Page, previous: Page?) {
+        if (skipFirstPageAnim) { skipFirstPageAnim = false; return }
+        if (page == Page.HOME) {
+            Motion.reset(binding.scrollView)
+            Motion.staggerIn(homeCards())          // kartu dashboard: fade-in bertahap
+        } else if (previous != null) {
+            Motion.pageIn(binding.scrollView, navForward) // perpindahan halaman: slide halus
         }
     }
 
@@ -3160,6 +3238,10 @@ class MainActivity : AppCompatActivity() {
         updatePrinterBadges()
 
         homeJob?.cancel()
+        // Loading pertama kali: kerangka baris berkilau bila data belum tiba dalam sekejap.
+        val skeleton = if (h.recentContainer.childCount == 0) {
+            Motion.skeleton(h.recentContainer, RECENT_ROWS) { h.txtRecentEmpty.isVisible = false }
+        } else null
         homeJob = lifecycleScope.launch {
             val all = withContext(Dispatchers.IO) { runCatching { saleStore.all() }.getOrNull() }
                 ?: return@launch
@@ -3167,8 +3249,8 @@ class MainActivity : AppCompatActivity() {
                 all, Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
             )
             val recap = SalesRecap.summarize(today)
-            h.txtHomeSales.text = "Rp ${ReceiptFormatter.rupiah(recap.revenue)}"
-            h.txtHomeTxCount.text = "${recap.transactions} Transaksi"
+            Motion.countUp(h.txtHomeSales, recap.revenue, 700L) { "Rp ${ReceiptFormatter.rupiah(it)}" }
+            Motion.countUp(h.txtHomeTxCount, recap.transactions.toLong(), 500L) { "$it Transaksi" }
 
             h.recentContainer.removeAllViews()
             val recent = all.sortedByDescending { it.time }.take(RECENT_ROWS)
@@ -3194,6 +3276,7 @@ class MainActivity : AppCompatActivity() {
             }
             h.txtRecentEmpty.isVisible = recent.isEmpty()
         }
+        homeJob?.invokeOnCompletion { h.recentContainer.post { skeleton?.cancel() } }
     }
 
     /** Membuka tautan kontak resmi Fatih melalui aplikasi yang tersedia atau browser. */
@@ -5698,11 +5781,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshHistory() {
         historyJob?.cancel()
+        val hs = binding.sectionHistory
+        val skeleton = if (hs.salesContainer.childCount == 0) {
+            Motion.skeleton(hs.salesContainer, 4) {
+                hs.cardSales.isVisible = true
+                hs.txtHistoryEmpty.isVisible = false
+            }
+        } else null
         historyJob = lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { saleStore.all() } }
+            skeleton?.cancel()
             result.onSuccess { renderHistory(it) }
                 .onFailure { showError("Riwayat tidak bisa dibaca: ${it.message}") }
         }
+        historyJob?.invokeOnCompletion { hs.salesContainer.post { skeleton?.cancel() } }
     }
 
     private fun rupiahSigned(value: Long): String =
@@ -7073,7 +7165,7 @@ class MainActivity : AppCompatActivity() {
         text?.filter { it.isDigit() }?.takeIf { it.isNotEmpty() }?.take(15)?.toLongOrNull()
 
     private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        Motion.banner(this, message) // notifikasi meluncur dari atas
     }
 
     private fun showError(message: String) {

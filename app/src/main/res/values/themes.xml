@@ -27,6 +27,17 @@
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
         <item name="elevationOverlayEnabled">false</item>
         <item name="chipStyle">@style/Widget.Kasir.Chip</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Kasir.AlertDialog</item>
+    </style>
+
+    <!-- Animasi dialog: zoom + fade (lihat res/anim/dialog_enter.xml & dialog_exit.xml). -->
+    <style name="Animation.Kasir.Dialog" parent="">
+        <item name="android:windowEnterAnimation">@anim/dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/dialog_exit</item>
+    </style>
+
+    <style name="ThemeOverlay.Kasir.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowAnimationStyle">@style/Animation.Kasir.Dialog</item>
     </style>
 
     <!-- Tema yang dipakai aplikasi (Android 8.1+ menimpanya di values-v27). -->

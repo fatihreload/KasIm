@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dipakai Motion.kt untuk menyimpan status animasi pada View. -->
+    <item name="tag_count_value" type="id" />
+    <item name="tag_count_anim" type="id" />
+    <item name="tag_menu_anim" type="id" />
+    <item name="kasim_top_banner" type="id" />
+</resources>
