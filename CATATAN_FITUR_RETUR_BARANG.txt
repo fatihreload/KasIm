@@ -1,0 +1,16 @@
+FITUR RETUR BARANG
+
+Lokasi menu: Lainnya > Manajemen Toko > Retur barang.
+
+Cara kerja:
+1. Barang reject diambil sales untuk diganti. Pemilik toko menekan "Catat retur baru",
+   lalu mengisi nama barang, jumlah barang, nominal per barang, dan (opsional) nama sales / keterangan.
+   Total retur dihitung otomatis (jumlah x nominal).
+2. Catatan baru otomatis berstatus "BELUM DITUKAR" (kartu merah) dan tampil paling atas.
+3. Saat sales sudah membawa barang pengganti, tekan "Sudah ditukar" -> status menjadi
+   "SUDAH DITUKAR" (kartu hijau) lengkap dengan waktu penukaran.
+4. Tombol "Hapus" meminta konfirmasi lalu WAJIB memasukkan PIN pemilik toko.
+5. Header halaman menampilkan jumlah catatan dan total nominal yang masih BELUM DITUKAR.
+
+Data disimpan di return_items.tsv (folder aplikasi), sehingga ikut Backup & Restore.
+Fitur ini tidak mengubah stok produk maupun laporan penjualan.

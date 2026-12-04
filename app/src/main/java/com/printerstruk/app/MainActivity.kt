@@ -88,6 +88,8 @@ import com.printerstruk.app.management.ExpenseStore
 import com.printerstruk.app.management.StockMovementStore
 import com.printerstruk.app.management.LostItem
 import com.printerstruk.app.management.LostItemStore
+import com.printerstruk.app.management.ReturnItem
+import com.printerstruk.app.management.ReturnItemStore
 import com.printerstruk.app.management.PurchaseImportStore
 import com.printerstruk.app.management.LocalBackup
 import com.printerstruk.app.databinding.ActivityMainBinding
@@ -256,6 +258,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var expenseStore: ExpenseStore
     private lateinit var stockMovementStore: StockMovementStore
     private lateinit var lostItemStore: LostItemStore
+    private lateinit var returnItemStore: ReturnItemStore
     private lateinit var purchaseImportStore: PurchaseImportStore
     private var pendingReceiptPhoto: File? = null
     private lateinit var ownerPin: OwnerPinManager
@@ -474,6 +477,7 @@ class MainActivity : AppCompatActivity() {
         expenseStore = ExpenseStore(this)
         stockMovementStore = StockMovementStore(this)
         lostItemStore = LostItemStore(this)
+        returnItemStore = ReturnItemStore(this)
         purchaseImportStore = PurchaseImportStore(this)
         ownerPin = OwnerPinManager(PrefsKeyValueStore(this))
         TelegramReporter.init(this)
@@ -959,7 +963,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Navigasi halaman ----------
 
-    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK }
+    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK, RETURNS }
 
     private fun pageTitle(page: Page): String = when (page) {
         Page.HOME -> "Beranda"
@@ -971,6 +975,7 @@ class MainActivity : AppCompatActivity() {
         Page.STOCKCHECK -> "Cek Stok Toko"
         Page.LOSTITEMS -> "Barang Hilang"
         Page.LOWSTOCK -> "Peringatan Stok"
+        Page.RETURNS -> "Retur Barang"
         Page.HISTORY -> "Riwayat Penjualan"
         Page.REPORT -> "Laporan & Rekap"
         Page.TELEGRAM -> "Telegram"
@@ -991,6 +996,7 @@ class MainActivity : AppCompatActivity() {
         Page.STOCKCHECK -> "Samakan stok aplikasi dengan stok toko"
         Page.LOSTITEMS -> "Catatan barang hilang dari cek stok"
         Page.LOWSTOCK -> "Stok hampir habis dan produk kedaluwarsa"
+        Page.RETURNS -> "Barang reject yang diambil sales untuk diganti"
         Page.HISTORY -> "Semua transaksi tersimpan"
         Page.REPORT -> "Ringkasan omzet dan penjualan"
         Page.TELEGRAM -> "Pengaturan dan laporan melalui Telegram"
@@ -1007,6 +1013,7 @@ class MainActivity : AppCompatActivity() {
         Page.STOCKCHECK -> R.id.navStockCheck
         Page.LOWSTOCK -> R.id.navLowStock
         Page.LOSTITEMS -> R.id.navStockCheck
+        Page.RETURNS -> R.id.navMore
         Page.TELEGRAM -> R.id.navTelegram
         Page.MORE -> R.id.navMore
         else -> R.id.navHome
@@ -1306,6 +1313,7 @@ class MainActivity : AppCompatActivity() {
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
+            managementRow(column, "Retur barang", "Catat barang reject yang diambil sales & status tukar", "↩️") { openPage(Page.RETURNS) }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
             managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
             managementRow(column, "Scan barcode stok masuk", "Scan produk lalu tambah jumlah stok", "📷") { scanForRestock() }
@@ -2154,6 +2162,181 @@ class MainActivity : AppCompatActivity() {
                 runCatching { LocalBackup.autoBackup(this) }
                 toast("Catatan dihapus")
                 renderLostItemsPage()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    // ---------- Retur barang (barang reject diambil sales, ditukar belakangan) ----------
+
+    /**
+     * Halaman Retur barang. Kartu merah = BELUM DITUKAR (sales belum membawa penggantinya),
+     * kartu hijau = SUDAH DITUKAR. Menghapus catatan wajib PIN pemilik toko.
+     */
+    private fun renderReturnsPage() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val badColor = ContextCompat.getColor(this, R.color.status_error)
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
+        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
+        fun rp(value: Long) = "Rp. ${ReceiptFormatter.rupiah(value)}"
+        fun outlined(label: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = label
+            isAllCaps = false
+            ButtonIcons.iconFor(label)?.let { ButtonIcons.setIcon(this, it, 20, 6) }
+            setOnClickListener { onClick() }
+        }
+
+        box.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text = "Catat retur baru"
+            isAllCaps = false
+            ButtonIcons.iconFor(text)?.let { ButtonIcons.setIcon(this, it, 20, 6) }
+            setOnClickListener { showAddReturnDialog() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val all = returnItemStore.all()
+        if (all.isEmpty()) {
+            box.addView(TextView(this).apply {
+                text = "Belum ada catatan retur.\nCatat barang reject yang diambil sales, lalu tandai saat sudah ditukar."
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(0, dp(24), 0, 0)
+            })
+            return
+        }
+        val pending = all.filter { !it.isExchanged }
+        val done = all.filter { it.isExchanged }
+        box.addView(TextView(this).apply {
+            if (pending.isEmpty()) {
+                text = "✓  Semua produk retur sudah ditukar"
+                setTextColor(okColor)
+            } else {
+                text = "⚠  BELUM DITUKAR: ${pending.size} catatan • total ${rp(pending.sumOf { it.value })}"
+                setTextColor(badColor)
+            }
+            textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(12), 0, dp(4))
+        })
+
+        (pending + done).forEach { item ->
+            val isDone = item.isExchanged
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply {
+                    setColor(ContextCompat.getColor(this@MainActivity, if (isDone) R.color.status_ok_bg else R.color.status_error_bg))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), if (isDone) okColor else badColor)
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = (if (isDone) "✓ SUDAH DITUKAR  •  " else "⚠ BELUM DITUKAR  •  ") + item.productName
+                textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(if (isDone) okColor else badColor)
+            })
+            card.addView(TextView(this).apply {
+                text = "${item.qty} barang x ${rp(item.unitAmount)} = ${rp(item.value)}"
+                textSize = 13f; setTextColor(dark)
+            })
+            card.addView(TextView(this).apply {
+                text = (if (item.salesName.isNotBlank()) "Sales: ${item.salesName}\n" else "") +
+                    "Dicatat: ${dateFormat.format(Date(item.time))}" +
+                    if (isDone) "\nDitukar: ${dateFormat.format(Date(item.exchangedTime))}" else ""
+                textSize = 12f; setTextColor(dark)
+            })
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            if (!isDone) {
+                actions.addView(outlined("Sudah ditukar") { confirmReturnExchanged(item) },
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            actions.addView(outlined("Hapus") { confirmDeleteReturn(item) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (!isDone) marginStart = dp(8) })
+            card.addView(actions, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+    }
+
+    private fun showAddReturnDialog() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), 0) }
+        val name = EditText(this).apply {
+            hint = "Nama barang"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        val qty = EditText(this).apply { hint = "Jumlah barang (contoh: 3)"; inputType = InputType.TYPE_CLASS_NUMBER }
+        val amount = EditText(this).apply { hint = "Nominal per barang (Rp)"; inputType = InputType.TYPE_CLASS_NUMBER }
+        val sales = EditText(this).apply {
+            hint = "Nama sales / keterangan (opsional)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        val totalText = TextView(this).apply {
+            textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(0, dp(10), 0, 0)
+        }
+        fun digits(e: EditText) = e.text.toString().filter { it.isDigit() }.toLongOrNull() ?: 0L
+        fun updateTotal() { totalText.text = "Total retur: Rp. ${ReceiptFormatter.rupiah(digits(qty) * digits(amount))}" }
+        val watcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { updateTotal() }
+        }
+        qty.addTextChangedListener(watcher)
+        amount.addTextChangedListener(watcher)
+        updateTotal()
+        box.addView(name); box.addView(qty); box.addView(amount); box.addView(sales); box.addView(totalText)
+
+        MaterialAlertDialogBuilder(this).setTitle("Catat retur barang").setView(box)
+            .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).showWithTopClose().also { dialog ->
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val itemName = name.text.toString().trim()
+                    val q = digits(qty)
+                    val a = amount.text.toString().filter { it.isDigit() }.toLongOrNull()
+                    if (itemName.isBlank()) { name.error = "Isi nama barang"; return@setOnClickListener }
+                    if (q <= 0L || q > Int.MAX_VALUE) { qty.error = "Jumlah tidak valid"; return@setOnClickListener }
+                    if (a == null || a <= 0L) { amount.error = "Nominal tidak valid"; return@setOnClickListener }
+                    runCatching {
+                        returnItemStore.add(itemName, q.toInt(), a, sales.text.toString())
+                        LocalBackup.autoBackup(this)
+                    }.onSuccess {
+                        dialog.dismiss()
+                        toast("Retur tersimpan: belum ditukar")
+                        renderReturnsPage()
+                    }.onFailure { showError("Gagal menyimpan retur: ${it.message}") }
+                }
+            }
+    }
+
+    private fun confirmReturnExchanged(item: ReturnItem) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Tandai sudah ditukar?")
+            .setMessage("${item.productName} (${item.qty} barang) sudah diganti oleh sales.\n\nStatus akan berubah menjadi SUDAH DITUKAR.")
+            .setPositiveButton("Sudah ditukar") { _, _ ->
+                returnItemStore.markExchanged(item.id, System.currentTimeMillis())
+                runCatching { LocalBackup.autoBackup(this) }
+                toast("Ditandai sudah ditukar")
+                renderReturnsPage()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    /** Hapus catatan retur: konfirmasi dulu, lalu wajib PIN pemilik toko. */
+    private fun confirmDeleteReturn(item: ReturnItem) {
+        val note = if (item.isExchanged) "Barang ini sudah ditukar."
+            else "Barang ini BELUM ditukar. Pastikan memang tidak perlu dilacak lagi."
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus catatan retur?")
+            .setMessage("${item.productName} (${item.qty} barang) akan dihapus dari daftar retur.\n\n$note")
+            .setPositiveButton("Hapus") { _, _ ->
+                requireOwnerPin("Masukkan PIN pemilik toko untuk menghapus catatan retur.") {
+                    returnItemStore.delete(item.id)
+                    runCatching { LocalBackup.autoBackup(this) }
+                    toast("Catatan retur dihapus")
+                    renderReturnsPage()
+                }
             }
             .setNegativeButton("Batal", null)
             .show()
@@ -3123,7 +3306,7 @@ class MainActivity : AppCompatActivity() {
         binding.sectionCode.root.isVisible = page == Page.CODE
         binding.sectionChrome.root.isVisible = page == Page.CHROME
         binding.sectionMore.root.isVisible = page == Page.MORE
-        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOWSTOCK
+        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOWSTOCK || page == Page.RETURNS
         if (page != Page.STOCKCHECK && page != Page.LOSTITEMS) stockCheckUnlocked = false
         binding.sectionDocument.root.isVisible = page == Page.DOCUMENT
 
@@ -3157,6 +3340,7 @@ class MainActivity : AppCompatActivity() {
             Page.STOCKCHECK -> openStockCheckPage()
             Page.LOSTITEMS -> openLostItemsPage()
             Page.LOWSTOCK -> renderLowStockPage()
+            Page.RETURNS -> renderReturnsPage()
             Page.CUSTOMERS -> refreshCustomers()
             Page.DEBTS -> refreshDebts()
             else -> {}
