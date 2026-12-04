@@ -1,0 +1,12 @@
+PERUBAHAN BERANDA: LOGO TOKO & PERBAIKAN KARTU PENJUALAN
+
+1. Gambar printer di kanan atas Beranda dihapus (illus_printer.xml ikut dihapus).
+2. Diganti kotak logo toko. Ketuk kotaknya untuk: pilih logo dari galeri, ganti, atau hapus.
+   Bisa juga lewat Lainnya > Pengaturan > Logo Toko.
+   - Logo disimpan per HP/toko di files/store_logo.png (PNG, sisi terpanjang maks. 512 px,
+     latar transparan tetap terjaga) sehingga ikut Backup & Restore.
+   - Kode: store/StoreLogoStore.kt, MainActivity (showStoreLogoOptions, refreshHomeLogo).
+   - Ini terpisah dari "logo struk" hitam-putih di menu Cetak Gambar (untuk printer thermal).
+3. Kartu "Penjualan Hari Ini": ada garis pemisah tegas di tengah kartu karena hiasan
+   deco_wave.xml punya kotak putih transparan dengan tepi kiri lurus. Hiasan dibuat ulang
+   (lebih lebar, 180dp) dan seluruhnya memudar dari transparan di kiri.

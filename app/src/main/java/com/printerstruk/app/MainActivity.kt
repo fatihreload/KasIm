@@ -135,6 +135,7 @@ import com.printerstruk.app.security.OwnerPin
 import com.printerstruk.app.security.OwnerPinManager
 import com.printerstruk.app.security.PinCheck
 import com.printerstruk.app.security.PrefsKeyValueStore
+import com.printerstruk.app.store.StoreLogoStore
 import com.printerstruk.app.telegram.TelegramApi
 import com.printerstruk.app.telegram.TelegramFormat
 import com.printerstruk.app.telegram.TelegramMode
@@ -190,6 +191,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var customerStore: CustomerStore
     private val evidencePhotoStore by lazy { EvidencePhotoStore(this) }
     private val productImageStore by lazy { ProductImageStore(this) }
+    private val storeLogoStore by lazy { StoreLogoStore(this) }
 
     // Gambar produk: hasil kamera/galeri dikompres ke file sementara, lalu diserahkan ke dialog produk.
     private var pendingProductPhotoCameraFile: File? = null
@@ -220,6 +222,21 @@ class MainActivity : AppCompatActivity() {
 
     private val productPhotoPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) launchProductPhotoCamera() else toast("Izin kamera ditolak. Gunakan \"Pilih dari galeri\".")
+    }
+
+    /** Logo toko: gambar dipilih dari galeri, dikecilkan, lalu disimpan sebagai logo Beranda. */
+    private val storeLogoGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { storeLogoStore.save(uri) } }
+                result
+                    .onSuccess {
+                        refreshHomeLogo()
+                        toast("Logo toko berhasil disimpan")
+                    }
+                    .onFailure { toast("Gagal memproses logo: ${it.message}") }
+            }
+        }
     }
     private var pendingEvidenceCameraFile: File? = null
     private var pendingEvidenceCallback: ((String) -> Unit)? = null
@@ -792,6 +809,46 @@ class MainActivity : AppCompatActivity() {
             .showWithTopClose()
     }
 
+    // ---------- Logo toko ----------
+
+    /** Menampilkan logo toko di header Beranda; bila belum ada, tampil kotak ajakan "Tambah logo". */
+    private fun refreshHomeLogo() {
+        val h = binding.sectionHome
+        val bitmap = storeLogoStore.load()
+        if (bitmap != null) {
+            h.imgHomeLogo.setImageBitmap(bitmap)
+            h.imgHomeLogo.isVisible = true
+            h.layoutHomeLogoEmpty.isVisible = false
+            // Latar putih agar logo berwarna gelap maupun terang tetap jelas terbaca.
+            h.cardHomeLogo.setCardBackgroundColor(android.graphics.Color.WHITE)
+        } else {
+            h.imgHomeLogo.setImageDrawable(null)
+            h.imgHomeLogo.isVisible = false
+            h.layoutHomeLogoEmpty.isVisible = true
+            h.cardHomeLogo.setCardBackgroundColor(android.graphics.Color.argb(0x33, 0xFF, 0xFF, 0xFF))
+        }
+    }
+
+    /** Pilihan logo toko: upload dari galeri, atau hapus bila sudah ada. */
+    private fun showStoreLogoOptions() {
+        val hasLogo = storeLogoStore.has()
+        val options = if (hasLogo) arrayOf("Pilih logo baru dari galeri", "Hapus logo")
+        else arrayOf("Pilih logo dari galeri")
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Logo toko")
+            .setItems(options) { _, which ->
+                if (which == 0) {
+                    storeLogoGalleryLauncher.launch("image/*")
+                } else {
+                    storeLogoStore.delete()
+                    refreshHomeLogo()
+                    toast("Logo toko dihapus")
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
     // ---------- Navigasi halaman ----------
 
     private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK }
@@ -896,6 +953,8 @@ class MainActivity : AppCompatActivity() {
         val h = binding.sectionHome
         // Kartu printer di Beranda langsung membuka pengaturan Bluetooth HP.
         h.cardHomePrinter.setOnClickListener { openBluetoothSettings() }
+        // Logo toko di kanan atas: ketuk untuk upload / ganti / hapus logo.
+        h.cardHomeLogo.setOnClickListener { showStoreLogoOptions() }
         h.cardHomeSales.setOnClickListener {
             setHistoryPeriod(PeriodKind.TODAY)
             openPage(Page.REPORT)
@@ -919,6 +978,7 @@ class MainActivity : AppCompatActivity() {
         // Lainnya
         val m = binding.sectionMore
         m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
+        m.rowMoreStoreLogo.setOnClickListener { showStoreLogoOptions() }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
         m.rowMoreChrome.setOnClickListener { openPage(Page.CHROME) }
         m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
@@ -2949,6 +3009,7 @@ class MainActivity : AppCompatActivity() {
         saveReceiptSettings()
         h.txtGreeting.text = greeting()
         h.txtHomeStore.text = prefs.storeName.trim().ifBlank { "Toko Saya" }
+        refreshHomeLogo()
         updatePrinterBadges()
 
         homeJob?.cancel()

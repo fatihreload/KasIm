@@ -75,12 +75,80 @@
                     android:textStyle="italic" />
             </LinearLayout>
 
-            <ImageView
-                android:layout_width="128dp"
-                android:layout_height="104dp"
-                android:importantForAccessibility="no"
-                android:scaleType="fitCenter"
-                android:src="@drawable/illus_printer" />
+            <!-- Logo toko (kanan atas). Ketuk untuk memilih / mengganti / menghapus logo. -->
+            <FrameLayout
+                android:layout_width="88dp"
+                android:layout_height="88dp"
+                android:layout_marginStart="12dp">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardHomeLogo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_margin="2dp"
+                    android:clickable="true"
+                    android:contentDescription="Logo toko. Ketuk untuk mengubah logo"
+                    android:focusable="true"
+                    app:cardBackgroundColor="#33FFFFFF"
+                    app:cardCornerRadius="24dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#66FFFFFF"
+                    app:strokeWidth="1dp">
+
+                    <!-- Logo yang diunggah (tampil utuh, tidak dipotong) -->
+                    <ImageView
+                        android:id="@+id/imgHomeLogo"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone" />
+
+                    <!-- Tampilan kosong: ajakan untuk menambahkan logo -->
+                    <LinearLayout
+                        android:id="@+id/layoutHomeLogoEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_store"
+                            android:tint="@color/on_hero" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Tambah\nlogo"
+                            android:textAlignment="center"
+                            android:textColor="@color/on_hero"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Lencana kecil penanda bahwa logo bisa diubah -->
+                <FrameLayout
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_gravity="bottom|end"
+                    android:background="@drawable/bg_circle_brand"
+                    android:elevation="2dp">
+
+                    <ImageView
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_edit"
+                        android:tint="@color/on_hero" />
+                </FrameLayout>
+            </FrameLayout>
         </LinearLayout>
 
         <!-- Baris: Printer Bluetooth (kiri) + tombol mode siang/malam (kanan) -->
@@ -269,8 +337,9 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_sales_card">
 
+                <!-- Hiasan gelombang: memudar dari kiri sehingga tidak ada garis potong di kartu -->
                 <ImageView
-                    android:layout_width="140dp"
+                    android:layout_width="180dp"
                     android:layout_height="match_parent"
                     android:layout_gravity="end"
                     android:importantForAccessibility="no"
