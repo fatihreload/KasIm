@@ -1,0 +1,8 @@
+PENAMBAHAN IKON 3D
+
+1. Tombol Diskon pada menu Transaksi menggunakan ikon 3D tag persen.
+2. Tombol Pakai poin pada menu Transaksi menggunakan ikon 3D koin bintang.
+3. Dialog Masukkan total DP pada menu Pesanan Nanti menggunakan ikon 3D uang muka pada judul dialog.
+4. Ikon ditambahkan sebagai drawable lokal sehingga tidak membutuhkan koneksi internet saat aplikasi berjalan.
+
+Catatan build: APK belum dapat dikompilasi di lingkungan ini karena Gradle Wrapper perlu mengunduh Gradle 8.9, tetapi koneksi ke services.gradle.org tidak tersedia.

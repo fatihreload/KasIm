@@ -80,16 +80,20 @@ object TelegramFormat {
         if (!PayMethod.isCash(sale.method)) sb.append("\nBayar lewat: ").append(PayMethod.label(sale.method))
         sale.paid?.let { paid ->
             if (sale.prepaid > 0L) {
-                // DP sudah diterima sebelum transaksi akhir; tampilkan sebagai bagian pembayaran,
-                // bukan sebagai selisih/kembalian negatif.
+                // Pembayaran akhir dan DP awal adalah dua bagian dari total yang sama.
                 sb.append("\nBayar: ").append(rp(paid))
                     .append(" + DP Awal: ").append(rp(sale.prepaid))
-            } else {
-                val change = paid - sale.total
+                val totalPaid = paid + sale.prepaid
                 when {
-                    change > 0L -> sb.append("\nBayar: ").append(rp(paid)).append(" · Kembali: ").append(rp(change))
-                    change < 0L -> sb.append("\nBayar: ").append(rp(paid)).append(" · Kurang bayar: ").append(rp(-change))
-                    else -> sb.append("\nBayar: ").append(rp(paid)).append(" · Lunas")
+                    totalPaid > sale.total -> sb.append("\nKembalian: ").append(rp(totalPaid - sale.total))
+                    totalPaid < sale.total -> sb.append("\nKurang bayar: ").append(rp(sale.total - totalPaid))
+                }
+            } else {
+                sb.append("\nBayar: ").append(rp(paid))
+                when {
+                    paid > sale.total -> sb.append(" · Kembalian: ").append(rp(paid - sale.total))
+                    paid < sale.total -> sb.append(" · Kurang bayar: ").append(rp(sale.total - paid))
+                    else -> sb.append(" · Status: Lunas")
                 }
             }
         }

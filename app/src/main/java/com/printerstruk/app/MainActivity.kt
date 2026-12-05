@@ -2557,10 +2557,29 @@ class MainActivity : AppCompatActivity() {
             if (order.paid > 0L) setText("Rp. ${ReceiptFormatter.rupiah(order.paid)}")
         }
         formatRupiahInput(input)
-        MaterialAlertDialogBuilder(this).setTitle("Ubah uang muka pelanggan")
+        MaterialAlertDialogBuilder(this)
             .setMessage("Masukkan total DP yang benar. Nominal ini akan menggantikan DP sebelumnya, bukan ditambahkan.")
             .setView(input).setPositiveButton("Simpan", null).setNegativeButton("Batal", null)
             .create().also { dialog ->
+                val titleBar = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(24), dp(8), dp(16), dp(4))
+                }
+                titleBar.addView(ImageView(this@MainActivity).apply {
+                    setImageResource(R.drawable.ic3d_dp)
+                    contentDescription = "Ikon uang muka"
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(10) }
+                })
+                titleBar.addView(TextView(this@MainActivity).apply {
+                    text = "Masukkan total DP"
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                    layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                })
+                dialog.setCustomTitle(titleBar)
                 dialog.setOnShowListener {
                     dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                         val amount = parseNumber(input.text?.toString()) ?: 0L

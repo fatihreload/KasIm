@@ -229,7 +229,12 @@
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
                     android:text="Diskon"
-                    android:textAllCaps="false" />
+                    android:textAllCaps="false"
+                    app:icon="@drawable/ic3d_discount"
+                    app:iconTint="@null"
+                    app:iconSize="28dp"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnUsePoints"
@@ -248,7 +253,12 @@
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
                     android:text="Pakai poin"
-                    android:textAllCaps="false" />
+                    android:textAllCaps="false"
+                    app:icon="@drawable/ic3d_points"
+                    app:iconTint="@null"
+                    app:iconSize="28dp"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp" />
             </LinearLayout>
 
             <LinearLayout

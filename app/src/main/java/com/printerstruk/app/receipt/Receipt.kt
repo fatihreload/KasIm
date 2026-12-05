@@ -100,7 +100,11 @@ object ReceiptFormatter {
             twoCol("Bayar", PayMethod.label(data.method), cols).forEach { lines += PrintLine(it) }
         } else data.paid?.let { paid ->
             twoCol("Bayar", rupiah(paid), cols).forEach { lines += PrintLine(it) }
-            twoCol("Kembali", rupiah(paid - data.total), cols).forEach { lines += PrintLine(it) }
+            when {
+                paid > data.total -> twoCol("Kembalian", rupiah(paid - data.total), cols).forEach { lines += PrintLine(it) }
+                paid < data.total -> twoCol("Kurang bayar", rupiah(data.total - paid), cols).forEach { lines += PrintLine(it) }
+                else -> twoCol("Status", "Lunas", cols).forEach { lines += PrintLine(it) }
+            }
         }
         if (data.pointsEarned > 0 || data.pointsUsed > 0 || data.pointsBalance >= 0) {
             lines += sep
