@@ -2916,7 +2916,7 @@ class MainActivity : AppCompatActivity() {
             if (product == null) { allPriced = false; return@forEach }
             val units = product.sellUnits()
             val unit = units.firstOrNull { it.unitQty == item.unitQty } ?: units[0]
-            val price = if (unit.unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && item.qty >= product.wholesaleMinQty) product.wholesalePrice else unit.price
+            val price = product.discountedPrice(if (unit.unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && item.qty >= product.wholesaleMinQty) product.wholesalePrice else unit.price)
             sum += price * item.qty
         }
         return sum to allPriced
@@ -3200,7 +3200,7 @@ class MainActivity : AppCompatActivity() {
             val inCart = items.filter { it.productId == product.id && it.unitQty == unit.unitQty }.sumOf { it.qty }
             val need = pending.qty - inCart
             if (need > 0) {
-                CartOps.add(items, unit.cartName(product), unit.price, need, unit.cost, product.id, unit.unitQty)
+                CartOps.add(items, unit.cartName(product), product.discountedPrice(unit.price), need, unit.cost, product.id, unit.unitQty)
                 added++
             }
         }
@@ -3227,7 +3227,7 @@ class MainActivity : AppCompatActivity() {
             }
             val units = product.sellUnits()
             val unit = units.firstOrNull { it.unitQty == pending.unitQty } ?: units[0]
-            CartOps.add(items, unit.cartName(product), unit.price, pending.qty, unit.cost, product.id, unit.unitQty)
+            CartOps.add(items, unit.cartName(product), product.discountedPrice(unit.price), pending.qty, unit.cost, product.id, unit.unitQty)
             moved += pending
         }
         if (moved.isEmpty()) {
@@ -5689,12 +5689,14 @@ class MainActivity : AppCompatActivity() {
         val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId && it.unitQty == unitQty }
         if (index >= 0) {
             val product = products.firstOrNull { it.id == productId }
-            val tierPrice = if (product != null && unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && qty >= product.wholesaleMinQty) product.wholesalePrice else if (product != null && unitQty == 1) product.price else price
+            val baseUnitPrice = product?.sellUnits()?.firstOrNull { it.unitQty == unitQty }?.price ?: price
+            val tierPrice = if (product != null && unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && qty >= product.wholesaleMinQty) product.discountedPrice(product.wholesalePrice) else if (product != null) product.discountedPrice(baseUnitPrice) else price
             if (qty <= 0) items.removeAt(index)
             else items[index] = items[index].copy(qty = qty.coerceAtMost(CartOps.MAX_QTY), price = tierPrice)
         } else if (qty > 0) {
             val product = products.firstOrNull { it.id == productId }
-            val tierPrice = if (product != null && unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && qty >= product.wholesaleMinQty) product.wholesalePrice else if (product != null && unitQty == 1) product.price else price
+            val baseUnitPrice = product?.sellUnits()?.firstOrNull { it.unitQty == unitQty }?.price ?: price
+            val tierPrice = if (product != null && unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && qty >= product.wholesaleMinQty) product.discountedPrice(product.wholesalePrice) else if (product != null) product.discountedPrice(baseUnitPrice) else price
             CartOps.add(items, name, tierPrice, qty, cost, productId, unitQty)
         }
     }
@@ -5718,7 +5720,7 @@ class MainActivity : AppCompatActivity() {
         withStockCheck(p, current, current + qty, unit.unitQty) {
             val combined = (current + qty).coerceAtMost(CartOps.MAX_QTY)
             val tierApplies = unit.unitQty == 1 && p.wholesaleMinQty >= 2 && p.wholesalePrice > 0L && combined >= p.wholesaleMinQty
-            val finalPrice = if (tierApplies) p.wholesalePrice else unit.price
+            val finalPrice = if (tierApplies) p.discountedPrice(p.wholesalePrice) else p.discountedPrice(unit.price)
             if (existingItem != null && existingItem.price != finalPrice) {
                 items.remove(existingItem)
                 CartOps.add(items, name, finalPrice, combined, unit.cost, p.id, unit.unitQty)
@@ -5736,8 +5738,9 @@ class MainActivity : AppCompatActivity() {
         if (units.size == 1) { onChosen(units[0]); return }
         val labels = units.map { u ->
             val isi = if (u.unitQty > 1) " (isi ${u.unitQty})" else ""
-            val inCart = CartOps.qtyOf(items, u.cartName(p), u.price, p.id, u.unitQty)
-            "${u.label}$isi  •  Rp ${ReceiptFormatter.rupiah(u.price)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
+            val salePrice = p.discountedPrice(u.price)
+            val inCart = CartOps.qtyOf(items, u.cartName(p), salePrice, p.id, u.unitQty)
+            "${u.label}$isi  •  Rp ${ReceiptFormatter.rupiah(salePrice)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
         }.toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle("Jual ${p.name} dalam:")
@@ -5831,9 +5834,9 @@ class MainActivity : AppCompatActivity() {
                     }
                     name.text = p.name
                     price.text = if (p.hasMultiUnit) {
-                        p.sellUnits().joinToString("  •  ") { "${it.label} Rp ${ReceiptFormatter.rupiah(it.price)}" }
+                        p.sellUnits().joinToString("  •  ") { "${it.label} Rp ${ReceiptFormatter.rupiah(p.discountedPrice(it.price))}" }
                     } else {
-                        "Rp ${ReceiptFormatter.rupiah(p.price)}"
+                        "Rp ${ReceiptFormatter.rupiah(p.discountedPrice(p.price))}"
                     }
                     stock.text = if (p.trackStock) "Stok: $remaining satuan" else "Stok tidak dibatasi"
                     stock.visibility = View.VISIBLE
@@ -5872,10 +5875,11 @@ class MainActivity : AppCompatActivity() {
             val p = shown.getOrNull(position) ?: return@setOnItemLongClickListener false
             chooseSellUnit(p) { unit ->
                 val name = unit.cartName(p)
-                val current = CartOps.qtyOf(items, name, unit.price, p.id, unit.unitQty)
+                val salePrice = p.discountedPrice(unit.price)
+                val current = CartOps.qtyOf(items, name, salePrice, p.id, unit.unitQty)
                 askNumber("Jumlah ${unit.cartName(p)}", if (current > 0) current else 1) { qty ->
                     withStockCheck(p, current, qty, unit.unitQty) {
-                        setCartQty(name, unit.price, qty, unit.cost, p.id, unit.unitQty)
+                        setCartQty(name, salePrice, qty, unit.cost, p.id, unit.unitQty)
                         renderItems()
                         refresh()
                     }
@@ -6040,7 +6044,7 @@ class MainActivity : AppCompatActivity() {
             val prow = ItemProductRowBinding.inflate(layoutInflater, pr.productsContainer, false)
             prow.txtProductName.text = p.name
             val costInfo = if (p.hasCost) {
-                val profit = p.profitPerUnit
+                val profit = p.discountedPrice(p.price) - p.cost
                 val profitText = if (profit >= 0) "untung Rp ${ReceiptFormatter.rupiah(profit)}"
                 else "RUGI Rp ${ReceiptFormatter.rupiah(-profit)}"
                 "Modal Rp ${ReceiptFormatter.rupiah(p.cost)} • $profitText"
@@ -6051,9 +6055,10 @@ class MainActivity : AppCompatActivity() {
             val stockText = StockOps.label(p)
             val expiryText = ExpiryOps.label(p)
             val unitText = p.sellUnits().drop(1).joinToString("  •  ") {
-                "${it.label} (isi ${it.unitQty}): Rp ${ReceiptFormatter.rupiah(it.price)}"
+                "${it.label} (isi ${it.unitQty}): Rp ${ReceiptFormatter.rupiah(p.discountedPrice(it.price))}"
             }
-            prow.txtProductInfo.text = listOf(costInfo, unitText, barcodeInfo, stockText, expiryText).filter { it.isNotEmpty() }.joinToString("\n")
+            val discountInfo = if (p.discountPercent > 0) "Harga normal Rp ${ReceiptFormatter.rupiah(p.price)} • Diskon ${p.discountPercent}%" else ""
+            prow.txtProductInfo.text = listOf(costInfo, discountInfo, unitText, barcodeInfo, stockText, expiryText).filter { it.isNotEmpty() }.joinToString("\n")
             if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) {
                 val alertRed = ContextCompat.getColor(this, R.color.status_error)
                 prow.txtProductName.setTextColor(alertRed)
@@ -6061,7 +6066,9 @@ class MainActivity : AppCompatActivity() {
                 prow.txtProductPrice.setTextColor(alertRed)
                 prow.imgRowIcon.setColorFilter(alertRed)
             }
-            prow.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(p.price)}"
+            prow.txtProductPrice.text = if (p.discountPercent > 0) {
+                "Rp ${ReceiptFormatter.rupiah(p.discountedPrice(p.price))}  •  DISKON ${p.discountPercent}%"
+            } else "Rp ${ReceiptFormatter.rupiah(p.price)}"
             if (bindProductPhoto(prow.imgRowIcon, p.id, 48)) {
                 prow.imgRowIcon.setOnClickListener { showProductPhoto(p) }
             }
@@ -6107,6 +6114,25 @@ class MainActivity : AppCompatActivity() {
         formatRupiahInput(wholesalePrice)
         wholesaleBlock.addView(wholesaleMin); wholesaleBlock.addView(wholesalePrice)
         (pdb.root as? android.widget.ScrollView)?.let { scroll -> (scroll.getChildAt(0) as? LinearLayout)?.addView(wholesaleBlock) }
+        val discountBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(10), 0, dp(6)) }
+        discountBlock.addView(TextView(this).apply {
+            text = "Diskon produk (opsional)"
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        discountBlock.addView(TextView(this).apply {
+            text = "Atur persentase diskon. Harga diskon akan otomatis dipakai saat produk dijual. Isi 0 untuk menonaktifkan."
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+        })
+        val discountPercentInput = EditText(this).apply {
+            hint = "Diskon (%) — contoh 10"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            setText(existing?.discountPercent?.takeIf { it > 0 }?.toString().orEmpty())
+        }
+        discountBlock.addView(discountPercentInput)
+        (pdb.root as? android.widget.ScrollView)?.let { scroll -> (scroll.getChildAt(0) as? LinearLayout)?.addView(discountBlock) }
         if (existing != null) {
             if (existing.wholesaleMinQty >= 2) wholesaleMin.setText(existing.wholesaleMinQty.toString())
             if (existing.wholesalePrice > 0L) wholesalePrice.setText(existing.wholesalePrice.toString())
@@ -6235,6 +6261,12 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     0
                 }
+                val discountPercent = discountPercentInput.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0
+                if (discountPercent !in 0..100) {
+                    discountPercentInput.error = "Diskon harus 0 sampai 100%"
+                    discountPercentInput.requestFocus()
+                    return@setOnClickListener
+                }
 
                 if (name.isEmpty()) {
                     pdb.inputProductName.error = "Isi nama produk"
@@ -6291,7 +6323,7 @@ class MainActivity : AppCompatActivity() {
                             existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue,
                             if (packOn) packQty else 0, if (packOn) packPrice else 0L, if (packOn) packCost else 0L,
                             if (dusOn) dusQty else 0, if (dusOn) dusPrice else 0L, if (dusOn) dusCost else 0L,
-                            wholesaleQty, wholesaleUnitPrice
+                            wholesaleQty, wholesaleUnitPrice, discountPercent
                         )
                     )
                 } catch (e: Exception) {

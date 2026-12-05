@@ -26,8 +26,15 @@ data class Product(
     val dusCost: Long = 0L,
     /** Harga bertingkat per jumlah satuan (0 = tidak aktif). */
     val wholesaleMinQty: Int = 0,
-    val wholesalePrice: Long = 0L
+    val wholesalePrice: Long = 0L,
+    /** Diskon persentase permanen untuk produk ini (0 = tidak ada diskon). */
+    val discountPercent: Int = 0
 ) {
+    /** Harga setelah diskon produk, dibulatkan ke bawah ke rupiah penuh. */
+    fun discountedPrice(basePrice: Long): Long {
+        val percent = discountPercent.coerceIn(0, 100)
+        return if (percent == 0) basePrice else (((basePrice / 100L) * (100 - percent)) + ((basePrice % 100L) * (100 - percent)) / 100L).coerceAtLeast(0L)
+    }
     val hasPack: Boolean get() = packQty >= 2 && packPrice > 0L
     val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
     val hasMultiUnit: Boolean get() = hasPack || hasDus
@@ -54,12 +61,12 @@ data class Product(
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus). Mudah dibaca dan tahan terhadap koma/titik di nama produk.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, minimal_grosir, harga_grosir, diskon_persen). Mudah dibaca dan tahan terhadap koma/titik di nama produk.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v6"
+    private const val HEADER = "#printerstruk-produk v7"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -74,7 +81,8 @@ object ProductCodec {
             append(if (ExpiryOps.parse(p.expiry) != null) p.expiry else "").append('\t')
             append(p.packQty).append('\t').append(p.packPrice).append('\t').append(p.packCost).append('\t')
             append(p.dusQty).append('\t').append(p.dusPrice).append('\t').append(p.dusCost).append('\t')
-            append(p.wholesaleMinQty).append('\t').append(p.wholesalePrice).append('\n')
+            append(p.wholesaleMinQty).append('\t').append(p.wholesalePrice).append('\t')
+            append(p.discountPercent.coerceIn(0, 100)).append('\n')
         }
     }
 
@@ -99,7 +107,8 @@ object ProductCodec {
             if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
-                num(14).coerceAtMost(999_999L).toInt().takeIf { it >= 2 && num(15) > 0L } ?: 0, num(15))
+                num(14).coerceAtMost(999_999L).toInt().takeIf { it >= 2 && num(15) > 0L } ?: 0, num(15),
+                num(16).coerceIn(0L, 100L).toInt())
         }
         .toList()
 
@@ -147,7 +156,7 @@ object ProductList {
 object WholesalePricing {
     fun unitPrice(product: Product, quantity: Int): Long {
         val q = quantity.coerceAtLeast(1)
-        return if (product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && q >= product.wholesaleMinQty) product.wholesalePrice else product.price
+        return product.discountedPrice(if (product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && q >= product.wholesaleMinQty) product.wholesalePrice else product.price)
     }
 }
 

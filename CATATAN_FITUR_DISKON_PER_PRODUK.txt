@@ -1,0 +1,9 @@
+FITUR DISKON PER PRODUK
+
+- Saat produk pada daftar Produk diketuk, dialog tambah/ubah produk menampilkan bagian "Diskon produk (opsional)".
+- Pengguna dapat mengisi diskon 0 sampai 100 persen. Nilai 0 atau kolom kosong menonaktifkan diskon.
+- Persentase diskon tersimpan bersama data produk dan tetap kompatibel dengan data produk versi sebelumnya (produk lama otomatis memiliki diskon 0%).
+- Harga setelah diskon diterapkan otomatis ketika produk dimasukkan ke transaksi, dipilih melalui pencarian, dipindai barcode, atau dipindahkan dari pesanan.
+- Diskon juga berlaku untuk harga Pack/Dus dan harga grosir bertingkat.
+- Daftar Produk dan pemilih produk menampilkan harga setelah diskon serta persentase diskon.
+- Perubahan diskon tidak mengubah harga normal maupun modal produk.
