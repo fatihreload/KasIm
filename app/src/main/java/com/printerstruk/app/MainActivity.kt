@@ -58,6 +58,8 @@ import androidx.core.content.FileProvider
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -159,6 +161,7 @@ import com.printerstruk.app.sales.Traffic
 import com.printerstruk.app.sales.TrafficCalc
 import com.printerstruk.app.security.OwnerPin
 import com.printerstruk.app.security.OwnerPinManager
+import com.printerstruk.app.security.SecuritySettingsStore
 import com.printerstruk.app.security.PinCheck
 import com.printerstruk.app.security.PrefsKeyValueStore
 import com.printerstruk.app.store.StoreLogoStore
@@ -295,6 +298,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var purchaseImportStore: PurchaseImportStore
     private var pendingReceiptPhoto: File? = null
     private lateinit var ownerPin: OwnerPinManager
+    private lateinit var securitySettings: SecuritySettingsStore
+    private var appSecurityUnlocked = false
+    private var securityPromptShowing = false
     /** Penjualan yang sudah tersimpan untuk daftar barang saat ini (agar cetak ulang tidak tercatat dua kali). */
     private var currentSale: Sale? = null
     /** DP dari pesanan nanti yang dialokasikan ke transaksi aktif. */
@@ -525,6 +531,7 @@ class MainActivity : AppCompatActivity() {
         loyalty = loyaltyStore.load()
         purchaseImportStore = PurchaseImportStore(this)
         ownerPin = OwnerPinManager(PrefsKeyValueStore(this))
+        securitySettings = SecuritySettingsStore(this)
         TelegramReporter.init(this)
         TelegramReporter.onChanged = telegramListener
 
@@ -580,6 +587,22 @@ class MainActivity : AppCompatActivity() {
         TelegramReporter.onAppResumed()
         updateTelegramUi()
         if (binding.scrollHome.isVisible) refreshHome()
+        if (::securitySettings.isInitialized && (securitySettings.lockAppOnReturn || (shownPage?.let { securitySettings.isLocked(it.name) } == true)) && !appSecurityUnlocked && !securityPromptShowing) {
+            securityPromptShowing = true
+            window.decorView.post {
+                if (!isFinishing && !appSecurityUnlocked) {
+                    authenticateWithBiometricOrPin("Buka KasIm", mustComplete = true) {
+                        appSecurityUnlocked = true
+                        securityPromptShowing = false
+                    }
+                } else securityPromptShowing = false
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) appSecurityUnlocked = false
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1087,10 +1110,12 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.setOnItemSelectedListener { item ->
             if (!syncingNav) {
                 val root = rootForNav(item.itemId)
-                navForward = rootIndex(root) >= rootIndex(pageStack.firstOrNull() ?: Page.HOME)
-                pageStack.clear()
-                pageStack.add(root)
-                showPage(root)
+                requestPageAccess(root) {
+                    navForward = rootIndex(root) >= rootIndex(pageStack.firstOrNull() ?: Page.HOME)
+                    pageStack.clear()
+                    pageStack.add(root)
+                    showPage(root)
+                }
             }
             true
         }
@@ -1098,10 +1123,12 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.setOnItemReselectedListener { item ->
             val root = rootForNav(item.itemId)
             if (pageStack.size > 1) {
-                navForward = false
-                pageStack.clear()
-                pageStack.add(root)
-                showPage(root)
+                requestPageAccess(root) {
+                    navForward = false
+                    pageStack.clear()
+                    pageStack.add(root)
+                    showPage(root)
+                }
             } else if (root == Page.HOME) {
                 binding.scrollHome.smoothScrollTo(0, 0)
             } else {
@@ -1125,7 +1152,7 @@ class MainActivity : AppCompatActivity() {
         // Kartu printer di Beranda langsung membuka pengaturan Bluetooth HP.
         h.cardHomePrinter.setOnClickListener { openBluetoothSettings() }
         // Logo toko di kanan atas: ketuk untuk upload / ganti / hapus logo.
-        h.cardHomeLogo.setOnClickListener { showStoreLogoOptions() }
+        h.cardHomeLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.") { showStoreLogoOptions() } }
         h.cardHomeSales.setOnClickListener { showTrafficDialog() }
         h.tileReceipt.setOnClickListener { openPage(Page.RECEIPT) }
         h.tileProducts.setOnClickListener { openPage(Page.PRODUCTS) }
@@ -1138,19 +1165,21 @@ class MainActivity : AppCompatActivity() {
         h.tileDebts.setOnClickListener { openPage(Page.DEBTS) }
         h.tilePurchaseScan.setOnClickListener { choosePurchaseReceiptSource() }
         h.tileArchive.setOnClickListener { requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.") { showArchiveHistory() } }
-        h.tileBackup.setOnClickListener { showBackupOptions() }
+        h.tileBackup.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk membuat atau memulihkan backup.") { showBackupOptions() } }
         h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
         setupDayNightToggle()
         applyNeonHomeTiles()
         removeNightModeShadows()
         // Lainnya
         val m = binding.sectionMore
-        m.rowMoreStoreName.setOnClickListener { showStoreNameDialog() }
-        m.rowMoreStoreLogo.setOnClickListener { showStoreLogoOptions() }
+        m.rowMoreStoreName.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.") { showStoreNameDialog() } }
+        m.rowMoreStoreLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.") { showStoreLogoOptions() } }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
         m.rowMoreChrome.setOnClickListener { openPage(Page.CHROME) }
         m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
         m.rowMorePin.setOnClickListener { manageOwnerPin() }
+        m.rowMoreSecurity.setOnClickListener { showSecuritySettings() }
+        updateSecurityStatus()
         addManagementMenuRows()
         setupMoreGroupCollapse()
         m.rowContactWhatsApp.setOnClickListener {
@@ -2303,10 +2332,12 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Hapus catatan?")
             .setMessage("${item.productName} (${item.qty} barang) dihapus dari daftar barang hilang.\n\n$note")
             .setPositiveButton("Hapus") { _, _ ->
-                lostItemStore.delete(item.id)
-                runCatching { LocalBackup.autoBackup(this) }
-                toast("Catatan dihapus")
-                renderLostItemsPage()
+                requireOwnerPin("Verifikasi pemilik untuk menghapus catatan barang hilang.") {
+                    lostItemStore.delete(item.id)
+                    runCatching { LocalBackup.autoBackup(this) }
+                    toast("Catatan dihapus")
+                    renderLostItemsPage()
+                }
             }
             .setNegativeButton("Batal", null)
             .show()
@@ -5136,26 +5167,45 @@ class MainActivity : AppCompatActivity() {
 
     /** Pindah ke salah satu menu bawah (Beranda, Cek stok, Produk, Telegram, Lainnya). */
     private fun selectRoot(root: Page) {
-        if (binding.bottomNav.selectedItemId == navIdFor(root) && pageStack.size <= 1) {
-            navForward = false
-            pageStack.clear()
-            pageStack.add(root)
-            showPage(root)
-        } else {
-            binding.bottomNav.selectedItemId = navIdFor(root)
+        requestPageAccess(root) {
+            if (binding.bottomNav.selectedItemId == navIdFor(root) && pageStack.size <= 1) {
+                navForward = false
+                pageStack.clear()
+                pageStack.add(root)
+                showPage(root)
+            } else {
+                binding.bottomNav.selectedItemId = navIdFor(root)
+            }
         }
+    }
+
+    /** Meminta verifikasi bila menu dipilih sebagai menu terkunci. */
+    private fun requestPageAccess(page: Page, onGranted: () -> Unit) {
+        // Tiga halaman ini sudah memiliki verifikasi pemilik tersendiri di alur lamanya.
+        val alreadyProtected = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOYALTY
+        if (!alreadyProtected && securitySettings.isLocked(page.name)) {
+            // Pulihkan sorotan menu bawah saat halaman tujuan meminta autentikasi.
+            if (::binding.isInitialized && shownPage != null) {
+                syncingNav = true
+                binding.bottomNav.selectedItemId = navIdFor(shownPage!!)
+                syncingNav = false
+            }
+            requireOwnerPin("Menu ${pageTitle(page)} dikunci. Verifikasi dengan sidik jari atau PIN pemilik.", onGranted)
+        } else onGranted()
     }
 
     /** Membuka halaman di atas halaman sekarang (tombol kembali menuju halaman sebelumnya). */
     private fun openPage(page: Page) {
-        val index = pageStack.indexOf(page)
-        if (index >= 0) {
-            while (pageStack.size > index + 1) pageStack.removeAt(pageStack.size - 1)
-        } else {
-            pageStack.add(page)
+        requestPageAccess(page) {
+            val index = pageStack.indexOf(page)
+            if (index >= 0) {
+                while (pageStack.size > index + 1) pageStack.removeAt(pageStack.size - 1)
+            } else {
+                pageStack.add(page)
+            }
+            navForward = true
+            showPage(page)
         }
-        navForward = true
-        showPage(page)
     }
 
     /** Kembali ke halaman sebelumnya. False = sudah di Beranda (aplikasi boleh ditutup). */
@@ -5166,9 +5216,12 @@ class MainActivity : AppCompatActivity() {
             return true
         }
         if (pageStack.size > 1) {
-            pageStack.removeAt(pageStack.size - 1)
-            navForward = false
-            showPage(pageStack.last())
+            val target = pageStack[pageStack.lastIndex - 1]
+            requestPageAccess(target) {
+                pageStack.removeAt(pageStack.size - 1)
+                navForward = false
+                showPage(pageStack.last())
+            }
             return true
         }
         if (pageStack.firstOrNull() != Page.HOME) {
@@ -6360,17 +6413,19 @@ class MainActivity : AppCompatActivity() {
                     MaterialAlertDialogBuilder(this)
                         .setMessage("Hapus produk \"${existing.name}\" dari daftar?")
                         .setPositiveButton("Hapus") { _, _ ->
-                            try {
-                                productStore.delete(existing.id)
-                                productImageStore.delete(existing.id)
-                            } catch (e: Exception) {
-                                showError("Gagal menghapus produk: ${e.message}")
-                                return@setPositiveButton
+                            requireOwnerPin("Verifikasi pemilik untuk menghapus produk ${existing.name}.") {
+                                try {
+                                    productStore.delete(existing.id)
+                                    productImageStore.delete(existing.id)
+                                } catch (e: Exception) {
+                                    showError("Gagal menghapus produk: ${e.message}")
+                                    return@requireOwnerPin
+                                }
+                                products = productStore.all()
+                                renderProducts()
+                                dialog.dismiss()
+                                toast("Produk dihapus")
                             }
-                            products = productStore.all()
-                            renderProducts()
-                            dialog.dismiss()
-                            toast("Produk dihapus")
                         }
                         .setNegativeButton("Batal", null)
                         .showWithTopClose()
@@ -8847,19 +8902,53 @@ class MainActivity : AppCompatActivity() {
         if (!ownerPin.isSet) {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Buat PIN pemilik dulu")
-                .setMessage(
-                    "Menghapus atau mengubah riwayat penjualan, dan membuka Cek stok, hanya bisa dengan PIN pemilik toko, " +
-                        "tetapi PIN belum dibuat.\n\nSebaiknya PIN dibuat oleh pemilik toko sendiri."
-                )
+                .setMessage("Buat PIN pemilik terlebih dahulu. PIN ini menjadi metode cadangan jika sidik jari tidak tersedia.")
                 .setPositiveButton("Buat PIN") { _, _ -> showCreatePin(changing = false, onDone = onGranted) }
                 .setNegativeButton("Batal", null)
                 .showWithTopClose()
             return
         }
-        showPinEntry(message, {
-            logActivity("PIN pemilik dipakai", message)
+        authenticateWithBiometricOrPin(message) {
+            logActivity("Verifikasi keamanan", message)
             onGranted()
-        }, onRecovered = onGranted)
+        }
+    }
+
+    /** Fingerprint menjadi metode utama; PIN aplikasi tetap tersedia sebagai cadangan. */
+    private fun authenticateWithBiometricOrPin(message: String, mustComplete: Boolean = false, onGranted: () -> Unit) {
+        if (!securitySettings.biometricEnabled) {
+            showPinEntry(message, onGranted, onRecovered = onGranted, cancelable = !mustComplete)
+            return
+        }
+        val manager = BiometricManager.from(this)
+        val can = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        if (can != BiometricManager.BIOMETRIC_SUCCESS) {
+            showPinEntry("Fingerprint tidak tersedia pada perangkat ini.\n\n$message", onGranted, onRecovered = onGranted, cancelable = !mustComplete)
+            return
+        }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                appSecurityUnlocked = true
+                onGranted()
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                // Tombol negatif, batal, sensor bermasalah, atau lockout: selalu sediakan PIN KasIm.
+                showPinEntry("$errString\n\n$message", onGranted, onRecovered = onGranted, cancelable = !mustComplete)
+            }
+
+            override fun onAuthenticationFailed() {
+                toast("Sidik jari tidak cocok. Coba lagi atau gunakan PIN.")
+            }
+        })
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Verifikasi pemilik")
+            .setSubtitle(message)
+            .setDescription("Tempelkan sidik jari atau pilih Gunakan PIN.")
+            .setNegativeButtonText("Gunakan PIN")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .build()
+        prompt.authenticate(info)
     }
 
     /** Mencatat aktivitas penting beserta nama kasir yang tertulis di pengaturan. */
@@ -8881,7 +8970,8 @@ class MainActivity : AppCompatActivity() {
         positive: String,
         withForgot: Boolean,
         onPositive: (dialog: androidx.appcompat.app.AlertDialog) -> Unit,
-        onForgot: (() -> Unit)? = null
+        onForgot: (() -> Unit)? = null,
+        cancelable: Boolean = true
     ) {
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle(title)
@@ -8899,11 +8989,15 @@ class MainActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         })
-        pinTitleBar.addView(ImageView(this).apply {
-            setImageResource(android.R.drawable.ic_menu_close_clear_cancel); contentDescription = "Tutup"
-            setPadding(dp(10), dp(10), dp(10), dp(10)); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
-            setOnClickListener { dialog.dismiss() }
-        })
+        if (cancelable) {
+            pinTitleBar.addView(ImageView(this).apply {
+                setImageResource(android.R.drawable.ic_menu_close_clear_cancel); contentDescription = "Tutup"
+                setPadding(dp(10), dp(10), dp(10), dp(10)); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+                setOnClickListener { dialog.dismiss() }
+            })
+        }
+        dialog.setCancelable(cancelable)
+        dialog.setCanceledOnTouchOutside(cancelable)
         dialog.setCustomTitle(pinTitleBar)
         dialog.setOnShowListener {
             ButtonIcons.decorateDialog(dialog)
@@ -8940,7 +9034,7 @@ class MainActivity : AppCompatActivity() {
         pb.inputPin.requestFocus()
     }
 
-    private fun showPinEntry(message: String, onGranted: () -> Unit, onRecovered: () -> Unit) {
+    private fun showPinEntry(message: String, onGranted: () -> Unit, onRecovered: () -> Unit, cancelable: Boolean = true) {
         val pb = DialogPinBinding.inflate(layoutInflater)
         pb.txtPinMessage.text = message
         pb.layoutPin.hint = "PIN pemilik"
@@ -8969,7 +9063,8 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             },
-            onForgot = { showRecoveryEntry(onRecovered) }
+            onForgot = { showRecoveryEntry(onRecovered) },
+            cancelable = cancelable
         )
     }
 
@@ -9082,6 +9177,126 @@ class MainActivity : AppCompatActivity() {
             showPinEntry("Masukkan PIN lama untuk mengganti PIN.", onGranted = {
                 showCreatePin(changing = true) {}
             }, onRecovered = {})
+        }
+    }
+
+    private fun showSecuritySettings() {
+        if (!ownerPin.isSet) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Keamanan KasIm")
+                .setMessage("Buat PIN pemilik terlebih dahulu. PIN akan menjadi cadangan jika fingerprint gagal atau tidak tersedia.")
+                .setPositiveButton("Buat PIN") { _, _ -> showCreatePin(changing = false) { showSecuritySettingsDialog() } }
+                .setNegativeButton("Batal", null)
+                .showWithTopClose()
+            return
+        }
+        requireOwnerPin("Masukkan PIN atau gunakan fingerprint untuk mengubah pengaturan keamanan.") {
+            showSecuritySettingsDialog()
+        }
+    }
+
+    private fun showSecuritySettingsDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val note = TextView(this).apply {
+            text = "Gunakan sidik jari untuk membuka menu terkunci dan mengonfirmasi tindakan penting yang sebelumnya meminta PIN. PIN pemilik tetap tersedia sebagai cadangan."
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, 0, 0, dp(12))
+        }
+        panel.addView(note)
+        val biometricSwitch = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = "Gunakan fingerprint"
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            isChecked = securitySettings.biometricEnabled
+        }
+        panel.addView(biometricSwitch)
+        val appLockSwitch = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = "Kunci aplikasi saat dibuka kembali"
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            isChecked = securitySettings.lockAppOnReturn
+            isEnabled = securitySettings.biometricEnabled
+        }
+        panel.addView(appLockSwitch)
+        val selectedCount = securitySettings.lockedPages().size
+        val choose = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Pilih menu yang dikunci ($selectedCount)"
+            isAllCaps = false
+            setOnClickListener { showLockedMenuPicker() }
+        }
+        panel.addView(choose, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        biometricSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked) {
+                val can = BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                if (can != BiometricManager.BIOMETRIC_SUCCESS) {
+                    biometricSwitch.isChecked = false
+                    toast("Fingerprint belum tersedia. Daftarkan sidik jari di pengaturan keamanan HP.")
+                    return@setOnCheckedChangeListener
+                }
+            }
+            securitySettings.biometricEnabled = checked
+            appLockSwitch.isEnabled = checked
+            if (checked && !securitySettings.lockAppOnReturn) {
+                // Pilihan B: saat fingerprint diaktifkan, kunci aplikasi juga aktif secara default.
+                appLockSwitch.isChecked = true
+                securitySettings.lockAppOnReturn = true
+                appSecurityUnlocked = false
+            } else if (!checked) {
+                appLockSwitch.isChecked = false
+                securitySettings.lockAppOnReturn = false
+            }
+            updateSecurityStatus()
+        }
+        appLockSwitch.setOnCheckedChangeListener { _, checked ->
+            securitySettings.lockAppOnReturn = checked
+            if (checked) appSecurityUnlocked = false
+            updateSecurityStatus()
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Keamanan & Kunci Menu")
+            .setView(panel)
+            .setPositiveButton("Selesai", null)
+            .showWithTopClose()
+    }
+
+    private fun showLockedMenuPicker() {
+        // Halaman berikut sudah selalu dilindungi verifikasi pemilik oleh fitur yang ada.
+        val pages = Page.values().filter { it != Page.STOCKCHECK && it != Page.LOSTITEMS && it != Page.LOYALTY }
+        val names = pages.map { pageTitle(it) }.toTypedArray()
+        val selected = securitySettings.lockedPages().toMutableSet()
+        val checked = BooleanArray(pages.size) { pages[it].name in selected }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pilih menu yang dikunci")
+            .setMessage("Transaksi tidak dikunci secara default. Cek Stok, Barang Hilang, serta Poin & Diskon sudah memiliki perlindungan pemilik tersendiri.")
+            .setMultiChoiceItems(names, checked) { _, which, isChecked ->
+                if (isChecked) selected.add(pages[which].name) else selected.remove(pages[which].name)
+            }
+            .setPositiveButton("Simpan pilihan") { _, _ ->
+                securitySettings.setLockedPages(selected)
+                updateSecurityStatus()
+                toast("Penguncian menu disimpan.")
+            }
+            .setNeutralButton("Semua kecuali Transaksi") { _, _ ->
+                val allExceptTransaction = pages.filter { it != Page.RECEIPT }.map { it.name }.toSet()
+                securitySettings.setLockedPages(allExceptTransaction)
+                updateSecurityStatus()
+                toast("Semua menu dikunci kecuali Transaksi.")
+            }
+            .setNegativeButton("Batal", null)
+            .showWithTopClose()
+    }
+
+    private fun updateSecurityStatus() {
+        if (!::securitySettings.isInitialized) return
+        val count = securitySettings.lockedPages().size
+        binding.sectionMore.txtMoreSecurity.text = buildString {
+            append(if (securitySettings.biometricEnabled) "Fingerprint aktif" else "Fingerprint nonaktif")
+            append(" · $count menu dikunci")
+            if (securitySettings.lockAppOnReturn) append(" · kunci aplikasi aktif")
         }
     }
 
