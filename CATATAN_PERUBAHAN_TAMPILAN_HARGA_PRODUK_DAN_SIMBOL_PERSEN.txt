@@ -1,0 +1,11 @@
+Perubahan tampilan harga produk dan diskon dus
+
+1. Form diskon dus menampilkan simbol '%' di samping kolom angka. Pemilik toko cukup mengetik angka, misalnya 10, dan tampilan memperjelas bahwa nilainya adalah 10%.
+2. Daftar produk menampilkan harga dalam baris vertikal:
+   Nama produk
+   • Satuan Rp. ...
+   • Pack Rp. ... (jika diaktifkan)
+   • Dus Rp. ... (jika diaktifkan)
+   Diskon dus: ...% → harga setelah diskon (jika diskon aktif)
+3. Kolom harga di sisi kanan baris produk disembunyikan pada daftar produk agar rincian harga tidak memanjang ke samping.
+4. Harga normal satuan, pack, dan dus tetap ditampilkan; diskon tetap khusus dus.

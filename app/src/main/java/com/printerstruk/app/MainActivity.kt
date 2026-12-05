@@ -6053,11 +6053,18 @@ class MainActivity : AppCompatActivity() {
             val barcodeInfo = if (p.barcode.isEmpty()) "Tanpa barcode" else "Barcode: ${p.barcode}"
             val stockText = StockOps.label(p)
             val expiryText = ExpiryOps.label(p)
-            val unitText = p.sellUnits().drop(1).joinToString("  •  ") {
-                "${it.label} (isi ${it.unitQty}): Rp ${ReceiptFormatter.rupiah(p.priceForUnit(it.unitQty, it.price))}"
+            // Tampilkan harga sebagai daftar vertikal agar mudah dibaca, bukan satu baris memanjang.
+            val priceLines = buildList {
+                add("• Satuan Rp. ${ReceiptFormatter.rupiah(p.price)}")
+                if (p.hasPack) add("• Pack Rp. ${ReceiptFormatter.rupiah(p.packPrice)}")
+                if (p.hasDus) add("• Dus Rp. ${ReceiptFormatter.rupiah(p.dusPrice)}")
+                if (p.discountPercent > 0 && p.hasDus) {
+                    add("  Diskon dus: ${p.discountPercent}% → Rp. ${ReceiptFormatter.rupiah(p.priceForUnit(p.dusQty, p.dusPrice))}")
+                }
             }
-            val discountInfo = if (p.discountPercent > 0 && p.hasDus) "Harga dus setelah diskon ${p.discountPercent}%: Rp ${ReceiptFormatter.rupiah(p.priceForUnit(p.dusQty, p.dusPrice))}" else ""
-            prow.txtProductInfo.text = listOf(costInfo, discountInfo, unitText, barcodeInfo, stockText, expiryText).filter { it.isNotEmpty() }.joinToString("\n")
+            prow.txtProductInfo.text = (priceLines + listOf(costInfo, barcodeInfo, stockText, expiryText))
+                .filter { it.isNotEmpty() }.joinToString("\n")
+            prow.txtProductPrice.isVisible = false
             if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) {
                 val alertRed = ContextCompat.getColor(this, R.color.status_error)
                 prow.txtProductName.setTextColor(alertRed)
@@ -6116,12 +6123,22 @@ class MainActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
         })
         val discountPercentInput = EditText(this).apply {
-            hint = "Diskon dus (%) — contoh 10"
+            hint = "Diskon dus — contoh 10"
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine(true)
             setText(existing?.discountPercent?.takeIf { it > 0 }?.toString().orEmpty())
         }
-        discountBlock.addView(discountPercentInput)
+        discountBlock.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(discountPercentInput, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = "%"
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(12), 0, dp(8), 0)
+            }, LinearLayout.LayoutParams(-2, dp(48)))
+        })
         (pdb.root as? android.widget.ScrollView)?.let { scroll -> (scroll.getChildAt(0) as? LinearLayout)?.addView(discountBlock) }
         if (existing != null) {
             pdb.inputProductName.setText(existing.name)
