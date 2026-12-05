@@ -1,0 +1,13 @@
+Perubahan ikon 3D pada menu Transaksi:
+- Metode bayar (Tunai, Transfer, QRIS) kini berupa kotak pilihan berikon 3D di atas tulisan.
+  Kotak yang dipilih diberi garis tepi dan latar biru (terang & gelap ikut tema).
+  Tetap memakai RadioGroup/RadioButton yang sama (id groupPayMethod, radioPayCash,
+  radioPayTransfer, radioPayQris), jadi logika di MainActivity tidak berubah.
+- Kartu "Info toko di struk" diberi ikon 3D toko (more3d_store).
+- Kartu "Penutup & tambahan" diberi ikon 3D struk berhati (receipt3d_closing).
+- Ikon baru:  res/drawable-nodpi/pay3d_transfer.png   (gedung bank + panah transfer)
+              res/drawable-nodpi/receipt3d_closing.png (struk + hati + bintang)
+  Ikon Tunai (btn3d_money) dan QRIS (btn3d_qr) memakai ikon 3D yang sudah ada.
+- File baru lain: drawable/bg_pay_option.xml (latar kotak pilihan),
+  drawable/ic_pay_cash.xml, ic_pay_transfer.xml, ic_pay_qris.xml (ikon berukuran tetap 40dp).
+- Hanya layout/section_receipt.xml yang diubah; tidak ada perubahan Kotlin.
