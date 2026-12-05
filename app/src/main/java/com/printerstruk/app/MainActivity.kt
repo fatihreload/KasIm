@@ -1154,7 +1154,7 @@ class MainActivity : AppCompatActivity() {
         // Kartu printer di Beranda langsung membuka pengaturan Bluetooth HP.
         h.cardHomePrinter.setOnClickListener { openBluetoothSettings() }
         // Logo toko di kanan atas: ketuk untuk upload / ganti / hapus logo.
-        h.cardHomeLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.") { showStoreLogoOptions() } }
+        h.cardHomeLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.", "store_profile") { showStoreLogoOptions() } }
         h.cardHomeSales.setOnClickListener { showTrafficDialog() }
         h.tileReceipt.setOnClickListener { openPage(Page.RECEIPT) }
         h.tileProducts.setOnClickListener { openPage(Page.PRODUCTS) }
@@ -1166,16 +1166,16 @@ class MainActivity : AppCompatActivity() {
         h.tileReport.setOnClickListener { openPage(Page.REPORT) }
         h.tileDebts.setOnClickListener { openPage(Page.DEBTS) }
         h.tilePurchaseScan.setOnClickListener { choosePurchaseReceiptSource() }
-        h.tileArchive.setOnClickListener { requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.") { showArchiveHistory() } }
-        h.tileBackup.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk membuat atau memulihkan backup.") { showBackupOptions() } }
+        h.tileArchive.setOnClickListener { requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.", "archive") { showArchiveHistory() } }
+        h.tileBackup.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk membuat atau memulihkan backup.", "backup") { showBackupOptions() } }
         h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
         setupDayNightToggle()
         applyNeonHomeTiles()
         removeNightModeShadows()
         // Lainnya
         val m = binding.sectionMore
-        m.rowMoreStoreName.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.") { showStoreNameDialog() } }
-        m.rowMoreStoreLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.") { showStoreLogoOptions() } }
+        m.rowMoreStoreName.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.", "store_profile") { showStoreNameDialog() } }
+        m.rowMoreStoreLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.", "store_profile") { showStoreLogoOptions() } }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
         m.rowMoreChrome.setOnClickListener { openPage(Page.CHROME) }
         m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
@@ -1398,11 +1398,11 @@ class MainActivity : AppCompatActivity() {
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
             managementRow(column, "Poin & diskon", "Atur poin pelanggan dan pilihan diskon (PIN pemilik)", "🎁") {
-                requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.") { openPage(Page.LOYALTY) }
+                requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.", "loyalty") { openPage(Page.LOYALTY) }
             }
             managementRow(column, "Modal kas harian", "Catat uang recehan untuk kembalian & cek uang di laci", "💵") { openPage(Page.CASH) }
             managementRow(column, "Catatan aktivitas", "Siapa & kapan hapus transaksi, ubah modal/poin, pakai PIN pemilik", "🕵️") {
-                requireOwnerPin("Catatan aktivitas hanya boleh dilihat pemilik toko.") { showActivityLog() }
+                requireOwnerPin("Catatan aktivitas hanya boleh dilihat pemilik toko.", "activity_log") { showActivityLog() }
             }
             managementRow(column, "Retur barang", "Catat barang reject yang diambil sales & status tukar", "↩️") { openPage(Page.RETURNS) }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
@@ -1877,7 +1877,7 @@ class MainActivity : AppCompatActivity() {
     private fun openStockCheckPage() {
         if (stockCheckUnlocked) { renderStockCheckPage(); return }   // kembali dari daftar barang hilang
         renderStockCheckLocked()
-        requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.") {
+        requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.", "stockcheck") {
             stockCheckUnlocked = true
             renderStockCheckPage()
         }
@@ -1897,7 +1897,7 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
             ButtonIcons.setIcon(this, R.drawable.btn3d_lock, 22, 8)
             setOnClickListener {
-                requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.") {
+                requireOwnerPin("Masukkan PIN pemilik toko untuk membuka Cek stok.", "stockcheck") {
                     stockCheckUnlocked = true
                     renderStockCheckPage()
                 }
@@ -2226,7 +2226,7 @@ class MainActivity : AppCompatActivity() {
         // Dibuka langsung tanpa lewat Cek stok (mis. aplikasi dibuka ulang): minta PIN dulu.
         val box = binding.sectionStockCheck.root as LinearLayout
         box.removeAllViews()
-        requireOwnerPin("Masukkan PIN pemilik toko untuk membuka daftar barang hilang.") {
+        requireOwnerPin("Masukkan PIN pemilik toko untuk membuka daftar barang hilang.", "lostitems") {
             stockCheckUnlocked = true
             renderLostItemsPage()
         }
@@ -2334,7 +2334,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Hapus catatan?")
             .setMessage("${item.productName} (${item.qty} barang) dihapus dari daftar barang hilang.\n\n$note")
             .setPositiveButton("Hapus") { _, _ ->
-                requireOwnerPin("Verifikasi pemilik untuk menghapus catatan barang hilang.") {
+                requireOwnerPin("Verifikasi pemilik untuk menghapus catatan barang hilang.", "delete_records") {
                     lostItemStore.delete(item.id)
                     runCatching { LocalBackup.autoBackup(this) }
                     toast("Catatan dihapus")
@@ -3516,7 +3516,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (day.note.isNotBlank()) openCard.addView(TextView(this).apply { text = "Catatan: ${day.note}"; textSize = 12f; setTextColor(soft) })
             openCard.addView(pendingButton("Ubah modal (PIN pemilik)", false) {
-                requireOwnerPin("Mengubah modal kas hanya boleh dengan PIN pemilik toko.") { showCashFloatDialog() }
+                requireOwnerPin("Mengubah modal kas hanya boleh dengan PIN pemilik toko.", "cash_float") { showCashFloatDialog() }
             }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
         }
 
@@ -3688,7 +3688,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (loyalty.allowManualDiscount) {
             labels += "Diskon manual (PIN pemilik)"
-            actions += { requireOwnerPin("Diskon manual hanya boleh dengan PIN pemilik toko.") { showManualDiscount() } }
+            actions += { requireOwnerPin("Diskon manual hanya boleh dengan PIN pemilik toko.", "manual_discount") { showManualDiscount() } }
         }
         if (labels.size == 1) {
             toast("Belum ada pilihan diskon. Pemilik toko bisa menambahkannya di Lainnya → Poin & diskon.")
@@ -4223,7 +4223,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Hapus catatan retur?")
             .setMessage("${item.productName} (${item.qty} barang) akan dihapus dari daftar retur.\n\n$note")
             .setPositiveButton("Hapus") { _, _ ->
-                requireOwnerPin("Masukkan PIN pemilik toko untuk menghapus catatan retur.") {
+                requireOwnerPin("Masukkan PIN pemilik toko untuk menghapus catatan retur.", "delete_records") {
                     returnItemStore.delete(item.id)
                     runCatching { LocalBackup.autoBackup(this) }
                     toast("Catatan retur dihapus")
@@ -5146,7 +5146,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCashierManagement() {
-        requireOwnerPin("Masukkan PIN pemilik untuk membuka manajemen kasir.") {
+        requireOwnerPin("Masukkan PIN pemilik untuk membuka manajemen kasir.", "cashier_mgmt") {
             val input = EditText(this).apply { hint = "Nama kasir/pemilik"; setText(prefs.cashier); inputType = InputType.TYPE_CLASS_TEXT }
             MaterialAlertDialogBuilder(this).setTitle("Manajemen kasir")
                 .setMessage("Mode akun tunggal aktif. Akses pengaturan penting tetap dilindungi PIN pemilik.")
@@ -6197,10 +6197,11 @@ class MainActivity : AppCompatActivity() {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 weightSum = 2f
+                isBaselineAligned = false
             }
             pair.forEachIndexed { index, p ->
                 val card = buildProductCard(p, pr.productsContainer)
-                line.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                line.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     topMargin = dp(8)
                     if (index == 0) marginEnd = dp(4) else marginStart = dp(4)
                 })
@@ -6488,7 +6489,7 @@ class MainActivity : AppCompatActivity() {
                     MaterialAlertDialogBuilder(this)
                         .setMessage("Hapus produk \"${existing.name}\" dari daftar?")
                         .setPositiveButton("Hapus") { _, _ ->
-                            requireOwnerPin("Verifikasi pemilik untuk menghapus produk ${existing.name}.") {
+                            requireOwnerPin("Verifikasi pemilik untuk menghapus produk ${existing.name}.", "delete_product") {
                                 try {
                                     productStore.delete(existing.id)
                                     productImageStore.delete(existing.id)
@@ -7333,7 +7334,7 @@ class MainActivity : AppCompatActivity() {
                             .setMessage("Catatan ${debt.customerName} sebesar ${money(debt.principal)} beserta riwayat pembayarannya akan dihapus. Tindakan ini tidak bisa dibatalkan dan memerlukan PIN pemilik.")
                             .setNegativeButton("Batal", null)
                             .setPositiveButton("Lanjut dengan PIN") { _, _ ->
-                                requireOwnerPin("Masukkan PIN pemilik untuk menghapus catatan hutang yang sudah lunas.") {
+                                requireOwnerPin("Masukkan PIN pemilik untuk menghapus catatan hutang yang sudah lunas.", "delete_records") {
                                     val deleted = runCatching { debtStore.deletePaid(debt.id) }.getOrDefault(false)
                                     if (deleted) { reportDebtTelegram("🗑️ CATATAN HUTANG DIHAPUS", debt, "Catatan hutang lunas dihapus setelah verifikasi PIN pemilik."); refreshDebts(); toast("Catatan hutang lunas berhasil dihapus") }
                                     else toast("Catatan tidak dapat dihapus. Pastikan statusnya sudah lunas.")
@@ -7709,7 +7710,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 if (existing != null && !customerEditPinGranted) {
-                    requireOwnerPin("Masukkan PIN pemilik untuk mengubah data pelanggan.") {
+                    requireOwnerPin("Masukkan PIN pemilik untuk mengubah data pelanggan.", "customer_data") {
                         customerEditPinGranted = true
                         dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
                         customerEditPinGranted = false
@@ -7757,7 +7758,7 @@ class MainActivity : AppCompatActivity() {
                                 "Riwayat belanjanya tetap tersimpan di Riwayat Penjualan."
                         )
                         .setPositiveButton("Lanjut dengan PIN") { _, _ ->
-                            requireOwnerPin("Masukkan PIN pemilik untuk menghapus data pelanggan.") {
+                            requireOwnerPin("Masukkan PIN pemilik untuk menghapus data pelanggan.", "customer_data") {
                                 try {
                                     customerStore.delete(existing.id)
                                     reportCustomerTelegram("🗑️ DATA PELANGGAN DIHAPUS", existing, "Data pelanggan dihapus setelah verifikasi PIN pemilik.")
@@ -8415,7 +8416,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(16), dp(4), dp(16), dp(12))
             val ownerButtons = mutableListOf<View>()
             if (hasManual) ownerButtons += actionButton("Ubah modal") {
-                requireOwnerPin("Masukkan PIN pemilik untuk mengubah modal penjualan.") { showEditManualCost(sale) }
+                requireOwnerPin("Masukkan PIN pemilik untuk mengubah modal penjualan.", "edit_cost") { showEditManualCost(sale) }
             }
             ownerButtons += actionButton("Hapus") { confirmDeleteSales(listOf(sale), "Transaksi No. ${sale.receiptNo}") }
             addView(rowOf(*ownerButtons.toTypedArray()))
@@ -8535,7 +8536,7 @@ class MainActivity : AppCompatActivity() {
                     "Stok produk yang terkait akan otomatis dikembalikan. Data yang sudah dihapus tidak bisa dikembalikan."
             )
             .setPositiveButton("Hapus") { _, _ ->
-                requireOwnerPin("Masukkan PIN pemilik untuk menghapus riwayat.") {
+                requireOwnerPin("Masukkan PIN pemilik untuk menghapus riwayat.", "delete_history") {
                     deleteSales(sales, what)
                 }
             }
@@ -8663,7 +8664,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupTelegram() {
         val h = binding.sectionTelegram
         h.btnTelegramSettings.setOnClickListener {
-            requireOwnerPin("Masukkan PIN pemilik untuk membuka pengaturan Telegram.") { showTelegramSettings() }
+            requireOwnerPin("Masukkan PIN pemilik untuk membuka pengaturan Telegram.", "telegram_settings") { showTelegramSettings() }
         }
         h.toggleTelegramMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked || updatingTelegramUi) return@addOnButtonCheckedListener
@@ -8921,7 +8922,7 @@ class MainActivity : AppCompatActivity() {
                     "Jika pembeli menambah barang: tekan \"Transaksi baru\", lalu masukkan barang tambahannya saja."
             )
             .setPositiveButton("Ubah dengan PIN") { _, _ ->
-                requireOwnerPin("Masukkan PIN pemilik untuk mengubah transaksi No. ${sale.receiptNo}.") { proceed() }
+                requireOwnerPin("Masukkan PIN pemilik untuk mengubah transaksi No. ${sale.receiptNo}.", "edit_sale") { proceed() }
             }
             .setNegativeButton("Batal", null)
             .showWithTopClose()
@@ -8970,6 +8971,14 @@ class MainActivity : AppCompatActivity() {
         getButton(DialogInterface.BUTTON_NEGATIVE)?.visibility = View.GONE
         ButtonIcons.decorateDialog(this)
         return this
+    }
+
+    /**
+     * Sama seperti [requireOwnerPin] di bawah, tetapi hanya meminta PIN bila fitur [featureKey]
+     * dikunci di Keamanan & Kunci Menu. Bila kuncinya dimatikan pemilik, langsung dijalankan.
+     */
+    private fun requireOwnerPin(message: String, featureKey: String, onGranted: () -> Unit) {
+        if (securitySettings.isFeatureLocked(featureKey)) requireOwnerPin(message, onGranted) else onGranted()
     }
 
     /** Menjalankan [onGranted] hanya setelah PIN pemilik benar. Jika PIN belum ada, minta dibuat dulu. */
@@ -9297,7 +9306,7 @@ class MainActivity : AppCompatActivity() {
             isEnabled = securitySettings.biometricEnabled
         }
         panel.addView(appLockSwitch)
-        val selectedCount = securitySettings.lockedPages().size
+        val selectedCount = lockedItemCount()
         val choose = com.google.android.material.button.MaterialButton(this).apply {
             text = "Pilih menu yang dikunci ($selectedCount)"
             isAllCaps = false
@@ -9338,36 +9347,127 @@ class MainActivity : AppCompatActivity() {
             .showWithTopClose()
     }
 
+    /** Menu yang punya verifikasi PIN bawaan (kunci: nama fitur, judul). Terkunci kecuali dimatikan pemilik. */
+    private val lockMenuFeatures = listOf(
+        "stockcheck" to "Cek Stok Toko",
+        "lostitems" to "Barang Hilang",
+        "loyalty" to "Poin & Diskon",
+        "activity_log" to "Catatan Aktivitas",
+        "telegram_settings" to "Pengaturan Telegram",
+        "cashier_mgmt" to "Manajemen Kasir",
+        "archive" to "Arsip & hapus riwayat",
+        "backup" to "Backup & pulihkan data"
+    )
+
+    /** Tindakan penting yang meminta PIN/fingerprint. Terkunci kecuali dimatikan pemilik. */
+    private val lockActionFeatures = listOf(
+        "store_profile" to "Ubah nama & logo toko",
+        "cash_float" to "Ubah modal kas",
+        "manual_discount" to "Diskon manual saat transaksi",
+        "delete_product" to "Hapus produk",
+        "customer_data" to "Ubah / hapus data pelanggan",
+        "delete_records" to "Hapus catatan hutang lunas, retur & barang hilang",
+        "edit_cost" to "Ubah modal penjualan",
+        "delete_history" to "Hapus riwayat penjualan",
+        "edit_sale" to "Ubah transaksi yang sudah tersimpan"
+    )
+
+    /** Halaman yang pengunciannya diatur lewat daftar halaman (bukan PIN bawaan). */
+    private fun lockablePages(): List<Page> =
+        Page.values().filter { it != Page.STOCKCHECK && it != Page.LOSTITEMS && it != Page.LOYALTY }
+
+    /** Jumlah menu/tindakan yang sedang terkunci. */
+    private fun lockedItemCount(): Int {
+        val pages = securitySettings.lockedPages().count { name -> lockablePages().any { it.name == name } }
+        val features = (lockMenuFeatures + lockActionFeatures).count { securitySettings.isFeatureLocked(it.first) }
+        return pages + features
+    }
+
+    private class LockChoice(val box: CheckBox, val isPage: Boolean, val id: String)
+
     private fun showLockedMenuPicker() {
-        // Halaman berikut sudah selalu dilindungi verifikasi pemilik oleh fitur yang ada.
-        val pages = Page.values().filter { it != Page.STOCKCHECK && it != Page.LOSTITEMS && it != Page.LOYALTY }
-        val names = pages.map { pageTitle(it) }.toTypedArray()
-        val selected = securitySettings.lockedPages().toMutableSet()
-        val checked = BooleanArray(pages.size) { pages[it].name in selected }
+        val pages = lockablePages()
+        val lockedPages = securitySettings.lockedPages()
+        val choices = mutableListOf<LockChoice>()
+        val primary = ContextCompat.getColor(this, R.color.text_primary)
+        val secondary = ContextCompat.getColor(this, R.color.text_secondary)
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(8))
+        }
+        fun note(text: String) = panel.addView(TextView(this).apply {
+            this.text = text
+            textSize = 13f
+            setTextColor(secondary)
+            setPadding(0, 0, 0, dp(6))
+        })
+        fun header(text: String) = panel.addView(TextView(this).apply {
+            this.text = text
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.brand))
+            setPadding(0, dp(14), 0, dp(2))
+        })
+        fun row(title: String, isPage: Boolean, id: String, locked: Boolean) {
+            val cb = com.google.android.material.checkbox.MaterialCheckBox(this).apply {
+                text = title
+                textSize = 15f
+                setTextColor(primary)
+                isChecked = locked
+            }
+            choices += LockChoice(cb, isPage, id)
+            panel.addView(cb, LinearLayout.LayoutParams(-1, -2))
+        }
+
+        note("Centang menu atau tindakan yang ingin dikunci (minta fingerprint/PIN). Yang tidak dicentang bisa dibuka langsung tanpa PIN.")
+
+        // Pilihan cepat
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun preset(label: String, rule: (LockChoice) -> Boolean) {
+            presets.addView(com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = label
+                isAllCaps = false
+                textSize = 12f
+                maxLines = 2
+                insetTop = 0; insetBottom = 0
+                setPadding(dp(4), 0, dp(4), 0)
+                setOnClickListener { choices.forEach { it.box.isChecked = rule(it) } }
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
+        }
+        val recommendedLocked = setOf(
+            "loyalty", "activity_log", "telegram_settings", "cashier_mgmt", "archive", "backup"
+        ) + lockActionFeatures.map { it.first }
+        preset("Kunci semua") { !(it.isPage && it.id == Page.RECEIPT.name) }
+        preset("Rekomendasi") { !it.isPage && it.id in recommendedLocked }
+        preset("Tanpa kunci") { false }
+        panel.addView(presets, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        note("Rekomendasi: halaman dibuka bebas, PIN hanya untuk pengaturan penting dan tindakan hapus/ubah data.")
+
+        header("Halaman / menu")
+        pages.forEach { row(pageTitle(it), true, it.name, it.name in lockedPages) }
+        header("Menu dengan PIN pemilik")
+        lockMenuFeatures.forEach { (key, title) -> row(title, false, key, securitySettings.isFeatureLocked(key)) }
+        header("Tindakan penting")
+        lockActionFeatures.forEach { (key, title) -> row(title, false, key, securitySettings.isFeatureLocked(key)) }
+
         MaterialAlertDialogBuilder(this)
             .setTitle("Pilih menu yang dikunci")
-            .setMessage("Transaksi tidak dikunci secara default. Cek Stok, Barang Hilang, serta Poin & Diskon sudah memiliki perlindungan pemilik tersendiri.")
-            .setMultiChoiceItems(names, checked) { _, which, isChecked ->
-                if (isChecked) selected.add(pages[which].name) else selected.remove(pages[which].name)
-            }
+            .setView(ScrollView(this).apply { addView(panel) })
             .setPositiveButton("Simpan pilihan") { _, _ ->
-                securitySettings.setLockedPages(selected)
+                securitySettings.setLockedPages(choices.filter { it.isPage && it.box.isChecked }.map { it.id }.toSet())
+                securitySettings.setUnlockedFeatures(choices.filter { !it.isPage && !it.box.isChecked }.map { it.id }.toSet())
                 updateSecurityStatus()
-                toast("Penguncian menu disimpan.")
+                toast("Pilihan kunci menu disimpan.")
             }
-            .setNeutralButton("Semua kecuali Transaksi") { _, _ ->
-                val allExceptTransaction = pages.filter { it != Page.RECEIPT }.map { it.name }.toSet()
-                securitySettings.setLockedPages(allExceptTransaction)
-                updateSecurityStatus()
-                toast("Semua menu dikunci kecuali Transaksi.")
-            }
-            .setNegativeButton("Batal", null)
             .showWithTopClose()
     }
 
     private fun updateSecurityStatus() {
         if (!::securitySettings.isInitialized) return
-        val count = securitySettings.lockedPages().size
+        val count = lockedItemCount()
         binding.sectionMore.txtMoreSecurity.text = buildString {
             append(if (securitySettings.biometricEnabled) "Fingerprint aktif" else "Fingerprint nonaktif")
             append(" · $count menu dikunci")

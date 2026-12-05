@@ -21,4 +21,16 @@ class SecuritySettingsStore(context: Context) {
     }
 
     fun isLocked(pageName: String): Boolean = pageName in lockedPages()
+
+    /**
+     * Fitur yang punya verifikasi PIN bawaan (Cek stok, hapus produk, Telegram, dll.).
+     * Secara bawaan semuanya terkunci; yang disimpan di sini hanya yang sengaja dibuka kuncinya oleh pemilik.
+     */
+    fun unlockedFeatures(): Set<String> = sp.getStringSet("unlocked_features", emptySet())?.toSet() ?: emptySet()
+
+    fun setUnlockedFeatures(keys: Set<String>) {
+        sp.edit().putStringSet("unlocked_features", keys.toSet()).apply()
+    }
+
+    fun isFeatureLocked(key: String): Boolean = key !in unlockedFeatures()
 }
