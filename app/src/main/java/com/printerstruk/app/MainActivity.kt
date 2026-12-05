@@ -1465,6 +1465,7 @@ class MainActivity : AppCompatActivity() {
         val supplier = field("Nama sales / distributor")
         val ref = field("Nomor faktur / nota (opsional)")
         val amount = field("Total hutang (Rp)", true)
+        formatRupiahInput(amount)
         val due = field("Jatuh tempo (YYYY-MM-DD)")
         val note = field("Catatan (opsional)")
         MaterialAlertDialogBuilder(this).setTitle("Tambah hutang supplier").setView(box)
@@ -1496,6 +1497,7 @@ class MainActivity : AppCompatActivity() {
             dialog.setOnShowListener {
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                     val input = EditText(this).apply { hint = "Nominal pembayaran"; inputType = InputType.TYPE_CLASS_NUMBER }
+                    formatRupiahInput(input)
                     MaterialAlertDialogBuilder(this).setTitle("Bayar hutang supplier").setView(input)
                         .setPositiveButton("Simpan") { _, _ ->
                             val amount = parseNumber(input.text?.toString()) ?: 0L
@@ -1661,6 +1663,7 @@ class MainActivity : AppCompatActivity() {
             val qty = EditText(this).apply { hint = "Jumlah"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(qtyValue); textSize = 13f }
             val total = EditText(this).apply { hint = "Total beli (Rp)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(totalValue); textSize = 13f }
             val sell = EditText(this).apply { hint = "Harga jual/unit jika produk baru"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(sellValue); textSize = 13f }
+            formatRupiahInput(total); formatRupiahInput(sell)
             col.addView(name, LinearLayout.LayoutParams(-1, d(44)))
             val numbers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             numbers.addView(qty, LinearLayout.LayoutParams(0, d(48), 0.75f).apply { marginEnd = d(5) })
@@ -2549,6 +2552,7 @@ class MainActivity : AppCompatActivity() {
             hint = "Nominal DP (Rp)"
             inputType = InputType.TYPE_CLASS_NUMBER
         }
+        formatRupiahInput(input)
         MaterialAlertDialogBuilder(this).setTitle("Catat uang muka pelanggan")
             .setMessage("Pembayaran DP dicatat pada pesanan ini. Perkiraan total dihitung dari harga produk yang sudah cocok.")
             .setView(input).setPositiveButton("Simpan", null).setNegativeButton("Batal", null)
@@ -2992,9 +2996,23 @@ class MainActivity : AppCompatActivity() {
                 refreshPendingIfShown()
             }
         }
+        // Menu tindakan dibuat sebagai tombol agar setiap pilihan memiliki ikon 3D berwarna.
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(10))
+        }
+        labels.forEachIndexed { i, label ->
+            val actionButton = pendingButton(label, false) { actions[i]() }
+            actionButton.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            actionButton.minHeight = dp(52)
+            menu.addView(actionButton, LinearLayout.LayoutParams(-1, wrap).apply {
+                if (i > 0) topMargin = dp(5)
+            })
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(item.name)
-            .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
+            .setView(menu)
+            .setNegativeButton("Tutup", null)
             .showWithTopClose()
     }
 
@@ -4616,6 +4634,7 @@ class MainActivity : AppCompatActivity() {
         val category = EditText(this).apply { hint = "Kategori (contoh: Listrik)" }
         val note = EditText(this).apply { hint = "Keterangan (opsional)" }
         val amount = EditText(this).apply { hint = "Nominal pengeluaran"; inputType = InputType.TYPE_CLASS_NUMBER }
+        formatRupiahInput(amount)
         box.addView(category); box.addView(note); box.addView(amount)
         MaterialAlertDialogBuilder(this).setTitle("Tambah pengeluaran").setView(box)
             .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).showWithTopClose().also { dialog ->
@@ -6041,6 +6060,7 @@ class MainActivity : AppCompatActivity() {
         wholesaleBlock.addView(TextView(this).apply { text = "Harga grosir bertingkat (opsional)"; textSize = 14f; setTypeface(typeface, Typeface.BOLD) })
         val wholesaleMin = EditText(this).apply { hint = "Minimal jumlah satuan (contoh 5)"; inputType = InputType.TYPE_CLASS_NUMBER; setSingleLine(true) }
         val wholesalePrice = EditText(this).apply { hint = "Harga per satuan saat mencapai minimal"; inputType = InputType.TYPE_CLASS_NUMBER; setSingleLine(true) }
+        formatRupiahInput(wholesalePrice)
         wholesaleBlock.addView(wholesaleMin); wholesaleBlock.addView(wholesalePrice)
         (pdb.root as? android.widget.ScrollView)?.let { scroll -> (scroll.getChildAt(0) as? LinearLayout)?.addView(wholesaleBlock) }
         if (existing != null) {
@@ -6402,7 +6422,7 @@ class MainActivity : AppCompatActivity() {
     private fun money(value: Long): String = "Rp ${ReceiptFormatter.rupiah(value)}"
 
     /** Menampilkan nominal langsung dalam format Rupiah, misalnya Rp 100.000. */
-    private fun formatRupiahInput(editText: EditText, prefix: String = "Rp ") {
+    private fun formatRupiahInput(editText: EditText, prefix: String = "Rp. ") {
         var changing = false
         editText.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit

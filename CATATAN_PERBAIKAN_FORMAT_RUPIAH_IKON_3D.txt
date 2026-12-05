@@ -1,0 +1,13 @@
+PERBAIKAN: FORMAT NOMINAL RUPIAH DAN IKON 3D PESANAN NANTI
+
+1. Kolom nominal uang yang menggunakan pemformatan input kini menampilkan awalan "Rp. " dan pemisah ribuan otomatis, contoh: Rp. 100.000.
+2. Pemformatan diterapkan pada input DP pesanan, hutang supplier dan cicilan, pembelian hasil scan struk, pengeluaran, harga grosir, serta input nominal lain yang sebelumnya sudah memakai helper format Rupiah.
+3. Menu tindakan barang pada halaman Pesanan Nanti diubah menjadi tombol dengan ikon 3D berwarna:
+   - Tandai cocok / batalkan centang: ikon centang.
+   - Pilih produk toko: ikon kotak produk.
+   - Ubah jumlah: ikon edit.
+   - Hapus dari pesanan: ikon tempat sampah.
+   - Tutup: ikon tutup.
+4. Ikon tombol DP, WhatsApp, tambah barang, dan hapus pesanan tetap menggunakan ikon 3D sesuai fungsi.
+
+Catatan build: kompilasi APK belum dapat diverifikasi di lingkungan ini karena Gradle Wrapper memerlukan unduhan Gradle dari internet.

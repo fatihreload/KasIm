@@ -44,7 +44,9 @@ object ButtonIcons {
             t.contains("simpan") -> R.drawable.btn3d_save
             t.contains("download") -> R.drawable.btn3d_download
             t.contains("upload") || t.contains("restore") || t.contains("pulihkan") -> R.drawable.btn3d_upload
+            t.contains("tandai cocok") || t.contains("batalkan centang") -> R.drawable.btn3d_check
             t.contains("scan") -> R.drawable.btn3d_scan
+            t.contains("pilih produk") -> R.drawable.btn3d_box
             t.contains("pelanggan") -> R.drawable.btn3d_user_add
             t.contains("daftarkan") -> R.drawable.btn3d_box_add
             t.contains("tambah") || t.contains("mulai") -> R.drawable.btn3d_plus
