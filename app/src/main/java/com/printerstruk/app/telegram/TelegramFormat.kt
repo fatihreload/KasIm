@@ -79,11 +79,18 @@ object TelegramFormat {
         sb.append("\n<b>Total: ").append(rp(sale.total)).append("</b> (").append(sale.qty).append(" barang)")
         if (!PayMethod.isCash(sale.method)) sb.append("\nBayar lewat: ").append(PayMethod.label(sale.method))
         sale.paid?.let { paid ->
-            sb.append("\nBayar: ").append(rp(paid))
-            when {
-                paid > sale.total -> sb.append(" · Kembalian: ").append(rp(paid - sale.total))
-                paid < sale.total -> sb.append(" · Kurang bayar: ").append(rp(sale.total - paid))
-                else -> sb.append(" · Status: Lunas")
+            if (sale.prepaid > 0L) {
+                // DP sudah diterima sebelum transaksi akhir; tampilkan sebagai bagian pembayaran,
+                // bukan sebagai selisih/kembalian negatif.
+                sb.append("\nBayar: ").append(rp(paid))
+                    .append(" + DP Awal: ").append(rp(sale.prepaid))
+            } else {
+                val change = paid - sale.total
+                when {
+                    change > 0L -> sb.append("\nBayar: ").append(rp(paid)).append(" · Kembali: ").append(rp(change))
+                    change < 0L -> sb.append("\nBayar: ").append(rp(paid)).append(" · Kurang bayar: ").append(rp(-change))
+                    else -> sb.append("\nBayar: ").append(rp(paid)).append(" · Lunas")
+                }
             }
         }
         if (showProfit) {
