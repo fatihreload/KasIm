@@ -27,11 +27,12 @@ data class Product(
     /** Harga bertingkat per jumlah satuan (0 = tidak aktif). */
     val wholesaleMinQty: Int = 0,
     val wholesalePrice: Long = 0L,
-    /** Diskon persentase permanen untuk produk ini (0 = tidak ada diskon). */
+    /** Persentase diskon khusus harga dus (0 = tidak ada diskon); harga satuan/pack tidak terpengaruh. */
     val discountPercent: Int = 0
 ) {
-    /** Harga setelah diskon produk, dibulatkan ke bawah ke rupiah penuh. */
-    fun discountedPrice(basePrice: Long): Long {
+    /** Diskon hanya berlaku untuk harga dus; satuan dan pack selalu memakai harga normal. */
+    fun priceForUnit(unitQty: Int, basePrice: Long): Long {
+        if (!hasDus || unitQty != dusQty) return basePrice
         val percent = discountPercent.coerceIn(0, 100)
         return if (percent == 0) basePrice else (((basePrice / 100L) * (100 - percent)) + ((basePrice % 100L) * (100 - percent)) / 100L).coerceAtLeast(0L)
     }
@@ -61,7 +62,7 @@ data class Product(
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, minimal_grosir, harga_grosir, diskon_persen). Mudah dibaca dan tahan terhadap koma/titik di nama produk.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
@@ -81,7 +82,8 @@ object ProductCodec {
             append(if (ExpiryOps.parse(p.expiry) != null) p.expiry else "").append('\t')
             append(p.packQty).append('\t').append(p.packPrice).append('\t').append(p.packCost).append('\t')
             append(p.dusQty).append('\t').append(p.dusPrice).append('\t').append(p.dusCost).append('\t')
-            append(p.wholesaleMinQty).append('\t').append(p.wholesalePrice).append('\t')
+            // Kolom lama harga bertingkat dipertahankan kosong agar file lama tetap kompatibel.
+            append("0\t0\t")
             append(p.discountPercent.coerceIn(0, 100)).append('\n')
         }
     }
@@ -107,8 +109,7 @@ object ProductCodec {
             if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
-                num(14).coerceAtMost(999_999L).toInt().takeIf { it >= 2 && num(15) > 0L } ?: 0, num(15),
-                num(16).coerceIn(0L, 100L).toInt())
+                0, 0L, num(16).coerceIn(0L, 100L).toInt())
         }
         .toList()
 
@@ -149,14 +150,6 @@ object ProductList {
             return x.trimStart('0') == y.trimStart('0')
         }
         return false
-    }
-}
-
-/** Harga jual berdasarkan jumlah satuan yang dibeli. Harga grosir berlaku bila ambang tercapai. */
-object WholesalePricing {
-    fun unitPrice(product: Product, quantity: Int): Long {
-        val q = quantity.coerceAtLeast(1)
-        return product.discountedPrice(if (product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && q >= product.wholesaleMinQty) product.wholesalePrice else product.price)
     }
 }
 

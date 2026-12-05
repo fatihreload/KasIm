@@ -1,0 +1,12 @@
+PERUBAHAN HARGA PRODUK DAN DISKON DUS
+
+- Menghapus input dan pengaturan harga grosir bertingkat (minimal jumlah dan harga per satuan).
+- Tetap menyediakan harga Satuan, Pack, dan Dus pada formulir produk.
+- Diskon produk sekarang khusus untuk pembelian dalam bentuk Dus.
+- Pemilik toko dapat mengatur diskon 0-100 persen untuk setiap produk yang memiliki harga Dus.
+- Harga Satuan dan Pack tidak terkena diskon dus.
+- Harga Dus setelah diskon dipakai saat memilih unit Dus, menambah/mengubah jumlah di keranjang, dan menghitung total pesanan.
+- Data lama tetap dapat dibaca. Kolom harga bertingkat lama diabaikan dan ditulis ulang sebagai nol saat penyimpanan berikutnya.
+- Persentase diskon yang sudah tersimpan diperlakukan sebagai diskon Dus.
+
+Kompilasi APK belum dapat diverifikasi karena Gradle Wrapper perlu mengunduh Gradle 8.9 dan koneksi ke services.gradle.org tidak tersedia di lingkungan ini.
