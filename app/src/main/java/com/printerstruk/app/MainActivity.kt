@@ -113,6 +113,7 @@ import com.printerstruk.app.databinding.DialogTelegramBinding
 import com.printerstruk.app.databinding.ItemHistoryHeaderBinding
 import com.printerstruk.app.databinding.ItemProductRowBinding
 import com.printerstruk.app.databinding.ItemReceiptRowBinding
+import com.printerstruk.app.databinding.DialogTrafficBinding
 import com.printerstruk.app.databinding.ItemRecentRowBinding
 import com.printerstruk.app.printer.Align
 import com.printerstruk.app.printer.BluetoothUtils
@@ -296,6 +297,8 @@ class MainActivity : AppCompatActivity() {
     private val pageStack = ArrayList<Page>()
     private var syncingNav = false
     private var homeJob: Job? = null
+    private var homeTraffic: Traffic? = null
+    private var homeYesterdaySoFar = 0
 
     // Animasi (lihat Motion.kt)
     private var shownPage: Page? = null
@@ -1099,10 +1102,7 @@ class MainActivity : AppCompatActivity() {
         h.cardHomePrinter.setOnClickListener { openBluetoothSettings() }
         // Logo toko di kanan atas: ketuk untuk upload / ganti / hapus logo.
         h.cardHomeLogo.setOnClickListener { showStoreLogoOptions() }
-        h.cardHomeSales.setOnClickListener {
-            setHistoryPeriod(PeriodKind.TODAY)
-            openPage(Page.REPORT)
-        }
+        h.cardHomeSales.setOnClickListener { showTrafficDialog() }
         h.tileReceipt.setOnClickListener { openPage(Page.RECEIPT) }
         h.tileProducts.setOnClickListener { openPage(Page.PRODUCTS) }
         h.tileCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
@@ -4569,11 +4569,8 @@ class MainActivity : AppCompatActivity() {
             val recap = SalesRecap.summarize(today)
             Motion.countUp(h.txtHomeSales, recap.revenue, 700L) { "Rp ${ReceiptFormatter.rupiah(it)}" }
             Motion.countUp(h.txtHomeTxCount, recap.transactions.toLong(), 500L) { "$it Transaksi" }
-            val nowMs = System.currentTimeMillis()
-            renderTraffic(
-                TrafficCalc.byHour(today, TimeZone.getDefault()),
-                TrafficCalc.yesterdaySoFar(all, nowMs, TimeZone.getDefault())
-            )
+            homeTraffic = TrafficCalc.byHour(today, TimeZone.getDefault())
+            homeYesterdaySoFar = TrafficCalc.yesterdaySoFar(all, System.currentTimeMillis(), TimeZone.getDefault())
 
             h.recentContainer.removeAllViews()
             val recent = all.sortedByDescending { it.time }.take(RECENT_ROWS)
@@ -4602,10 +4599,25 @@ class MainActivity : AppCompatActivity() {
         homeJob?.invokeOnCompletion { h.recentContainer.post { skeleton?.cancel() } }
     }
 
+    /** Kartu "Penjualan Hari Ini" diketuk: tampilkan trafik toko (transaksi per jam). */
+    private fun showTrafficDialog() {
+        val traffic = homeTraffic ?: TrafficCalc.byHour(emptyList(), TimeZone.getDefault())
+        val tb = DialogTrafficBinding.inflate(layoutInflater)
+        renderTraffic(traffic, homeYesterdaySoFar, tb)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Trafik Hari Ini")
+            .setView(tb.root)
+            .setPositiveButton("Buka laporan") { _, _ ->
+                setHistoryPeriod(PeriodKind.TODAY)
+                openPage(Page.REPORT)
+            }
+            .setNegativeButton("Tutup", null)
+            .showWithTopClose()
+    }
+
     /** Grafik batang trafik toko: banyak transaksi pada tiap jam hari ini, jam paling ramai disorot. */
-    private fun renderTraffic(traffic: Traffic, yesterdaySoFar: Int) {
-        val h = binding.sectionHome
-        val bars = h.trafficBars
+    private fun renderTraffic(traffic: Traffic, yesterdaySoFar: Int, tb: DialogTrafficBinding) {
+        val bars = tb.trafficBars
         bars.removeAllViews()
         val nowHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         // Jam yang ditampilkan: 06-22 sebagai dasar, diperlebar bila ada transaksi di luar jam itu.
@@ -4613,7 +4625,10 @@ class MainActivity : AppCompatActivity() {
         val from = minOf(6, active.minOrNull() ?: 6)
         val to = maxOf(22, active.maxOrNull() ?: 22)
         val max = (traffic.perHour.maxOrNull() ?: 0).coerceAtLeast(1)
-        val barArea = dp(72) - dp(14)
+        val barArea = dp(110) - dp(16)
+        val brand = ContextCompat.getColor(this, R.color.brand)
+        val empty = ContextCompat.getColor(this, R.color.divider)
+        val peakColor = ContextCompat.getColor(this, R.color.status_warn)
         for (hour in from..to) {
             val count = traffic.perHour[hour]
             val column = LinearLayout(this).apply {
@@ -4622,21 +4637,31 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
                 contentDescription = "Jam $hour: $count transaksi"
             }
-            val barHeight = if (count == 0) dp(2) else (barArea * count / max).coerceAtLeast(dp(5))
+            if (count > 0) {
+                column.addView(TextView(this).apply {
+                    text = count.toString()
+                    textSize = 9f
+                    gravity = Gravity.CENTER
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                })
+            }
+            val barHeight = if (count == 0) dp(2) else ((barArea - dp(12)) * count / max).coerceAtLeast(dp(5))
             column.addView(View(this).apply {
-                val color = when {
-                    count == 0 -> 0x40FFFFFF
-                    hour == traffic.peakHour -> 0xFFFFC94D.toInt()
-                    else -> 0xCCFFFFFF.toInt()
+                background = GradientDrawable().apply {
+                    setColor(when {
+                        count == 0 -> empty
+                        hour == traffic.peakHour -> peakColor
+                        else -> brand
+                    })
+                    cornerRadius = dp(2).toFloat()
                 }
-                background = GradientDrawable().apply { setColor(color); cornerRadius = dp(2).toFloat() }
-                layoutParams = LinearLayout.LayoutParams(dp(7).coerceAtLeast(1), barHeight)
+                layoutParams = LinearLayout.LayoutParams(dp(8), barHeight)
             })
             column.addView(TextView(this).apply {
                 text = if ((hour - from) % 3 == 0) hour.toString() else ""
                 textSize = 9f
                 gravity = Gravity.CENTER
-                setTextColor(ContextCompat.getColor(this@MainActivity, if (hour == nowHour) R.color.on_hero else R.color.on_hero_soft))
+                setTextColor(ContextCompat.getColor(this@MainActivity, if (hour == nowHour) R.color.text_primary else R.color.text_secondary))
                 if (hour == nowHour) setTypeface(typeface, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(14))
             })
@@ -4646,12 +4671,12 @@ class MainActivity : AppCompatActivity() {
         fun hourRange(hour: Int) = "%02d.00–%02d.00".format(hour, (hour + 1) % 24)
         val peak = traffic.peakHour
         if (peak == null || traffic.total == 0) {
-            h.txtTrafficSummary.text = "Belum ada pembeli hari ini"
-            h.txtTrafficCompare.text = if (yesterdaySoFar > 0) "Kemarin sampai jam ini: $yesterdaySoFar transaksi" else ""
-            h.txtTrafficCompare.isVisible = h.txtTrafficCompare.text.isNotEmpty()
+            tb.txtTrafficSummary.text = "Belum ada pembeli hari ini"
+            tb.txtTrafficCompare.text = if (yesterdaySoFar > 0) "Kemarin sampai jam ini: $yesterdaySoFar transaksi" else ""
+            tb.txtTrafficCompare.isVisible = tb.txtTrafficCompare.text.isNotEmpty()
             return
         }
-        h.txtTrafficSummary.text = "Paling ramai ${hourRange(peak)} · ${traffic.perHour[peak]} transaksi"
+        tb.txtTrafficSummary.text = "Paling ramai ${hourRange(peak)} · ${traffic.perHour[peak]} transaksi"
         val openHours = (nowHour - (traffic.firstHour ?: nowHour) + 1).coerceAtLeast(1)
         val perHour = traffic.total.toDouble() / openHours
         val change = TrafficCalc.changePercent(traffic.total, yesterdaySoFar)
@@ -4661,8 +4686,8 @@ class MainActivity : AppCompatActivity() {
             change < 0 -> "turun ${-change}% dari kemarin jam yang sama ($yesterdaySoFar)"
             else -> "sama dengan kemarin jam yang sama ($yesterdaySoFar)"
         }
-        h.txtTrafficCompare.text = "Rata-rata ${"%.1f".format(Locale.US, perHour).replace('.', ',')} transaksi/jam · $compare"
-        h.txtTrafficCompare.isVisible = true
+        tb.txtTrafficCompare.text = "Total ${traffic.total} transaksi · rata-rata ${"%.1f".format(Locale.US, perHour).replace('.', ',')}/jam · $compare"
+        tb.txtTrafficCompare.isVisible = true
     }
 
     /** Membuka tautan kontak resmi Fatih melalui aplikasi yang tersedia atau browser. */
