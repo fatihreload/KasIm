@@ -5,7 +5,9 @@ import com.printerstruk.app.product.StockOps
 import com.printerstruk.app.receipt.ReceiptFormatter
 import com.printerstruk.app.receipt.ReceiptItem
 import com.printerstruk.app.sales.DaySummary
+import com.printerstruk.app.sales.PayMethod
 import com.printerstruk.app.sales.ProductSales
+import com.printerstruk.app.sales.Traffic
 import com.printerstruk.app.sales.Recap
 import com.printerstruk.app.sales.Sale
 import kotlin.math.abs
@@ -75,6 +77,7 @@ object TelegramFormat {
         }
         if (sale.pointsUsed > 0) sb.append("\nPoin dipakai: ").append(sale.pointsUsed).append(" (-").append(rp(sale.pointsValue)).append(")")
         sb.append("\n<b>Total: ").append(rp(sale.total)).append("</b> (").append(sale.qty).append(" barang)")
+        if (!PayMethod.isCash(sale.method)) sb.append("\nBayar lewat: ").append(PayMethod.label(sale.method))
         sale.paid?.let { paid ->
             sb.append("\nBayar: ").append(rp(paid)).append(" · Kembali: ").append(rp(paid - sale.total))
         }
@@ -154,6 +157,62 @@ object TelegramFormat {
         val sb = header(icon, title, store)
         if (body.isNotBlank()) sb.append("\n").append(esc(body))
         sb.append("\nWaktu: ").append(esc(dateTime))
+        return sb.toString()
+    }
+
+    /** Ringkasan tutup toko, dikirim otomatis setelah "Hitung uang di laci". */
+    fun closing(
+        store: String,
+        dateTime: String,
+        recap: Recap,
+        expenses: Long,
+        opening: Long,
+        expected: Long,
+        actual: Long,
+        traffic: Traffic,
+        top: List<ProductSales>,
+        methods: List<Pair<String, Long>>,
+        showProfit: Boolean
+    ): String {
+        val sb = header("🔒", "Tutup toko", store)
+        sb.append("\n").append(esc(dateTime))
+        sb.append("\n\n<b>Penjualan</b>")
+        sb.append("\nOmzet: <b>").append(rp(recap.revenue)).append("</b> (").append(recap.transactions).append(" transaksi, ")
+            .append(recap.qty).append(" barang)")
+        if (showProfit) {
+            sb.append("\nKeuntungan: <b>").append(rp(recap.profit)).append("</b>")
+            if (recap.unknownCostQty > 0) sb.append("\n<i>* ").append(recap.unknownCostQty).append(" barang belum ada modalnya</i>")
+        }
+        sb.append("\nPengeluaran: ").append(rp(expenses))
+        if (methods.size > 1) {
+            sb.append("\n\n<b>Masuk lewat</b>")
+            methods.forEach { (m, v) -> sb.append("\n").append(esc(PayMethod.label(m))).append(": ").append(rp(v)) }
+        }
+        sb.append("\n\n<b>Kas laci</b>")
+        sb.append("\nModal awal: ").append(rp(opening))
+        sb.append("\nPerkiraan: ").append(rp(expected))
+        sb.append("\nDihitung: ").append(rp(actual))
+        val diff = actual - expected
+        sb.append("\nSelisih: <b>").append(
+            when {
+                diff == 0L -> "Pas ✅"
+                diff > 0L -> "Lebih " + rp(diff)
+                else -> "Kurang " + rp(-diff) + " ⚠️"
+            }
+        ).append("</b>")
+        if (traffic.total > 0) {
+            sb.append("\n\n<b>Trafik</b>\n").append(traffic.total).append(" transaksi")
+            traffic.peakHour?.let { h ->
+                sb.append(" · paling ramai jam ").append(h.toString().padStart(2, '0')).append(".00 (")
+                    .append(traffic.perHour[h]).append(" transaksi)")
+            }
+        }
+        if (top.isNotEmpty()) {
+            sb.append("\n\n<b>Terlaris hari ini</b>")
+            top.take(3).forEachIndexed { i, p ->
+                sb.append("\n").append(i + 1).append(". ").append(esc(cut(p.name, MAX_NAME))).append(" — ").append(p.qty).append(" pcs")
+            }
+        }
         return sb.toString()
     }
 

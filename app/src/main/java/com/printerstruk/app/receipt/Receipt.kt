@@ -2,6 +2,7 @@ package com.printerstruk.app.receipt
 
 import com.printerstruk.app.printer.Align
 import com.printerstruk.app.printer.TextSize
+import com.printerstruk.app.sales.PayMethod
 import kotlin.math.abs
 
 /**
@@ -37,7 +38,9 @@ data class ReceiptData(
     val pointsUsed: Int = 0,
     val pointsValue: Long = 0L,
     val pointsEarned: Int = 0,
-    val pointsBalance: Int = -1
+    val pointsBalance: Int = -1,
+    /** Cara bayar (lihat [PayMethod]); Transfer/QRIS dicetak sebagai baris "Bayar". */
+    val method: String = PayMethod.CASH
 ) {
     val subtotal: Long get() = items.sumOf { it.subtotal }
     val total: Long get() = (subtotal - discount - pointsValue).coerceAtLeast(0L)
@@ -93,7 +96,9 @@ object ReceiptFormatter {
         }
         twoCol("TOTAL", "Rp ${rupiah(data.total)}", cols)
             .forEach { lines += PrintLine(it, bold = true, size = TextSize.TALL) }
-        data.paid?.let { paid ->
+        if (!PayMethod.isCash(data.method)) {
+            twoCol("Bayar", PayMethod.label(data.method), cols).forEach { lines += PrintLine(it) }
+        } else data.paid?.let { paid ->
             twoCol("Bayar", rupiah(paid), cols).forEach { lines += PrintLine(it) }
             twoCol("Kembali", rupiah(paid - data.total), cols).forEach { lines += PrintLine(it) }
         }

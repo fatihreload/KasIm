@@ -2,6 +2,7 @@ package com.printerstruk.app.management
 
 import android.content.Context
 import com.printerstruk.app.debt.Debt
+import com.printerstruk.app.sales.PayMethod
 import com.printerstruk.app.sales.Sale
 import java.io.File
 
@@ -80,7 +81,9 @@ data class CashSummary(
     val salesCount: Int,
     val changeGiven: Long,
     val debtCash: Long,
-    val expenses: Long
+    val expenses: Long,
+    /** Penjualan hari itu yang dibayar lewat transfer/QRIS (tidak masuk laci). */
+    val nonCashSales: Long = 0L
 ) {
     /** Perkiraan uang di laci = modal awal + penjualan tunai + cicilan diterima − pengeluaran. */
     fun expected(opening: Long): Long = opening + salesCash + debtCash - expenses
@@ -100,9 +103,16 @@ object CashCalc {
         val debtTitles = debts.map { it.title }.toSet()
         var cash = 0L
         var change = 0L
+        var nonCash = 0L
         var count = 0
         salesToday.forEach { sale ->
             if ("Pembelian ${sale.receiptNo}" in debtTitles) return@forEach
+            if (!PayMethod.isCash(sale.method)) {
+                // Transfer/QRIS masuk rekening, bukan laci: dicatat terpisah, tidak menambah uang tunai.
+                nonCash += sale.total
+                count++
+                return@forEach
+            }
             val paid = sale.paid
             val total = sale.total
             cash += if (paid == null || paid >= total) total else paid.coerceAtLeast(0L)
@@ -110,7 +120,7 @@ object CashCalc {
             count++
         }
         val debtCash = debts.sumOf { d -> d.payments.filter { it.time >= from && it.time < to }.sumOf { it.amount } }
-        return CashSummary(cash, count, change, debtCash, expenses.sum())
+        return CashSummary(cash, count, change, debtCash, expenses.sum(), nonCash)
     }
 
     /** "100:5,500:10" -> peta pecahan ke jumlah. */
