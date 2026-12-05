@@ -1390,6 +1390,9 @@ class MainActivity : AppCompatActivity() {
             title.contains("riwayat stok", ignoreCase = true) -> R.drawable.more3d_stock_history
             title.contains("kasir", ignoreCase = true) -> R.drawable.more3d_pin
             title.contains("barcode", ignoreCase = true) -> R.drawable.home3d_scan
+            title.contains("pesanan nanti", ignoreCase = true) -> R.drawable.more3d_pending
+            title.contains("poin", ignoreCase = true) || title.contains("diskon", ignoreCase = true) -> R.drawable.more3d_loyalty
+            title.contains("retur", ignoreCase = true) -> R.drawable.more3d_return
             else -> R.drawable.more3d_document
         }
         val icon = ImageView(this).apply {
