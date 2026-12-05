@@ -79,7 +79,12 @@ object TelegramFormat {
         sb.append("\n<b>Total: ").append(rp(sale.total)).append("</b> (").append(sale.qty).append(" barang)")
         if (!PayMethod.isCash(sale.method)) sb.append("\nBayar lewat: ").append(PayMethod.label(sale.method))
         sale.paid?.let { paid ->
-            sb.append("\nBayar: ").append(rp(paid)).append(" · Kembali: ").append(rp(paid - sale.total))
+            sb.append("\nBayar: ").append(rp(paid))
+            when {
+                paid > sale.total -> sb.append(" · Kembalian: ").append(rp(paid - sale.total))
+                paid < sale.total -> sb.append(" · Kurang bayar: ").append(rp(sale.total - paid))
+                else -> sb.append(" · Status: Lunas")
+            }
         }
         if (showProfit) {
             sb.append("\nUntung: ").append(rp(sale.profit))
