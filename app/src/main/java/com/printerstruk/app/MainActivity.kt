@@ -8335,7 +8335,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Hapus riwayat?")
             .setMessage(
-                "$what akan dihapus permanen (${sales.size} transaksi, penjualan Rp ${ReceiptFormatter.rupiah(total)}).\\n\\n" +
+                "$what akan dihapus permanen (${sales.size} transaksi, penjualan Rp ${ReceiptFormatter.rupiah(total)}).\n\n" +
                     "Stok produk yang terkait akan otomatis dikembalikan. Data yang sudah dihapus tidak bisa dikembalikan."
             )
             .setPositiveButton("Hapus") { _, _ ->
