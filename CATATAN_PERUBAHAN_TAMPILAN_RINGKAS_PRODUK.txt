@@ -1,0 +1,13 @@
+PERUBAHAN TAMPILAN RINGKAS PRODUK
+
+1. Daftar produk:
+   - Nama produk dan stok ditampilkan bersama pada baris judul dengan jarak yang jelas.
+   - Harga Satuan, Pack, dan Dus ditampilkan per baris.
+   - Setiap harga menampilkan untung/rugi per satuan jual jika modal sudah diisi.
+   - Diskon dus tetap tercermin pada harga jual dan perhitungan untung/rugi dus.
+   - Barcode kosong ditampilkan sebagai "Tanpa Barcode".
+   - Tanggal kedaluwarsa menampilkan tanggal dan sisa hari, misalnya "Expired : 06/12/2026 (1 Hari lagi)".
+2. Pemilihan produk saat transaksi:
+   - Harga Satuan, Pack, dan Dus ditampilkan vertikal per baris, tidak lagi memanjang dalam satu baris.
+   - Pencarian, pemilihan satuan, jumlah, dan keranjang tidak diubah.
+3. Tidak mengubah data produk, stok, harga, modal, atau diskon yang tersimpan.

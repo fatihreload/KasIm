@@ -5832,10 +5832,10 @@ class MainActivity : AppCompatActivity() {
                         photo.clipToOutline = false
                     }
                     name.text = p.name
-                    price.text = if (p.hasMultiUnit) {
-                        p.sellUnits().joinToString("  •  ") { "${it.label} Rp ${ReceiptFormatter.rupiah(p.priceForUnit(it.unitQty, it.price))}" }
-                    } else {
-                        "Rp ${ReceiptFormatter.rupiah(p.price)}"
+                    // Harga tiap satuan ditampilkan per baris agar daftar pilih produk tidak melebar.
+                    price.text = p.sellUnits().joinToString("\n") { unit ->
+                        val sale = p.priceForUnit(unit.unitQty, unit.price)
+                        "${unit.label} Rp. ${ReceiptFormatter.rupiah(sale)}"
                     }
                     stock.text = if (p.trackStock) "Stok: $remaining satuan" else "Stok tidak dibatasi"
                     stock.visibility = View.VISIBLE
@@ -6041,28 +6041,29 @@ class MainActivity : AppCompatActivity() {
         pr.productsContainer.removeAllViews()
         found.take(MAX_PRODUCT_ROWS).forEach { p ->
             val prow = ItemProductRowBinding.inflate(layoutInflater, pr.productsContainer, false)
-            prow.txtProductName.text = p.name
-            val costInfo = if (p.hasCost) {
-                val profit = p.price - p.cost
-                val profitText = if (profit >= 0) "untung Rp ${ReceiptFormatter.rupiah(profit)}"
-                else "RUGI Rp ${ReceiptFormatter.rupiah(-profit)}"
-                "Modal Rp ${ReceiptFormatter.rupiah(p.cost)} • $profitText"
-            } else {
-                "Modal belum diisi"
+            val stockSummary = if (p.trackStock) "stok ${p.stock}" else "stok tidak dihitung"
+            // Nama dan stok dibuat satu baris dengan jarak yang jelas.
+            prow.txtProductName.text = "${p.name}    -    $stockSummary"
+            val priceLines = p.sellUnits().map { unit ->
+                val salePrice = p.priceForUnit(unit.unitQty, unit.price)
+                val profit = if (unit.cost > 0L) salePrice - unit.cost else null
+                val profitLabel = profit?.let {
+                    if (it >= 0L) " - Untung Rp. ${ReceiptFormatter.rupiah(it)}"
+                    else " - Rugi Rp. ${ReceiptFormatter.rupiah(-it)}"
+                }.orEmpty()
+                "• ${unit.label} Rp. ${ReceiptFormatter.rupiah(salePrice)}$profitLabel"
             }
-            val barcodeInfo = if (p.barcode.isEmpty()) "Tanpa barcode" else "Barcode: ${p.barcode}"
-            val stockText = StockOps.label(p)
-            val expiryText = ExpiryOps.label(p)
-            // Tampilkan harga sebagai daftar vertikal agar mudah dibaca, bukan satu baris memanjang.
-            val priceLines = buildList {
-                add("• Satuan Rp. ${ReceiptFormatter.rupiah(p.price)}")
-                if (p.hasPack) add("• Pack Rp. ${ReceiptFormatter.rupiah(p.packPrice)}")
-                if (p.hasDus) add("• Dus Rp. ${ReceiptFormatter.rupiah(p.dusPrice)}")
-                if (p.discountPercent > 0 && p.hasDus) {
-                    add("  Diskon dus: ${p.discountPercent}% → Rp. ${ReceiptFormatter.rupiah(p.priceForUnit(p.dusQty, p.dusPrice))}")
+            val barcodeInfo = if (p.barcode.isEmpty()) "Tanpa Barcode" else "Barcode : ${p.barcode}"
+            val daysLeft = ExpiryOps.daysLeft(p)
+            val expiryText = daysLeft?.let { days ->
+                val date = ExpiryOps.display(p.expiry)
+                when {
+                    days < 0 -> "Expired : $date (${-days} hari lalu)"
+                    days == 0 -> "Expired : $date (Hari ini)"
+                    else -> "Expired : $date ($days Hari lagi)"
                 }
-            }
-            prow.txtProductInfo.text = (priceLines + listOf(costInfo, barcodeInfo, stockText, expiryText))
+            }.orEmpty()
+            prow.txtProductInfo.text = (priceLines + listOf(barcodeInfo, expiryText))
                 .filter { it.isNotEmpty() }.joinToString("\n")
             prow.txtProductPrice.isVisible = false
             if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) {
