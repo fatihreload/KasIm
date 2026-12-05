@@ -295,6 +295,50 @@ object SalesRecap {
             .sortedByDescending { it.dayStart }
 }
 
+/**
+ * Trafik toko: banyaknya transaksi (pembeli yang membayar) pada tiap jam.
+ * [perHour] berisi 24 angka, indeks 0 = jam 00.00-00.59.
+ */
+data class Traffic(
+    val perHour: IntArray,
+    val total: Int,
+    /** Jam paling ramai (0-23), null bila belum ada transaksi. */
+    val peakHour: Int?,
+    /** Jam transaksi pertama hari itu, null bila belum ada. */
+    val firstHour: Int?
+)
+
+object TrafficCalc {
+
+    fun byHour(sales: List<Sale>, tz: TimeZone): Traffic {
+        val counts = IntArray(24)
+        val cal = Calendar.getInstance(tz)
+        for (sale in sales) {
+            cal.timeInMillis = sale.time
+            counts[cal.get(Calendar.HOUR_OF_DAY)]++
+        }
+        val max = counts.maxOrNull() ?: 0
+        val peak = if (max > 0) counts.indexOfFirst { it == max } else null
+        val first = counts.indexOfFirst { it > 0 }.takeIf { it >= 0 }
+        return Traffic(counts, counts.sum(), peak, first)
+    }
+
+    /**
+     * Transaksi kemarin sampai jam yang sama dengan sekarang, supaya perbandingan adil
+     * (hari ini belum selesai, jadi dibandingkan dengan kemarin sampai jam yang sama).
+     */
+    fun yesterdaySoFar(all: List<Sale>, now: Long, tz: TimeZone): Int {
+        val today = Periods.of(PeriodKind.TODAY, now, tz)
+        val yesterday = Periods.of(PeriodKind.YESTERDAY, now, tz)
+        val cutoff = yesterday.from + (now - today.from)
+        return all.count { it.time >= yesterday.from && it.time < minOf(cutoff, yesterday.to) }
+    }
+
+    /** Selisih dalam persen terhadap [before]; null bila [before] 0 (tidak bisa dibandingkan). */
+    fun changePercent(now: Int, before: Int): Int? =
+        if (before <= 0) null else ((now - before) * 100.0 / before).toInt()
+}
+
 /** Menyusun rekap penjualan untuk dicetak di printer thermal (hanya huruf ASCII). */
 object RecapFormatter {
 

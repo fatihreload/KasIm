@@ -1,0 +1,9 @@
+FITUR TRAFIK HARI INI (Beranda, di dalam kartu "Penjualan Hari Ini")
+
+- Grafik batang: banyak transaksi pada tiap jam (default jam 06-22, melebar otomatis bila ada transaksi di luar jam itu).
+- Jam paling ramai disorot kuning; jam sekarang dicetak tebal.
+- Ringkasan: jam paling ramai + jumlah transaksinya, rata-rata transaksi per jam (sejak transaksi pertama),
+  dan perbandingan dengan kemarin sampai jam yang sama (naik/turun %).
+- "Trafik" dihitung dari jumlah transaksi (pembeli yang membayar), bukan dari orang yang lewat.
+
+File: sales/Sales.kt (Traffic, TrafficCalc), res/layout/section_home.xml, MainActivity.kt (renderTraffic, refreshHome).
