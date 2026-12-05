@@ -6127,14 +6127,27 @@ class MainActivity : AppCompatActivity() {
         }
         val note = input("Catatan hutang (opsional)")
         wrap.addView(TextView(this).apply { text = "Total belanja: ${money(total)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); textSize = 16f; setPadding(0, dp(4), 0, dp(8)) })
-        wrap.addView(TextView(this).apply { text = "Pelanggan (opsional)"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)) })
-        wrap.addView(search)
-        wrap.addView(spinner)
+        // Pelanggan yang sudah dipilih di halaman Transaksi langsung dipakai, tidak perlu dipilih lagi.
+        val chosenCustomer = currentCustomer
+        if (chosenCustomer != null) {
+            wrap.addView(TextView(this).apply {
+                text = "Pelanggan: ${chosenCustomer.name}${if (chosenCustomer.phone.isNotBlank()) " • ${chosenCustomer.phone}" else ""}"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(0, dp(2), 0, dp(8))
+            })
+        } else {
+            wrap.addView(TextView(this).apply { text = "Pelanggan (opsional)"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)) })
+            wrap.addView(search)
+            wrap.addView(spinner)
+        }
         wrap.addView(paid)
-        wrap.addView(TextView(this).apply { text = "Sisa hutang: ${money(total)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary)); setPadding(0, dp(4), 0, dp(4)) })
+        val remainingText = TextView(this).apply { text = "Sisa hutang: ${money(total)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary)); setPadding(0, dp(4), 0, dp(4)) }
+        wrap.addView(remainingText)
         paid.doAfterTextChanged {
             val amount = parseNumber(paid.text?.toString()) ?: 0L
-            wrap.getChildAt(5).let { (it as? TextView)?.text = "Sisa hutang: ${money((total - amount).coerceAtLeast(0L))}" }
+            remainingText.text = "Sisa hutang: ${money((total - amount).coerceAtLeast(0L))}"
         }
         wrap.addView(due)
         wrap.addView(note)
