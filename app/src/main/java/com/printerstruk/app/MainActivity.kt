@@ -5648,7 +5648,7 @@ class MainActivity : AppCompatActivity() {
         r.txtTotalLabel.text = if (count > 0) "Total bayar · $count barang" else "Total bayar"
         val remaining = (total - pendingSalePrepaid).coerceAtLeast(0L)
         r.txtTotal.text = if (pendingSalePrepaid > 0L)
-            "Rp ${ReceiptFormatter.rupiah(total)}\\nDP: Rp ${ReceiptFormatter.rupiah(pendingSalePrepaid)} · Sisa: Rp ${ReceiptFormatter.rupiah(remaining)}"
+            "Rp ${ReceiptFormatter.rupiah(total)}\nDP: Rp ${ReceiptFormatter.rupiah(pendingSalePrepaid)} · Sisa: Rp ${ReceiptFormatter.rupiah(remaining)}"
         else "Rp ${ReceiptFormatter.rupiah(total)}"
         updateLoyaltyUi(pricing)
         val paid = parseNumber(r.inputPaid.text?.toString())
