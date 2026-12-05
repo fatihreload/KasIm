@@ -94,7 +94,6 @@ import com.printerstruk.app.management.PendingMatch
 import com.printerstruk.app.management.PendingOrder
 import com.printerstruk.app.management.PendingOrderStore
 import com.printerstruk.app.management.CashCalc
-import com.printerstruk.app.management.ActivityLogStore
 import com.printerstruk.app.management.CashFloatStore
 import com.printerstruk.app.management.CashSummary
 import com.printerstruk.app.loyalty.Discount
@@ -137,14 +136,12 @@ import com.printerstruk.app.product.SellUnit
 import com.printerstruk.app.product.ProductList
 import com.printerstruk.app.product.ProductSearch
 import com.printerstruk.app.product.ProductStore
-import com.printerstruk.app.product.RestockAdvisor
 import com.printerstruk.app.product.StockOps
 import com.printerstruk.app.receipt.CartOps
 import com.printerstruk.app.receipt.ReceiptData
 import com.printerstruk.app.receipt.ReceiptFormatter
 import com.printerstruk.app.receipt.PrintLine
 import com.printerstruk.app.receipt.ReceiptItem
-import com.printerstruk.app.sales.PayMethod
 import com.printerstruk.app.sales.Period
 import com.printerstruk.app.sales.PeriodKind
 import com.printerstruk.app.sales.Periods
@@ -275,7 +272,6 @@ class MainActivity : AppCompatActivity() {
     private var debts: List<Debt> = emptyList()
     private var showOnlyUnpaidDebts = true
     private lateinit var expenseStore: ExpenseStore
-    private lateinit var activityLog: ActivityLogStore
     private lateinit var cashFloatStore: CashFloatStore
     private var cashPromptChecked = false
     private lateinit var stockMovementStore: StockMovementStore
@@ -292,7 +288,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ownerPin: OwnerPinManager
     /** Penjualan yang sudah tersimpan untuk daftar barang saat ini (agar cetak ulang tidak tercatat dua kali). */
     private var currentSale: Sale? = null
-    private var payMethod: String = PayMethod.CASH
     private var currentSaleKey: String? = null
     private var historyKind = PeriodKind.TODAY
     private var customPeriod: Period? = null
@@ -506,7 +501,6 @@ class MainActivity : AppCompatActivity() {
         debts = debtStore.all()
         DebtReminderScheduler.scheduleAll(this)
         expenseStore = ExpenseStore(this)
-        activityLog = ActivityLogStore(this)
         cashFloatStore = CashFloatStore(this)
         stockMovementStore = StockMovementStore(this)
         lostItemStore = LostItemStore(this)
@@ -1360,9 +1354,6 @@ class MainActivity : AppCompatActivity() {
                 requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.") { openPage(Page.LOYALTY) }
             }
             managementRow(column, "Modal kas harian", "Catat uang recehan untuk kembalian & cek uang di laci", "💵") { openPage(Page.CASH) }
-            managementRow(column, "Catatan aktivitas", "Siapa & kapan hapus transaksi, ubah modal/poin, pakai PIN pemilik", "🕵️") {
-                requireOwnerPin("Catatan aktivitas hanya boleh dilihat pemilik toko.") { showActivityLog() }
-            }
             managementRow(column, "Retur barang", "Catat barang reject yang diambil sales & status tukar", "↩️") { openPage(Page.RETURNS) }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
             managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
@@ -3124,7 +3115,8 @@ class MainActivity : AppCompatActivity() {
         val fields = linkedMapOf<Long, EditText>()
         fun recompute() {
             val sum = fields.entries.sumOf { (value, field) -> value * (field.text.toString().toIntOrNull() ?: 0) }
-            if (sum > 0L) total.setText(sum.toString())
+            // Total mengikuti hitungan pecahan: bila semua jumlah dikosongkan/0, total ikut kosong kembali.
+            total.setText(if (sum > 0L) sum.toString() else "")
         }
         CashCalc.DENOMINATIONS.forEach { value ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -3157,9 +3149,6 @@ class MainActivity : AppCompatActivity() {
                     val amount = parseNumber(total.text?.toString())
                     if (amount == null || amount < 0L) { toast("Isi total modal."); return@setOnClickListener }
                     val counts = fields.mapValues { it.value.text.toString().toIntOrNull() ?: 0 }
-                    if (existing != null && existing.opening != amount) {
-                        logActivity("Ubah modal kas", "${money(existing.opening)} → ${money(amount)}")
-                    }
                     cashFloatStore.saveOpening(date, amount, CashCalc.encodeCounts(counts), note.text?.toString().orEmpty())
                     LocalBackup.autoBackupAsync(this)
                     dialog.dismiss()
@@ -3182,7 +3171,6 @@ class MainActivity : AppCompatActivity() {
         ) { actual ->
             cashFloatStore.saveClosing(date, actual, expected, System.currentTimeMillis())
             LocalBackup.autoBackupAsync(this)
-            sendClosingReport(day.opening, expected, actual)
             val diff = actual - expected
             val result = when {
                 diff == 0L -> "Pas. Uang di laci sama dengan perkiraan."
@@ -3196,52 +3184,6 @@ class MainActivity : AppCompatActivity() {
                 .showWithTopClose()
             if (shownPage == Page.CASH) renderCashPage()
         }
-    }
-
-    private fun showActivityLog() {
-        val entries = activityLog.all().take(200)
-        val fmt = SimpleDateFormat("dd/MM HH:mm", Locale.US)
-        val text = if (entries.isEmpty()) "Belum ada aktivitas tercatat."
-        else entries.joinToString("\n\n") { e ->
-            "${fmt.format(Date(e.time))} · ${e.who}\n${e.action}" + if (e.detail.isNotBlank()) "\n${e.detail}" else ""
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Catatan aktivitas")
-            .setView(ScrollView(this).apply {
-                addView(TextView(this@MainActivity).apply {
-                    this.text = text
-                    textSize = 13f
-                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                    setPadding(dp(22), dp(8), dp(22), dp(8))
-                })
-            })
-            .setPositiveButton("Tutup", null)
-            .showWithTopClose()
-    }
-
-    /** Setelah laci dihitung: kirim ringkasan hari ini ke Telegram pemilik (bila laporan aktif). */
-    private fun sendClosingReport(opening: Long, expected: Long, actual: Long) {
-        val tg = TelegramReporter.settings()
-        if (!tg.enabled) return
-        val tz = TimeZone.getDefault()
-        val period = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), tz)
-        val sales = SalesRecap.filter(saleStore.all(), period)
-        val spent = expenseStore.all().filter { it.time >= period.from && it.time < period.to }.sumOf { it.amount }
-        val text = TelegramFormat.closing(
-            store = prefs.storeName,
-            dateTime = nowText(),
-            recap = SalesRecap.summarize(sales),
-            expenses = spent,
-            opening = opening,
-            expected = expected,
-            actual = actual,
-            traffic = TrafficCalc.byHour(sales, tz),
-            top = SalesRecap.topProducts(sales, 3),
-            methods = PayMethod.breakdown(sales),
-            showProfit = tg.showProfit
-        )
-        TelegramReporter.report(text, sendNow = true)
-        toast("Laporan tutup toko dikirim ke Telegram")
     }
 
     private fun renderCashPage() {
@@ -3312,7 +3254,6 @@ class MainActivity : AppCompatActivity() {
             line(drawer, "Modal awal", money(day.opening))
             line(drawer, "+ Penjualan tunai (${summary.salesCount} transaksi)", money(summary.salesCash))
             if (summary.debtCash > 0L) line(drawer, "+ Cicilan / hutang diterima", money(summary.debtCash))
-            if (summary.nonCashSales > 0L) line(drawer, "Transfer / QRIS (tidak masuk laci)", money(summary.nonCashSales))
             if (summary.expenses > 0L) line(drawer, "− Pengeluaran hari ini", money(summary.expenses))
             line(drawer, "Perkiraan di laci", money(expected), bold = true, color = okColor)
             drawer.addView(TextView(this).apply {
@@ -3746,7 +3687,6 @@ class MainActivity : AppCompatActivity() {
                         !add && amount > balance -> toast("Poin tidak cukup. Saldo $balance.")
                         else -> {
                             loyaltyStore.addAdjustment(cu.id, if (add) amount else -amount, "Penyesuaian pemilik")
-                            logActivity(if (add) "Tambah poin" else "Kurangi poin", "${cu.name}: $amount poin (saldo sebelumnya $balance)")
                             invalidatePointBalances()
                             LocalBackup.autoBackupAsync(this)
                             toast(if (add) "$amount poin ditambahkan" else "$amount poin dikurangi")
@@ -4101,25 +4041,6 @@ class MainActivity : AppCompatActivity() {
         }
         if (expired.isEmpty() && near.isEmpty()) {
             header("✓  Tidak ada produk kedaluwarsa atau segera kedaluwarsa", okColor)
-        }
-
-        // ---- Saran restok (dari kecepatan terjual)
-        val restock = RestockAdvisor.suggest(all, saleStore.all(), now)
-        if (restock.isNotEmpty()) {
-            header("🛒  SARAN RESTOK: ${restock.size} produk", dark)
-            restock.forEach { r ->
-                card(
-                    r.product.name,
-                    "Beli ± ${RestockAdvisor.qtyLabel(r)}\n" +
-                        "Terjual ± ${"%.1f".format(Locale.US, r.perDay)} per hari, sisa ${r.product.stock}, ${RestockAdvisor.daysLabel(r)}",
-                    dark, ContextCompat.getColor(this, R.color.card)
-                )
-            }
-            box.addView(TextView(this).apply {
-                text = "Dihitung dari penjualan ${RestockAdvisor.WINDOW_DAYS} hari terakhir, supaya stok cukup ${RestockAdvisor.COVER_DAYS} hari setelah barang datang (± ${RestockAdvisor.LEAD_DAYS} hari)."
-                textSize = 12f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-                setPadding(0, dp(6), 0, 0)
-            })
         }
 
         fun outlined(label: String, onClick: () -> Unit) = com.google.android.material.button.MaterialButton(
@@ -4920,7 +4841,6 @@ class MainActivity : AppCompatActivity() {
                     val salesDeleted = if (kind == "ALL" || kind == "SALES") saleStore.delete(sales.map { it.id }.toSet()) else 0
                     val expenseDeleted = if (kind == "ALL" || kind == "EXPENSE") expenseStore.deleteBetween(start,end,query) else 0
                     val stockDeleted = if (kind == "ALL" || kind == "STOCK") stockMovementStore.deleteBetween(start,end,query) else 0
-                    logActivity("Hapus riwayat per kategori", "${archiveKindLabel(kind)}: $salesDeleted penjualan, $expenseDeleted pengeluaran, $stockDeleted pergerakan stok")
                     Triple(salesDeleted, expenseDeleted, stockDeleted)
                 }
             }
@@ -5363,19 +5283,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         r.inputPaid.doAfterTextChanged {
-            updateTotals()
-            updateSaleStatus()
-        }
-        r.groupPayMethod.setOnCheckedChangeListener { _, checkedId ->
-            payMethod = when (checkedId) {
-                R.id.radioPayTransfer -> PayMethod.TRANSFER
-                R.id.radioPayQris -> PayMethod.QRIS
-                else -> PayMethod.CASH
-            }
-            // Transfer/QRIS: tidak ada uang bayar & kembalian, uang tidak masuk laci.
-            val cash = PayMethod.isCash(payMethod)
-            r.layoutPaid.isVisible = cash
-            r.txtChange.isVisible = cash
             updateTotals()
             updateSaleStatus()
         }
@@ -7428,7 +7335,7 @@ class MainActivity : AppCompatActivity() {
             storeInfo = prefs.storeInfo,
             cashier = prefs.cashier,
             items = items.toList(),
-            paid = if (PayMethod.isCash(payMethod)) parseNumber(r.inputPaid.text?.toString()) else null,
+            paid = parseNumber(r.inputPaid.text?.toString()),
             footer = prefs.footer,
             dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(now),
             receiptNo = currentSale?.receiptNo ?: SimpleDateFormat("yyMMddHHmmss", Locale.US).format(now),
@@ -7438,8 +7345,7 @@ class MainActivity : AppCompatActivity() {
             pointsUsed = pricing.pointsUsed,
             pointsValue = pricing.pointsValue,
             pointsEarned = pricing.pointsEarned,
-            pointsBalance = balanceAfter.coerceAtLeast(-1),
-            method = payMethod
+            pointsBalance = balanceAfter.coerceAtLeast(-1)
         )
     }
 
@@ -7602,8 +7508,8 @@ class MainActivity : AppCompatActivity() {
     // ---------- Simpan penjualan ----------
 
     /** Kunci isi keranjang: bila sama, penjualan tidak perlu disimpan ulang. */
-    private fun cartKey(list: List<ReceiptItem>, paid: Long?, customerId: Long, discount: Long = 0L, pointsUsed: Int = 0, method: String = payMethod): String =
-        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.productId}\t${it.unitQty}" } + "#" + (if (PayMethod.isCash(method)) paid ?: "" else "") + "@" + customerId + "~" + discount + "/" + pointsUsed + "^" + PayMethod.normalize(method)
+    private fun cartKey(list: List<ReceiptItem>, paid: Long?, customerId: Long, discount: Long = 0L, pointsUsed: Int = 0): String =
+        list.joinToString("|") { "${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.productId}\t${it.unitQty}" } + "#" + (paid ?: "") + "@" + customerId + "~" + discount + "/" + pointsUsed
 
     private fun isCartSaved(): Boolean =
         currentSale != null && currentSaleKey == currentPricing().let { pr ->
@@ -7638,8 +7544,7 @@ class MainActivity : AppCompatActivity() {
             discountLabel = data.discountLabel,
             pointsUsed = data.pointsUsed,
             pointsValue = data.pointsValue,
-            pointsEarned = data.pointsEarned,
-            method = PayMethod.normalize(data.method)
+            pointsEarned = data.pointsEarned
         )
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -7705,8 +7610,6 @@ class MainActivity : AppCompatActivity() {
         currentCustomer = null
         updateCustomerUi()
         binding.sectionReceipt.inputPaid.setText("")
-        binding.sectionReceipt.radioPayCash.isChecked = true
-        payMethod = PayMethod.CASH
         renderItems()
     }
 
@@ -7942,8 +7845,7 @@ class MainActivity : AppCompatActivity() {
             pointsUsed = sale.pointsUsed,
             pointsValue = sale.pointsValue,
             pointsEarned = sale.pointsEarned,
-            pointsBalance = if (sale.customerId > 0L && loyalty.pointsEnabled) pointBalanceOf(sale.customerId) else -1,
-            method = sale.method
+            pointsBalance = if (sale.customerId > 0L && loyalty.pointsEnabled) pointBalanceOf(sale.customerId) else -1
         )
     }
 
@@ -8164,8 +8066,6 @@ class MainActivity : AppCompatActivity() {
                             productStore.adjustStock(deltas.mapValues { -it.value })
                             error("Jumlah riwayat yang terhapus berubah. Stok dibatalkan agar tetap sesuai.")
                         }
-                        logActivity("Hapus transaksi", "$removed transaksi, total ${money(actuallyRemoving.sumOf { it.total })}: " +
-                            actuallyRemoving.take(5).joinToString { it.receiptNo })
                         Pair(removed, true)
                     } catch (e: Exception) {
                         // Jika penghapusan riwayat gagal, kembalikan stok ke kondisi semula.
@@ -8590,16 +8490,7 @@ class MainActivity : AppCompatActivity() {
                 .showWithTopClose()
             return
         }
-        showPinEntry(message, {
-            logActivity("PIN pemilik dipakai", message)
-            onGranted()
-        }, onRecovered = onGranted)
-    }
-
-    /** Mencatat aktivitas penting beserta nama kasir yang tertulis di pengaturan. */
-    private fun logActivity(action: String, detail: String) {
-        if (!::activityLog.isInitialized || !::prefs.isInitialized) return
-        activityLog.add(prefs.cashier.ifBlank { "Kasir" }, action, detail)
+        showPinEntry(message, onGranted, onRecovered = onGranted)
     }
 
     private fun lockMessage(remainingMs: Long): String {

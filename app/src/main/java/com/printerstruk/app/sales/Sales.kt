@@ -29,9 +29,7 @@ data class Sale(
     /** Poin yang dipakai membayar, nilainya dalam rupiah, dan poin yang didapat dari transaksi ini. */
     val pointsUsed: Int = 0,
     val pointsValue: Long = 0L,
-    val pointsEarned: Int = 0,
-    /** Cara bayar: CASH, TRANSFER, atau QRIS (lihat [PayMethod]). Data lama = CASH. */
-    val method: String = PayMethod.CASH
+    val pointsEarned: Int = 0
 ) {
     /** Jumlah harga barang sebelum diskon & poin. */
     val gross: Long get() = items.sumOf { it.subtotal }
@@ -52,7 +50,7 @@ data class Sale(
 /**
  * Format file riwayat (teks, kolom dipisah TAB):
  *   S  id  waktu  no_struk  uang_bayar  kasir  id_pelanggan  nama_pelanggan
- *      diskon  nama_diskon  poin_dipakai  nilai_poin  poin_didapat  metode_bayar
+ *      diskon  nama_diskon  poin_dipakai  nilai_poin  poin_didapat
  *   I  nama  jumlah  harga_jual  modal  id_produk      (satu baris per barang)
  * Kolom yang tidak ada di file versi lama dianggap kosong.
  * Baris yang rusak dilewati, jadi file yang terpotong tidak membuat seluruh riwayat hilang.
@@ -69,8 +67,7 @@ object SaleCodec {
         append(sale.customerId).append('\t')
         append(clean(sale.customerName)).append('\t')
         append(sale.discount).append('\t').append(clean(sale.discountLabel)).append('\t')
-        append(sale.pointsUsed).append('\t').append(sale.pointsValue).append('\t').append(sale.pointsEarned).append('\t')
-        append(PayMethod.normalize(sale.method)).append('\n')
+        append(sale.pointsUsed).append('\t').append(sale.pointsValue).append('\t').append(sale.pointsEarned).append('\n')
         for (i in sale.items) {
             append("I\t").append(clean(i.name)).append('\t').append(i.qty).append('\t')
             append(i.price).append('\t').append(i.cost).append('\t').append(i.productId).append('\t').append(i.unitQty).append('\n')
@@ -117,8 +114,7 @@ object SaleCodec {
                             discountLabel = p.getOrElse(9) { "" }.trim(),
                             pointsUsed = p.getOrElse(10) { "" }.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
                             pointsValue = p.getOrElse(11) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
-                            pointsEarned = p.getOrElse(12) { "" }.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
-                            method = PayMethod.normalize(p.getOrElse(13) { "" })
+                            pointsEarned = p.getOrElse(12) { "" }.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
                         )
                     }
                 }
