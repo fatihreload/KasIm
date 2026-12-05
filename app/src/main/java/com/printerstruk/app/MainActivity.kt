@@ -297,6 +297,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ownerPin: OwnerPinManager
     /** Penjualan yang sudah tersimpan untuk daftar barang saat ini (agar cetak ulang tidak tercatat dua kali). */
     private var currentSale: Sale? = null
+    /** DP dari pesanan nanti yang dialokasikan ke transaksi aktif. */
+    private var pendingSalePrepaid: Long = 0L
     private var payMethod: String = PayMethod.CASH
     private var currentSaleKey: String? = null
     private var historyKind = PeriodKind.TODAY
@@ -2907,6 +2909,10 @@ class MainActivity : AppCompatActivity() {
                 append("\n${if (allPriced) "Total" else "Total sementara"}: Rp ${ReceiptFormatter.rupiah(sum)}")
                 if (!allPriced) append(" (belum termasuk barang yang harganya belum terdata)")
                 append("\n")
+                if (order.paid > 0L) {
+                    append("DP diterima: Rp ${ReceiptFormatter.rupiah(order.paid)}\n")
+                    if (allPriced) append("Sisa tagihan: Rp ${ReceiptFormatter.rupiah((sum - order.paid).coerceAtLeast(0L))}\n")
+                }
             }
             append("\nTerima kasih.")
         }
@@ -3001,15 +3007,19 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(4), dp(18), dp(10))
         }
+        var menuDialog: androidx.appcompat.app.AlertDialog? = null
         labels.forEachIndexed { i, label ->
-            val actionButton = pendingButton(label, false) { actions[i]() }
+            val actionButton = pendingButton(label, false) {
+                menuDialog?.dismiss()
+                actions[i]()
+            }
             actionButton.gravity = Gravity.START or Gravity.CENTER_VERTICAL
             actionButton.minHeight = dp(52)
             menu.addView(actionButton, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 if (i > 0) topMargin = dp(5)
             })
         }
-        MaterialAlertDialogBuilder(this)
+        menuDialog = MaterialAlertDialogBuilder(this)
             .setTitle(item.name)
             .setView(menu)
             .setNegativeButton("Tutup", null)
@@ -3199,8 +3209,14 @@ class MainActivity : AppCompatActivity() {
             showError("Produk untuk barang yang dicentang tidak ditemukan lagi di daftar produk.")
             return
         }
-        if (kept.isEmpty()) pendingOrderStore.markDone(orderId, System.currentTimeMillis())
-        else pendingOrderStore.replaceItems(orderId, kept)
+        if (kept.isEmpty()) {
+            pendingOrderStore.markDone(orderId, System.currentTimeMillis())
+            pendingSalePrepaid = order.paid
+        } else {
+            pendingOrderStore.replaceItems(orderId, kept)
+            pendingSalePrepaid = 0L
+            if (order.paid > 0L) toast("DP tetap tercatat pada pesanan; alokasikan saat seluruh barang dimasukkan ke transaksi.")
+        }
         LocalBackup.autoBackupAsync(this)
         pendingOpenOrderId = null
         // Pelanggan pesanan otomatis terpilih di Transaksi (tidak perlu memilih ulang).
@@ -5630,13 +5646,16 @@ class MainActivity : AppCompatActivity() {
         val pricing = currentPricing()
         val total = pricing.total
         r.txtTotalLabel.text = if (count > 0) "Total bayar · $count barang" else "Total bayar"
-        r.txtTotal.text = "Rp ${ReceiptFormatter.rupiah(total)}"
+        val remaining = (total - pendingSalePrepaid).coerceAtLeast(0L)
+        r.txtTotal.text = if (pendingSalePrepaid > 0L)
+            "Rp ${ReceiptFormatter.rupiah(total)}\\nDP: Rp ${ReceiptFormatter.rupiah(pendingSalePrepaid)} · Sisa: Rp ${ReceiptFormatter.rupiah(remaining)}"
+        else "Rp ${ReceiptFormatter.rupiah(total)}"
         updateLoyaltyUi(pricing)
         val paid = parseNumber(r.inputPaid.text?.toString())
         r.txtChange.text = when {
-            paid == null -> "Kembalian: -"
-            paid < total -> "Uang bayar kurang Rp ${ReceiptFormatter.rupiah(total - paid)}"
-            else -> "Kembalian: Rp ${ReceiptFormatter.rupiah(paid - total)}"
+            paid == null -> "Sisa bayar: Rp ${ReceiptFormatter.rupiah(remaining)}"
+            paid < remaining -> "Uang bayar kurang Rp ${ReceiptFormatter.rupiah(remaining - paid)}"
+            else -> "Kembalian: Rp ${ReceiptFormatter.rupiah(paid - remaining)}"
         }
     }
 
@@ -7601,8 +7620,12 @@ class MainActivity : AppCompatActivity() {
             storeInfo = prefs.storeInfo,
             cashier = prefs.cashier,
             items = items.toList(),
-            paid = if (PayMethod.isCash(payMethod)) parseNumber(r.inputPaid.text?.toString()) else null,
-            footer = prefs.footer,
+            paid = if (PayMethod.isCash(payMethod)) (parseNumber(r.inputPaid.text?.toString()) ?: (pricing.total - pendingSalePrepaid).coerceAtLeast(0L)) + pendingSalePrepaid else null,
+            footer = if (pendingSalePrepaid > 0L) {
+                listOf(prefs.footer, "DP sebelumnya: Rp ${ReceiptFormatter.rupiah(pendingSalePrepaid)}",
+                    "Sisa dibayar saat pengambilan: Rp ${ReceiptFormatter.rupiah((pricing.total - pendingSalePrepaid).coerceAtLeast(0L))}")
+                    .filter { it.isNotBlank() }.joinToString("\\n")
+            } else prefs.footer,
             dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(now),
             receiptNo = currentSale?.receiptNo ?: SimpleDateFormat("yyMMddHHmmss", Locale.US).format(now),
             customer = cu?.name.orEmpty(),
@@ -7623,7 +7646,7 @@ class MainActivity : AppCompatActivity() {
         }
         val paid = data.paid
         if (paid != null && paid < data.total) {
-            showError("Uang bayar kurang dari total belanja.")
+            showError("Uang bayar kurang dari total setelah memperhitungkan DP.")
             return false
         }
         return true
@@ -7780,7 +7803,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun isCartSaved(): Boolean =
         currentSale != null && currentSaleKey == currentPricing().let { pr ->
-            cartKey(items, parseNumber(binding.sectionReceipt.inputPaid.text?.toString()), currentCustomer?.id ?: 0L, pr.discount, pr.pointsUsed)
+            cartKey(items,
+                (parseNumber(binding.sectionReceipt.inputPaid.text?.toString()) ?: (pr.total - pendingSalePrepaid).coerceAtLeast(0L)) + pendingSalePrepaid,
+                currentCustomer?.id ?: 0L, pr.discount, pr.pointsUsed) + "#DP" + pendingSalePrepaid
         }
 
     /**
@@ -7792,7 +7817,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun recordSale(data: ReceiptData, printed: Boolean, onSaved: (() -> Unit)? = null) {
         val customer = currentCustomer
-        val key = cartKey(data.items, data.paid, customer?.id ?: 0L, data.discount, data.pointsUsed)
+        val key = cartKey(data.items, data.paid, customer?.id ?: 0L, data.discount, data.pointsUsed) + "#DP" + pendingSalePrepaid
         val existing = currentSale
         if (existing != null && key == currentSaleKey) {
             if (!printed) toast("Penjualan ini sudah tersimpan di Riwayat.")
@@ -7803,7 +7828,7 @@ class MainActivity : AppCompatActivity() {
             time = existing?.time ?: System.currentTimeMillis(),
             receiptNo = data.receiptNo,
             cashier = data.cashier,
-            paid = data.paid,
+            paid = data.paid?.minus(pendingSalePrepaid)?.coerceAtLeast(0L),
             items = data.items,
             customerId = customer?.id ?: 0L,
             customerName = customer?.name.orEmpty(),
@@ -7812,7 +7837,8 @@ class MainActivity : AppCompatActivity() {
             pointsUsed = data.pointsUsed,
             pointsValue = data.pointsValue,
             pointsEarned = data.pointsEarned,
-            method = PayMethod.normalize(data.method)
+            method = PayMethod.normalize(data.method),
+            prepaid = pendingSalePrepaid.coerceAtLeast(0L)
         )
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -7875,6 +7901,7 @@ class MainActivity : AppCompatActivity() {
         items.clear()
         currentSale = null
         currentSaleKey = null
+        pendingSalePrepaid = 0L
         currentCustomer = null
         updateCustomerUi()
         binding.sectionReceipt.inputPaid.setText("")

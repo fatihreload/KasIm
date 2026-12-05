@@ -31,7 +31,9 @@ data class Sale(
     val pointsValue: Long = 0L,
     val pointsEarned: Int = 0,
     /** Cara bayar: CASH, TRANSFER, atau QRIS (lihat [PayMethod]). Data lama = CASH. */
-    val method: String = PayMethod.CASH
+    val method: String = PayMethod.CASH,
+    /** DP pesanan yang sudah diterima sebelum transaksi akhir. */
+    val prepaid: Long = 0L
 ) {
     /** Jumlah harga barang sebelum diskon & poin. */
     val gross: Long get() = items.sumOf { it.subtotal }
@@ -70,7 +72,7 @@ object SaleCodec {
         append(clean(sale.customerName)).append('\t')
         append(sale.discount).append('\t').append(clean(sale.discountLabel)).append('\t')
         append(sale.pointsUsed).append('\t').append(sale.pointsValue).append('\t').append(sale.pointsEarned).append('\t')
-        append(PayMethod.normalize(sale.method)).append('\n')
+        append(PayMethod.normalize(sale.method)).append('\t').append(sale.prepaid.coerceAtLeast(0L)).append('\n')
         for (i in sale.items) {
             append("I\t").append(clean(i.name)).append('\t').append(i.qty).append('\t')
             append(i.price).append('\t').append(i.cost).append('\t').append(i.productId).append('\t').append(i.unitQty).append('\n')
@@ -118,7 +120,8 @@ object SaleCodec {
                             pointsUsed = p.getOrElse(10) { "" }.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
                             pointsValue = p.getOrElse(11) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
                             pointsEarned = p.getOrElse(12) { "" }.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
-                            method = PayMethod.normalize(p.getOrElse(13) { "" })
+                            method = PayMethod.normalize(p.getOrElse(13) { "" }),
+                            prepaid = p.getOrElse(14) { "" }.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
                         )
                     }
                 }

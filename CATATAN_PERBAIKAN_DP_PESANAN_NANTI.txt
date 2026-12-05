@@ -1,0 +1,11 @@
+PERBAIKAN PESANAN NANTI - DP DAN MENU TINDAKAN
+
+1. Menu tindakan barang otomatis menutup setelah salah satu tindakan dipilih.
+2. Pesan WhatsApp pelanggan kini mencantumkan DP yang sudah diterima dan sisa tagihan (jika total harga lengkap).
+3. Saat seluruh barang pesanan dipindahkan ke transaksi, DP dibawa ke transaksi aktif dan ditampilkan sebagai DP serta sisa pembayaran.
+4. Riwayat penjualan menyimpan nilai DP terpisah dari pembayaran akhir; format riwayat lama tetap terbaca.
+5. Perhitungan laci kas menghitung DP saat diterima dan hanya menambahkan sisa pembayaran pada transaksi akhir, untuk menghindari hitung ganda.
+6. Jika hanya sebagian barang dipindahkan, DP tetap melekat pada pesanan agar tidak dialokasikan dua kali.
+
+CATATAN BUILD:
+Kompilasi belum dapat diverifikasi di lingkungan ini karena Gradle 8.9 harus diunduh dari services.gradle.org dan koneksi internet tidak tersedia.

@@ -109,14 +109,15 @@ object CashCalc {
             if ("Pembelian ${sale.receiptNo}" in debtTitles) return@forEach
             if (!PayMethod.isCash(sale.method)) {
                 // Transfer/QRIS masuk rekening, bukan laci: dicatat terpisah, tidak menambah uang tunai.
-                nonCash += sale.total
+                nonCash += (sale.total - sale.prepaid).coerceAtLeast(0L)
                 count++
                 return@forEach
             }
             val paid = sale.paid
             val total = sale.total
-            cash += if (paid == null || paid >= total) total else paid.coerceAtLeast(0L)
-            if (paid != null && paid > total) change += paid - total
+            val remaining = (total - sale.prepaid).coerceAtLeast(0L)
+            cash += if (paid == null || paid >= remaining) remaining else paid.coerceAtLeast(0L)
+            if (paid != null && paid > remaining) change += paid - remaining
             count++
         }
         val debtCash = debts.sumOf { d -> d.payments.filter { it.time >= from && it.time < to }.sumOf { it.amount } } + additionalCashIn
