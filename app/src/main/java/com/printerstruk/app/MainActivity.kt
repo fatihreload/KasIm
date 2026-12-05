@@ -115,6 +115,8 @@ import com.printerstruk.app.databinding.ActivityMainBinding
 import com.printerstruk.app.databinding.DialogCustomerBinding
 import com.printerstruk.app.databinding.DialogCustomerPickerBinding
 import com.printerstruk.app.databinding.ItemCustomerRowBinding
+import com.printerstruk.app.databinding.ItemProductCardBinding
+import com.printerstruk.app.databinding.ItemProductUnitBinding
 import com.printerstruk.app.databinding.DialogProductBinding
 import com.printerstruk.app.databinding.DialogPinBinding
 import com.printerstruk.app.databinding.DialogProductPickerBinding
@@ -6087,55 +6089,128 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Tutup", null).show()
     }
 
+    /** Membuat satu kartu produk (foto, nama, stok, harga per satuan jual, barcode, kedaluwarsa). */
+    private fun buildProductCard(p: Product, parent: ViewGroup): View {
+        val c = ItemProductCardBinding.inflate(layoutInflater, parent, false)
+        val alertRed = ContextCompat.getColor(this, R.color.status_error)
+        val okGreen = ContextCompat.getColor(this, R.color.status_ok)
+        val warnColor = ContextCompat.getColor(this, R.color.status_warn)
+        val lowOrExpired = StockOps.isLow(p) || ExpiryOps.isExpired(p)
+
+        c.txtCardName.text = p.name
+        if (lowOrExpired) c.txtCardName.setTextColor(alertRed)
+
+        // Stok
+        when {
+            !p.trackStock -> {
+                c.txtCardStock.text = "Stok tidak dihitung"
+                c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_off)
+                c.txtCardStock.setTextColor(ContextCompat.getColor(this, R.color.status_off))
+            }
+            StockOps.isLow(p) -> {
+                c.txtCardStock.text = "Stok : ${p.stock}"
+                c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_error)
+                c.txtCardStock.setTextColor(alertRed)
+            }
+            else -> {
+                c.txtCardStock.text = "Stok : ${p.stock}"
+                c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_ok)
+                c.txtCardStock.setTextColor(okGreen)
+            }
+        }
+
+        // Harga per satuan jual
+        c.cardUnitsContainer.removeAllViews()
+        p.sellUnits().forEach { unit ->
+            val u = ItemProductUnitBinding.inflate(layoutInflater, c.cardUnitsContainer, false)
+            u.imgUnitIcon.setImageResource(
+                when (unit.label) {
+                    SellUnit.PACK -> R.drawable.cube3d_green
+                    SellUnit.DUS -> R.drawable.cube3d_orange
+                    else -> R.drawable.cube3d_blue
+                }
+            )
+            val salePrice = p.priceForUnit(unit.unitQty, unit.price)
+            u.txtUnitLabel.text = if (unit.unitQty > 1) "${unit.label} (isi ${unit.unitQty})" else unit.label
+            u.txtUnitPrice.text = "Rp. ${ReceiptFormatter.rupiah(salePrice)}"
+            if (unit.cost > 0L) {
+                val profit = salePrice - unit.cost
+                val color = if (profit >= 0L) okGreen else alertRed
+                u.txtUnitProfit.text = if (profit >= 0L) "Untung Rp. ${ReceiptFormatter.rupiah(profit)}"
+                else "Rugi Rp. ${ReceiptFormatter.rupiah(-profit)}"
+                u.txtUnitProfit.setTextColor(color)
+                ContextCompat.getDrawable(this, R.drawable.ic_trend_up)?.mutate()?.let { arrow ->
+                    arrow.setTint(color)
+                    val size = dp(14)
+                    arrow.setBounds(0, 0, size, size)
+                    u.txtUnitProfit.setCompoundDrawablesRelative(arrow, null, null, null)
+                }
+            } else {
+                u.txtUnitProfit.isVisible = false
+            }
+            c.cardUnitsContainer.addView(u.root)
+        }
+
+        // Barcode
+        c.txtCardBarcode.text = if (p.barcode.isEmpty()) "Tanpa Barcode" else p.barcode
+
+        // Kedaluwarsa
+        val days = ExpiryOps.daysLeft(p)
+        if (days == null) {
+            c.cardExpiryBlock.isVisible = false
+        } else {
+            c.cardExpiryBlock.isVisible = true
+            c.txtCardExpiry.text = "Expired : ${ExpiryOps.display(p.expiry)}"
+            val (pillText, pillBg, pillColor) = when {
+                days < 0 -> Triple("Lewat ${-days} hari", R.drawable.bg_pill_error, alertRed)
+                days == 0 -> Triple("Hari ini", R.drawable.bg_pill_error, alertRed)
+                days <= 7 -> Triple("$days Hari lagi", R.drawable.bg_pill_error, alertRed)
+                days <= ExpiryOps.WARN_DAYS -> Triple("$days Hari lagi", R.drawable.bg_pill_warn, warnColor)
+                else -> Triple("$days Hari lagi", R.drawable.bg_pill_ok, okGreen)
+            }
+            c.txtCardExpiryPill.text = pillText
+            c.txtCardExpiryPill.setBackgroundResource(pillBg)
+            c.txtCardExpiryPill.setTextColor(pillColor)
+        }
+
+        // Foto produk
+        if (lowOrExpired) c.imgCardPhoto.setColorFilter(alertRed)
+        if (bindProductPhoto(c.imgCardPhoto, p.id, 52)) {
+            c.imgCardPhoto.setOnClickListener { showProductPhoto(p) }
+        }
+
+        c.root.setOnClickListener { showProductDialog(p) }
+        c.root.setOnLongClickListener {
+            showRestockDialog(p)
+            true
+        }
+        return c.root
+    }
+
     private fun renderProducts() {
         val pr = binding.sectionProducts
         val query = pr.inputProductSearch.text?.toString().orEmpty()
         val found = ProductSearch.filter(products, query)
         pr.productsContainer.removeAllViews()
-        found.take(MAX_PRODUCT_ROWS).forEach { p ->
-            val prow = ItemProductRowBinding.inflate(layoutInflater, pr.productsContainer, false)
-            val stockSummary = if (p.trackStock) "stok ${p.stock}" else "stok tidak dihitung"
-            // Nama dan stok dibuat satu baris dengan jarak yang jelas.
-            prow.txtProductName.text = "${p.name}    -    $stockSummary"
-            val priceLines = p.sellUnits().map { unit ->
-                val salePrice = p.priceForUnit(unit.unitQty, unit.price)
-                val profit = if (unit.cost > 0L) salePrice - unit.cost else null
-                val profitLabel = profit?.let {
-                    if (it >= 0L) " - Untung Rp. ${ReceiptFormatter.rupiah(it)}"
-                    else " - Rugi Rp. ${ReceiptFormatter.rupiah(-it)}"
-                }.orEmpty()
-                "• ${unit.label} Rp. ${ReceiptFormatter.rupiah(salePrice)}$profitLabel"
+        // Kartu produk disusun 2 kolom: produk A di kiri, produk B di kanan, lalu ke bawah.
+        found.take(MAX_PRODUCT_ROWS).chunked(2).forEach { pair ->
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                weightSum = 2f
             }
-            val barcodeInfo = if (p.barcode.isEmpty()) "Tanpa Barcode" else "Barcode : ${p.barcode}"
-            val daysLeft = ExpiryOps.daysLeft(p)
-            val expiryText = daysLeft?.let { days ->
-                val date = ExpiryOps.display(p.expiry)
-                when {
-                    days < 0 -> "Expired : $date (${-days} hari lalu)"
-                    days == 0 -> "Expired : $date (Hari ini)"
-                    else -> "Expired : $date ($days Hari lagi)"
-                }
-            }.orEmpty()
-            prow.txtProductInfo.text = (priceLines + listOf(barcodeInfo, expiryText))
-                .filter { it.isNotEmpty() }.joinToString("\n")
-            prow.txtProductPrice.isVisible = false
-            if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) {
-                val alertRed = ContextCompat.getColor(this, R.color.status_error)
-                prow.txtProductName.setTextColor(alertRed)
-                prow.txtProductInfo.setTextColor(alertRed)
-                prow.txtProductPrice.setTextColor(alertRed)
-                prow.imgRowIcon.setColorFilter(alertRed)
+            pair.forEachIndexed { index, p ->
+                val card = buildProductCard(p, pr.productsContainer)
+                line.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    topMargin = dp(8)
+                    if (index == 0) marginEnd = dp(4) else marginStart = dp(4)
+                })
             }
-            prow.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(p.price)}"
-            if (bindProductPhoto(prow.imgRowIcon, p.id, 48)) {
-                prow.imgRowIcon.setOnClickListener { showProductPhoto(p) }
+            if (pair.size == 1) {
+                // Jumlah ganjil: sisakan ruang kosong di kanan agar kartu tetap setengah lebar.
+                line.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(4) })
             }
-            prow.root.setOnClickListener { showProductDialog(p) }
-            prow.root.setOnLongClickListener {
-                showRestockDialog(p)
-                true
-            }
-            pr.productsContainer.addView(prow.root)
+            pr.productsContainer.addView(line, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
 
         var countText = if (query.isBlank()) "${products.size} produk" else "${found.size} dari ${products.size} produk"

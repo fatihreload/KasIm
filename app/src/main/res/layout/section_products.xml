@@ -95,37 +95,26 @@
         android:textSize="13sp"
         android:textStyle="bold" />
 
-    <com.google.android.material.card.MaterialCardView
-        style="@style/KasirCard"
-        android:layout_marginTop="8dp">
+    <TextView
+        android:id="@+id/txtEmptyProducts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingStart="16dp"
+        android:paddingTop="28dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="28dp"
+        android:text="Belum ada produk.\nTekan &quot;Tambah produk&quot; atau scan barcode barang untuk mulai."
+        android:textColor="@color/text_secondary"
+        android:textSize="14sp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp">
-
-            <TextView
-                android:id="@+id/txtEmptyProducts"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingTop="28dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="28dp"
-                android:text="Belum ada produk.\nTekan &quot;Tambah produk&quot; atau scan barcode barang untuk mulai."
-                android:textColor="@color/text_secondary"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:id="@+id/productsContainer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    <!-- Daftar produk: kartu 2 kolom (baris dibuat lewat kode) -->
+    <LinearLayout
+        android:id="@+id/productsContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
 
     <TextView
         style="@style/HintText"
