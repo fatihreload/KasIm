@@ -93,6 +93,9 @@ import com.printerstruk.app.management.PendingItem
 import com.printerstruk.app.management.PendingMatch
 import com.printerstruk.app.management.PendingOrder
 import com.printerstruk.app.management.PendingOrderStore
+import com.printerstruk.app.management.CashCalc
+import com.printerstruk.app.management.CashFloatStore
+import com.printerstruk.app.management.CashSummary
 import com.printerstruk.app.loyalty.Discount
 import com.printerstruk.app.loyalty.DiscountType
 import com.printerstruk.app.loyalty.LoyaltyCalc
@@ -269,6 +272,8 @@ class MainActivity : AppCompatActivity() {
     private var debts: List<Debt> = emptyList()
     private var showOnlyUnpaidDebts = true
     private lateinit var expenseStore: ExpenseStore
+    private lateinit var cashFloatStore: CashFloatStore
+    private var cashPromptChecked = false
     private lateinit var stockMovementStore: StockMovementStore
     private lateinit var lostItemStore: LostItemStore
     private lateinit var returnItemStore: ReturnItemStore
@@ -496,6 +501,7 @@ class MainActivity : AppCompatActivity() {
         debts = debtStore.all()
         DebtReminderScheduler.scheduleAll(this)
         expenseStore = ExpenseStore(this)
+        cashFloatStore = CashFloatStore(this)
         stockMovementStore = StockMovementStore(this)
         lostItemStore = LostItemStore(this)
         returnItemStore = ReturnItemStore(this)
@@ -987,7 +993,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Navigasi halaman ----------
 
-    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK, RETURNS, PENDING, LOYALTY }
+    private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK, RETURNS, PENDING, LOYALTY, CASH }
 
     private fun pageTitle(page: Page): String = when (page) {
         Page.HOME -> "Beranda"
@@ -1002,6 +1008,7 @@ class MainActivity : AppCompatActivity() {
         Page.RETURNS -> "Retur Barang"
         Page.PENDING -> "Pesanan Nanti"
         Page.LOYALTY -> "Poin & Diskon"
+        Page.CASH -> "Modal Kas"
         Page.HISTORY -> "Riwayat Penjualan"
         Page.REPORT -> "Laporan & Rekap"
         Page.TELEGRAM -> "Telegram"
@@ -1025,6 +1032,7 @@ class MainActivity : AppCompatActivity() {
         Page.RETURNS -> "Barang reject yang diambil sales untuk diganti"
         Page.PENDING -> "Bon titipan pelanggan: scan & cocokkan barangnya"
         Page.LOYALTY -> "Aturan poin dan diskon, hanya untuk pemilik toko"
+        Page.CASH -> "Modal recehan untuk kembalian & cek uang di laci"
         Page.HISTORY -> "Semua transaksi tersimpan"
         Page.REPORT -> "Ringkasan omzet dan penjualan"
         Page.TELEGRAM -> "Pengaturan dan laporan melalui Telegram"
@@ -1044,6 +1052,7 @@ class MainActivity : AppCompatActivity() {
         Page.RETURNS -> R.id.navMore
         Page.PENDING -> R.id.navMore
         Page.LOYALTY -> R.id.navMore
+        Page.CASH -> R.id.navMore
         Page.TELEGRAM -> R.id.navTelegram
         Page.MORE -> R.id.navMore
         else -> R.id.navHome
@@ -1344,6 +1353,7 @@ class MainActivity : AppCompatActivity() {
             managementRow(column, "Poin & diskon", "Atur poin pelanggan dan pilihan diskon (PIN pemilik)", "🎁") {
                 requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.") { openPage(Page.LOYALTY) }
             }
+            managementRow(column, "Modal kas harian", "Catat uang recehan untuk kembalian & cek uang di laci", "💵") { openPage(Page.CASH) }
             managementRow(column, "Retur barang", "Catat barang reject yang diambil sales & status tukar", "↩️") { openPage(Page.RETURNS) }
             managementRow(column, "Riwayat stok", "Lihat stok masuk, penjualan, dan koreksi", "📋") { showStockHistory() }
             managementRow(column, "Manajemen kasir", "Satu akun pemilik dengan PIN", "🔐") { showCashierManagement() }
@@ -1394,6 +1404,7 @@ class MainActivity : AppCompatActivity() {
             title.contains("barcode", ignoreCase = true) -> R.drawable.home3d_scan
             title.contains("pesanan nanti", ignoreCase = true) -> R.drawable.more3d_pending
             title.contains("poin", ignoreCase = true) || title.contains("diskon", ignoreCase = true) -> R.drawable.more3d_loyalty
+            title.contains("modal", ignoreCase = true) -> R.drawable.more3d_cash
             title.contains("retur", ignoreCase = true) -> R.drawable.more3d_return
             else -> R.drawable.more3d_document
         }
@@ -3051,6 +3062,251 @@ class MainActivity : AppCompatActivity() {
         openPage(Page.RECEIPT)
     }
 
+    // ---------- Modal kas harian (uang recehan untuk kembalian) ----------
+
+    private fun todayKey(time: Long = System.currentTimeMillis()): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(time))
+
+    /** Uang tunai yang masuk/keluar laci hari ini (penjualan tunai, cicilan diterima, pengeluaran). */
+    private fun todayCashSummary(): CashSummary {
+        val p = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
+        val sales = saleStore.all().filter { it.time >= p.from && it.time < p.to }
+        val spent = expenseStore.all().filter { it.time >= p.from && it.time < p.to }.map { it.amount }
+        return CashCalc.summarize(sales, debtStore.all(), spent, p.from, p.to)
+    }
+
+    /** Sekali tiap aplikasi dibuka: ingatkan mengisi modal kas bila hari ini belum diisi. */
+    private fun maybePromptCashFloat() {
+        if (cashPromptChecked) return
+        cashPromptChecked = true
+        val today = todayKey()
+        if (prefs.cashPromptOff || prefs.cashPromptSkipDate == today) return
+        if (cashFloatStore.get(today) != null) return
+        if (isFinishing || isDestroyed) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Modal kas hari ini")
+            .setMessage("Sudah menyiapkan uang recehan untuk kembalian? Catat modal awalnya agar uang di laci bisa dicek saat tutup toko.")
+            .setPositiveButton("Isi modal") { _, _ -> showCashFloatDialog() }
+            .setNegativeButton("Nanti", null)
+            .setNeutralButton("Lewati hari ini") { _, _ -> prefs.cashPromptSkipDate = today }
+            .showWithTopClose()
+    }
+
+    /** Mengisi / mengubah modal awal hari ini: total langsung, atau dibantu hitung per pecahan. */
+    private fun showCashFloatDialog() {
+        val date = todayKey()
+        val existing = cashFloatStore.get(date)
+        val saved = CashCalc.parseCounts(existing?.counts.orEmpty())
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(4)) }
+        val total = EditText(this).apply {
+            hint = "Total modal (Rp)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(16))
+        }
+        formatRupiahInput(total)
+        if (existing != null) total.setText(existing.opening.toString())
+        column.addView(total)
+        column.addView(TextView(this).apply {
+            text = "Bantu hitung per pecahan (boleh dikosongkan)"
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, dp(12), 0, dp(4))
+        })
+        val fields = linkedMapOf<Long, EditText>()
+        fun recompute() {
+            val sum = fields.entries.sumOf { (value, field) -> value * (field.text.toString().toIntOrNull() ?: 0) }
+            if (sum > 0L) total.setText(sum.toString())
+        }
+        CashCalc.DENOMINATIONS.forEach { value ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(TextView(this).apply {
+                text = "Rp ${ReceiptFormatter.rupiah(value)}" + if (value <= 1_000L) "  (koin)" else ""
+                textSize = 15f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val count = EditText(this).apply {
+                hint = "0"; gravity = Gravity.CENTER; setSingleLine(true)
+                inputType = InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf<InputFilter>(InputFilter.LengthFilter(5))
+                saved[value]?.let { setText(it.toString()) }
+            }
+            count.doAfterTextChanged { recompute() }
+            fields[value] = count
+            row.addView(count, LinearLayout.LayoutParams(dp(90), ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.addView(TextView(this).apply { text = "  lembar/keping"; textSize = 11f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary)) })
+            column.addView(row)
+        }
+        val note = EditText(this).apply { hint = "Catatan (opsional)"; setSingleLine(true); setText(existing?.note.orEmpty()) }
+        column.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) "Modal kas hari ini" else "Ubah modal kas hari ini")
+            .setView(ScrollView(this).apply { addView(column) })
+            .setPositiveButton("Simpan", null)
+            .setNegativeButton("Batal", null)
+            .showWithTopClose().also { dialog ->
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val amount = parseNumber(total.text?.toString())
+                    if (amount == null || amount < 0L) { toast("Isi total modal."); return@setOnClickListener }
+                    val counts = fields.mapValues { it.value.text.toString().toIntOrNull() ?: 0 }
+                    cashFloatStore.saveOpening(date, amount, CashCalc.encodeCounts(counts), note.text?.toString().orEmpty())
+                    LocalBackup.autoBackupAsync(this)
+                    dialog.dismiss()
+                    toast("Modal kas hari ini: ${money(amount)}")
+                    if (shownPage == Page.CASH) renderCashPage()
+                }
+            }
+    }
+
+    /** Tutup kas: hitung uang di laci, bandingkan dengan perkiraan aplikasi. */
+    private fun showCashCloseDialog() {
+        val date = todayKey()
+        val day = cashFloatStore.get(date)
+        if (day == null) { toast("Isi modal awal hari ini dulu."); return }
+        val expected = todayCashSummary().expected(day.opening)
+        askLong(
+            "Hitung uang di laci",
+            "Hitung semua uang di laci sekarang, lalu isi totalnya.\nPerkiraan aplikasi: ${money(expected)}",
+            0L, 11
+        ) { actual ->
+            cashFloatStore.saveClosing(date, actual, expected, System.currentTimeMillis())
+            LocalBackup.autoBackupAsync(this)
+            val diff = actual - expected
+            val result = when {
+                diff == 0L -> "Pas. Uang di laci sama dengan perkiraan."
+                diff > 0L -> "Lebih ${money(diff)} dari perkiraan."
+                else -> "Kurang ${money(-diff)} dari perkiraan."
+            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Hasil hitung kas")
+                .setMessage("Uang di laci: ${money(actual)}\nPerkiraan: ${money(expected)}\n\n$result")
+                .setPositiveButton("OK", null)
+                .showWithTopClose()
+            if (shownPage == Page.CASH) renderCashPage()
+        }
+    }
+
+    private fun renderCashPage() {
+        val box = binding.sectionStockCheck.root as LinearLayout
+        box.removeAllViews()
+        val cardColor = ContextCompat.getColor(this, R.color.card)
+        val lineColor = ContextCompat.getColor(this, R.color.divider)
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
+        val soft = ContextCompat.getColor(this, R.color.text_secondary)
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val badColor = ContextCompat.getColor(this, R.color.status_error)
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val today = todayKey()
+        val day = cashFloatStore.get(today)
+        val summary = todayCashSummary()
+
+        fun section(title: String): LinearLayout {
+            box.addView(TextView(this).apply {
+                text = title; textSize = 16f; setTypeface(typeface, Typeface.BOLD); setTextColor(dark)
+                setPadding(dp(2), dp(14), 0, dp(6))
+            })
+            val card = pendingCard(cardColor, lineColor)
+            box.addView(card, LinearLayout.LayoutParams(match, wrap))
+            return card
+        }
+        fun line(parent: LinearLayout, label: String, value: String, bold: Boolean = false, color: Int = dark) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(4), 0, dp(4)) }
+            row.addView(TextView(this).apply {
+                text = label; textSize = if (bold) 16f else 14f; setTextColor(if (bold) dark else soft)
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+            }, LinearLayout.LayoutParams(0, wrap, 1f))
+            row.addView(TextView(this).apply {
+                text = value; textSize = if (bold) 16f else 14f; setTextColor(color)
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+            })
+            parent.addView(row, LinearLayout.LayoutParams(match, wrap))
+        }
+
+        // ----- Modal awal -----
+        val dateText = SimpleDateFormat("EEEE, d MMM yyyy", localeId).format(Date())
+        val openCard = section("Modal awal · $dateText")
+        if (day == null) {
+            openCard.addView(TextView(this).apply {
+                text = "Belum diisi. Catat uang recehan yang kamu siapkan untuk kembalian hari ini."
+                textSize = 14f; setTextColor(soft); setPadding(0, 0, 0, dp(8))
+            })
+            openCard.addView(pendingButton("Isi modal hari ini", true) { showCashFloatDialog() }, LinearLayout.LayoutParams(match, wrap))
+        } else {
+            line(openCard, "Modal awal", money(day.opening), bold = true)
+            val counts = CashCalc.parseCounts(day.counts)
+            if (counts.isNotEmpty()) {
+                openCard.addView(TextView(this).apply {
+                    text = counts.entries.sortedBy { it.key }.joinToString("  •  ") { "${ReceiptFormatter.rupiah(it.key)} × ${it.value}" }
+                    textSize = 12f; setTextColor(soft); setPadding(0, dp(2), 0, dp(4))
+                })
+            }
+            if (day.note.isNotBlank()) openCard.addView(TextView(this).apply { text = "Catatan: ${day.note}"; textSize = 12f; setTextColor(soft) })
+            openCard.addView(pendingButton("Ubah modal (PIN pemilik)", false) {
+                requireOwnerPin("Mengubah modal kas hanya boleh dengan PIN pemilik toko.") { showCashFloatDialog() }
+            }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+        }
+
+        // ----- Perkiraan uang di laci -----
+        if (day != null) {
+            val expected = summary.expected(day.opening)
+            val drawer = section("Perkiraan uang di laci sekarang")
+            line(drawer, "Modal awal", money(day.opening))
+            line(drawer, "+ Penjualan tunai (${summary.salesCount} transaksi)", money(summary.salesCash))
+            if (summary.debtCash > 0L) line(drawer, "+ Cicilan / hutang diterima", money(summary.debtCash))
+            if (summary.expenses > 0L) line(drawer, "− Pengeluaran hari ini", money(summary.expenses))
+            line(drawer, "Perkiraan di laci", money(expected), bold = true, color = okColor)
+            drawer.addView(TextView(this).apply {
+                text = "Kembalian sudah dihitung: uang yang masuk laci hanya sebesar belanja. " +
+                    "Kembalian yang diberikan hari ini ${money(summary.changeGiven)}."
+                textSize = 12f; setTextColor(soft); setPadding(0, dp(6), 0, dp(6))
+            })
+            if (day.isClosed) {
+                val diff = day.difference
+                line(drawer, "Hitung terakhir", money(day.closing))
+                line(drawer, "Selisih saat dihitung", when {
+                    diff == 0L -> "Pas"
+                    diff > 0L -> "Lebih ${money(diff)}"
+                    else -> "Kurang ${money(-diff)}"
+                }, bold = true, color = if (diff == 0L) okColor else badColor)
+            }
+            drawer.addView(pendingButton(if (day.isClosed) "Hitung ulang uang di laci" else "Hitung uang di laci (tutup kas)", true) {
+                showCashCloseDialog()
+            }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+        }
+
+        // ----- Pengingat -----
+        val remindCard = section("Pengingat")
+        remindCard.addView(com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = "Ingatkan isi modal tiap buka aplikasi"; textSize = 14f; setTextColor(dark)
+            isChecked = !prefs.cashPromptOff
+            setOnCheckedChangeListener { _, on -> prefs.cashPromptOff = !on }
+        }, LinearLayout.LayoutParams(match, wrap))
+
+        // ----- Riwayat -----
+        val history = cashFloatStore.all().filter { it.date != today }.sortedByDescending { it.date }.take(7)
+        if (history.isNotEmpty()) {
+            val histCard = section("Riwayat modal kas")
+            val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val show = SimpleDateFormat("EEE, d MMM", localeId)
+            history.forEach { h ->
+                val label = runCatching { show.format(parse.parse(h.date)!!) }.getOrDefault(h.date)
+                line(histCard, label, "Modal ${money(h.opening)}")
+                if (h.isClosed) {
+                    val diff = h.difference
+                    histCard.addView(TextView(this).apply {
+                        text = "Hitung ${money(h.closing)} · " + when {
+                            diff == 0L -> "pas"
+                            diff > 0L -> "lebih ${money(diff)}"
+                            else -> "kurang ${money(-diff)}"
+                        }
+                        textSize = 12f; setTextColor(if (diff == 0L) okColor else badColor)
+                        setPadding(0, 0, 0, dp(4))
+                    })
+                }
+            }
+        }
+    }
+
     // ---------- Poin & diskon (aturannya dibuat pemilik toko) ----------
 
     private fun invalidatePointBalances() = pointBalanceCache.clear()
@@ -4675,7 +4931,7 @@ class MainActivity : AppCompatActivity() {
         binding.sectionCode.root.isVisible = page == Page.CODE
         binding.sectionChrome.root.isVisible = page == Page.CHROME
         binding.sectionMore.root.isVisible = page == Page.MORE
-        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOWSTOCK || page == Page.RETURNS || page == Page.PENDING || page == Page.LOYALTY
+        binding.sectionStockCheck.root.isVisible = page == Page.STOCKCHECK || page == Page.LOSTITEMS || page == Page.LOWSTOCK || page == Page.RETURNS || page == Page.PENDING || page == Page.LOYALTY || page == Page.CASH
         if (page != Page.STOCKCHECK && page != Page.LOSTITEMS) stockCheckUnlocked = false
         binding.sectionDocument.root.isVisible = page == Page.DOCUMENT
 
@@ -4712,6 +4968,7 @@ class MainActivity : AppCompatActivity() {
             Page.RETURNS -> renderReturnsPage()
             Page.PENDING -> renderPendingPage()
             Page.LOYALTY -> renderLoyaltyPage()
+            Page.CASH -> renderCashPage()
             Page.CUSTOMERS -> refreshCustomers()
             Page.DEBTS -> refreshDebts()
             else -> {}
@@ -4834,6 +5091,7 @@ class MainActivity : AppCompatActivity() {
             h.txtRecentEmpty.isVisible = recent.isEmpty()
         }
         homeJob?.invokeOnCompletion { h.recentContainer.post { skeleton?.cancel() } }
+        h.root.post { maybePromptCashFloat() }
     }
 
     /** Kartu "Penjualan Hari Ini" diketuk: tampilkan trafik toko (transaksi per jam). */

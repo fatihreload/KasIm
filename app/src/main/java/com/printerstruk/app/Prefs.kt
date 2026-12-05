@@ -20,6 +20,15 @@ class Prefs(context: Context) {
         get() = sp.getString("theme_mode", "system") ?: "system"
         set(value) = sp.edit().putString("theme_mode", value).apply()
 
+    /** Pengingat mengisi modal kas harian: dimatikan pemilik / dilewati untuk tanggal tertentu (yyyy-MM-dd). */
+    var cashPromptOff: Boolean
+        get() = sp.getBoolean("cash_prompt_off", false)
+        set(value) = sp.edit().putBoolean("cash_prompt_off", value).apply()
+
+    var cashPromptSkipDate: String
+        get() = sp.getString("cash_prompt_skip_date", "") ?: ""
+        set(value) = sp.edit().putString("cash_prompt_skip_date", value).apply()
+
     var storeName: String
         get() = sp.getString("store_name", "") ?: ""
         set(value) = sp.edit().putString("store_name", value).apply()

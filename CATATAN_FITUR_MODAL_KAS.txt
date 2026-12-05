@@ -1,0 +1,12 @@
+FITUR MODAL KAS HARIAN (Lainnya -> "Modal kas harian")
+
+- Modal awal = uang recehan yang disiapkan pemilik saat buka toko untuk kembalian.
+  Diisi sebagai total langsung, atau dibantu hitung per pecahan (100, 200, 500, 1.000, 2.000, ... 100.000).
+- Pengingat muncul sekali tiap aplikasi dibuka bila modal hari ini belum diisi
+  (tombol: Isi modal / Nanti / Lewati hari ini; bisa dimatikan di halaman Modal kas).
+- Mengubah modal yang sudah diisi wajib PIN pemilik.
+- Perkiraan uang di laci = modal awal + penjualan tunai + cicilan/hutang diterima - pengeluaran hari ini.
+  Penjualan tunai dihitung sebesar belanja (kembalian sudah keluar dari laci). Penjualan yang dicatat sebagai
+  hutang/cicilan tidak dihitung penuh; yang dihitung hanya pembayaran yang diterima.
+- "Hitung uang di laci": isi hasil hitung, aplikasi menampilkan lebih/kurang/pas dan menyimpannya di riwayat.
+- Data: cash_float.tsv (ikut Backup & Restore). File: management/CashFloat.kt, MainActivity.kt, Prefs.kt.
