@@ -3005,7 +3005,7 @@ class MainActivity : AppCompatActivity() {
             val actionButton = pendingButton(label, false) { actions[i]() }
             actionButton.gravity = Gravity.START or Gravity.CENTER_VERTICAL
             actionButton.minHeight = dp(52)
-            menu.addView(actionButton, LinearLayout.LayoutParams(-1, wrap).apply {
+            menu.addView(actionButton, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 if (i > 0) topMargin = dp(5)
             })
         }
