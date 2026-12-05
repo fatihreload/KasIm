@@ -2553,23 +2553,29 @@ class MainActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             hint = "Nominal DP (Rp)"
             inputType = InputType.TYPE_CLASS_NUMBER
+            // Tampilkan DP saat ini agar pengguna bisa mengganti nominal, bukan menambahkannya lagi.
+            if (order.paid > 0L) setText("Rp. ${ReceiptFormatter.rupiah(order.paid)}")
         }
         formatRupiahInput(input)
-        MaterialAlertDialogBuilder(this).setTitle("Catat uang muka pelanggan")
-            .setMessage("Pembayaran DP dicatat pada pesanan ini. Perkiraan total dihitung dari harga produk yang sudah cocok.")
+        MaterialAlertDialogBuilder(this).setTitle("Ubah uang muka pelanggan")
+            .setMessage("Masukkan total DP yang benar. Nominal ini akan menggantikan DP sebelumnya, bukan ditambahkan.")
             .setView(input).setPositiveButton("Simpan", null).setNegativeButton("Batal", null)
             .create().also { dialog ->
                 dialog.setOnShowListener {
                     dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                         val amount = parseNumber(input.text?.toString()) ?: 0L
                         val (estimated, priced) = pendingOrderTotal(order)
-                        if (priced && amount > (estimated - order.paid).coerceAtLeast(0L)) {
-                            input.error = "DP melebihi sisa perkiraan tagihan"; return@setOnClickListener
+                        if (amount < 0L) { input.error = "Nominal DP tidak valid"; return@setOnClickListener }
+                        if (priced && amount > estimated) {
+                            input.error = "DP melebihi perkiraan total tagihan"; return@setOnClickListener
                         }
-                        val updated = pendingOrderStore.addPayment(order.id, amount, "DP pelanggan")
-                        if (updated != null) runCatching { cashInMovementStore.add(amount, "DP pesanan ${order.customer}") }
-                        if (updated == null) { input.error = "Isi nominal lebih dari nol"; return@setOnClickListener }
-                        LocalBackup.autoBackupAsync(this); dialog.dismiss(); toast("DP pelanggan dicatat"); renderPendingPage()
+                        val difference = amount - order.paid
+                        val updated = pendingOrderStore.setDownPayment(order.id, amount, "DP pelanggan")
+                        if (updated != null && difference != 0L) runCatching {
+                            cashInMovementStore.addAdjustment(difference, "Penyesuaian DP pesanan ${order.customer}")
+                        }
+                        if (updated == null) { input.error = "Pesanan tidak ditemukan"; return@setOnClickListener }
+                        LocalBackup.autoBackupAsync(this); dialog.dismiss(); toast(if (amount == 0L) "DP pelanggan dihapus" else "DP pelanggan diperbarui"); renderPendingPage()
                     }
                 }
                 dialog.showWithTopClose()
@@ -7624,7 +7630,7 @@ class MainActivity : AppCompatActivity() {
             footer = if (pendingSalePrepaid > 0L) {
                 listOf(prefs.footer, "DP sebelumnya: Rp ${ReceiptFormatter.rupiah(pendingSalePrepaid)}",
                     "Sisa dibayar saat pengambilan: Rp ${ReceiptFormatter.rupiah((pricing.total - pendingSalePrepaid).coerceAtLeast(0L))}")
-                    .filter { it.isNotBlank() }.joinToString("\\n")
+                    .filter { it.isNotBlank() }.joinToString("\n")
             } else prefs.footer,
             dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(now),
             receiptNo = currentSale?.receiptNo ?: SimpleDateFormat("yyMMddHHmmss", Locale.US).format(now),
@@ -7668,7 +7674,7 @@ class MainActivity : AppCompatActivity() {
         val r = binding.sectionReceipt
         val body = ReceiptFormatter.toPreview(ReceiptFormatter.format(data, currentPaper.columns), currentPaper.columns)
         val showLogo = r.checkPrintLogo.isChecked && logo != null
-        val bottom = if (r.checkPrintQr.isChecked && prefs.receiptQr.isNotBlank()) "\\n\\n[ QR CODE ]" else ""
+        val bottom = if (r.checkPrintQr.isChecked && prefs.receiptQr.isNotBlank()) "\n\n[ QR CODE ]" else ""
 
         val previewPad = dp(12)
         // Lebar pratinjau harus mengikuti lebar kertas, bukan lebar layar/dialog.

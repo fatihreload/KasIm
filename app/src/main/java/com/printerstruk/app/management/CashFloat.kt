@@ -156,4 +156,15 @@ class CashInMovementStore(context: Context) {
         if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
         return item
     }
+
+    /** Mencatat selisih saat total DP pesanan dikoreksi; nilai negatif mengurangi kas masuk sebelumnya. */
+    @Synchronized fun addAdjustment(amount: Long, note: String): CashInMovement {
+        require(amount != 0L)
+        val now = System.currentTimeMillis()
+        val item = CashInMovement(now, now, amount, note.replace('\t', ' ').replace('\n', ' '))
+        val text = (all() + item).joinToString("\n") { "${it.id}\t${it.time}\t${it.amount}\t${it.note}" }
+        val tmp = File(file.parentFile, "cash_in_movements.tmp"); tmp.writeText(text)
+        if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
+        return item
+    }
 }

@@ -117,6 +117,20 @@ class PendingOrderStore(context: Context) {
         return list[index]
     }
 
+    /** Mengganti total DP pesanan; tidak mengakumulasikan nominal lama. */
+    @Synchronized
+    fun setDownPayment(id: Long, amount: Long, note: String = ""): PendingOrder? {
+        if (amount < 0L) return null
+        val list = all().toMutableList()
+        val index = list.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        val old = list[index]
+        val payments = if (amount > 0L) listOf(PendingOrderPayment(amount, System.currentTimeMillis(), clean(note))) else emptyList()
+        list[index] = old.copy(payments = payments, downPayment = amount)
+        write(list)
+        return list[index]
+    }
+
     @Synchronized
     fun markDone(id: Long, doneTime: Long) {
         write(all().map { if (it.id == id) it.copy(doneTime = doneTime) else it })
