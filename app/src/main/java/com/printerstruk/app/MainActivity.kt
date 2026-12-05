@@ -2356,6 +2356,15 @@ class MainActivity : AppCompatActivity() {
             box.addView(pendingButton("Scan barang satu per satu", true) { scanPendingItems(order.id) },
                 LinearLayout.LayoutParams(match, wrap))
         }
+        if (!order.isDone) {
+            // Kabari pelanggan lewat WhatsApp bahwa pesanannya sudah disiapkan.
+            val waButton = pendingButton(
+                if (ready == total) "Kabari pelanggan: pesanan siap (WA)" else "Kirim WA ke pelanggan",
+                ready == total
+            ) { notifyPendingByWhatsApp(order.id) }
+            ButtonIcons.setIcon(waButton, R.drawable.ic_brand_whatsapp, 22)
+            box.addView(waButton, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
+        }
         val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         tools.addView(pendingButton("Tambah barang", false) { addPendingItemDialog(order.id) },
             LinearLayout.LayoutParams(0, wrap, 1f))
@@ -2639,6 +2648,94 @@ class MainActivity : AppCompatActivity() {
                 reportCustomerTelegram("👤 PELANGGAN BARU", saved, "Ditambahkan otomatis dari Pesanan Nanti.")
             }
         return name
+    }
+
+    // --- Kabari pelanggan lewat WhatsApp ---
+
+    /** Nomor HP ke format wa.me (62...). Kosong bila tidak ada angka. */
+    private fun whatsAppNumber(raw: String): String {
+        var phone = raw.filter { it.isDigit() }
+        if (phone.startsWith("0")) phone = "62" + phone.drop(1)
+        else if (phone.startsWith("8")) phone = "62$phone"
+        return phone
+    }
+
+    /**
+     * Tombol WA di pesanan nanti: membuka WhatsApp ke nomor pelanggan dengan pesan "pesanan sudah disiapkan".
+     * Nomor diambil dari data pelanggan; bila belum ada, ditanyakan lalu disimpan ke data pelanggan.
+     */
+    private fun notifyPendingByWhatsApp(orderId: Long) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        val total = order.items.size
+        val ready = order.completeCount
+        if (ready < total) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Barang belum lengkap")
+                .setMessage("Baru $ready dari $total barang yang dicocokkan. Tetap kirim kabar ke pelanggan?")
+                .setPositiveButton("Tetap kirim") { _, _ -> prepareWhatsAppForPending(order) }
+                .setNegativeButton("Batal", null)
+                .showWithTopClose()
+        } else {
+            prepareWhatsAppForPending(order)
+        }
+    }
+
+    private fun prepareWhatsAppForPending(order: PendingOrder) {
+        val customer = customers.firstOrNull { it.name.trim().equals(order.customer.trim(), ignoreCase = true) }
+        val phone = whatsAppNumber(customer?.phone.orEmpty())
+        if (phone.isNotBlank()) {
+            openPendingWhatsApp(order, phone)
+            return
+        }
+        // Nomor belum ada: tanyakan sekali, lalu simpan ke data pelanggan supaya berikutnya otomatis.
+        val input = EditText(this).apply {
+            hint = "Nomor HP / WhatsApp, mis. 0812xxxxxxx"
+            inputType = InputType.TYPE_CLASS_PHONE
+            setSingleLine(true)
+            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(20))
+        }
+        val holder = FrameLayout(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(input) }
+        val who = order.customer.ifBlank { "pelanggan" }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Nomor WA $who belum ada")
+            .setMessage("Isi nomornya. Nomor ini disimpan ke data pelanggan.")
+            .setView(holder)
+            .setPositiveButton("Kirim WA", null)
+            .setNegativeButton("Batal", null)
+            .showWithTopClose().also { dialog ->
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val number = whatsAppNumber(input.text?.toString().orEmpty())
+                    if (number.length < 9) { toast("Nomor HP belum benar."); return@setOnClickListener }
+                    val raw = input.text?.toString()?.trim().orEmpty()
+                    runCatching {
+                        if (customer != null) customerStore.save(customer.copy(phone = raw))
+                        else if (order.customer.isNotBlank()) customerStore.save(Customer(id = 0L, name = order.customer.trim(), phone = raw))
+                        else null
+                    }.onSuccess {
+                        customers = customerStore.all()
+                        LocalBackup.autoBackupAsync(this)
+                    }
+                    dialog.dismiss()
+                    openPendingWhatsApp(order, number)
+                }
+            }
+    }
+
+    private fun openPendingWhatsApp(order: PendingOrder, phone: String) {
+        val store = prefs.storeName.trim().ifBlank { "toko kami" }
+        val message = buildString {
+            append(if (order.customer.isBlank()) "Halo," else "Halo ${order.customer.trim()},")
+            append(" pesanan titipan Anda di $store sudah kami siapkan dan siap diambil.\n\n")
+            order.items.take(15).forEach { append("• ${it.name} x${it.qty}\n") }
+            if (order.items.size > 15) append("• dan ${order.items.size - 15} barang lainnya\n")
+            append("\nTerima kasih.")
+        }
+        val url = "https://wa.me/$phone?text=${Uri.encode(message)}"
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            toast("Tidak dapat membuka WhatsApp atau browser.")
+        }
     }
 
     // --- Menambah / mengubah barang pada pesanan ---
