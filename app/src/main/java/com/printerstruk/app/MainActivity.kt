@@ -2213,6 +2213,12 @@ class MainActivity : AppCompatActivity() {
         return button.apply {
             text = label
             isAllCaps = false
+            // Satu baris saja; teks panjang mengecil otomatis, jadi tombol sebaris tinggi dan posisinya sama.
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this, 10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            )
             ButtonIcons.iconFor(label)?.let { ButtonIcons.setIcon(this, it, 20, 6) }
             setOnClickListener { onClick() }
         }
@@ -2317,8 +2323,12 @@ class MainActivity : AppCompatActivity() {
                     text = "Masuk transaksi: ${dateFormat.format(Date(order.doneTime))}"
                     textSize = 12f; setTextColor(dark)
                 })
-                card.addView(pendingButton("Hapus", false) { confirmDeletePendingOrder(order) },
-                    LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(pendingButton("Masuk ke transaksi", true) { openDonePendingInTransaction(order.id) },
+                    LinearLayout.LayoutParams(0, wrap, 1.6f))
+                actions.addView(pendingButton("Hapus", false) { confirmDeletePendingOrder(order) },
+                    LinearLayout.LayoutParams(0, wrap, 1f).apply { marginStart = dp(8) })
+                card.addView(actions, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
                 box.addView(card, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
             }
         }
@@ -2962,6 +2972,53 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /**
+     * Pelanggan pesanan otomatis terpilih di Transaksi. Bila keranjang sudah berisi dan sudah punya
+     * pelanggan lain, pelanggan itu tidak diganti (hanya diberi tahu).
+     */
+    private fun selectPendingCustomer(order: PendingOrder, cartWasEmpty: Boolean) {
+        val name = order.customer.trim()
+        if (name.isEmpty()) return
+        if (cartWasEmpty || currentCustomer == null) {
+            ensureCustomerRegistered(name)
+            customers.firstOrNull { it.name.trim().equals(name, ignoreCase = true) }?.let { setCurrentCustomer(it) }
+        } else if (currentCustomer?.name?.trim()?.equals(name, true) != true) {
+            toast("Pelanggan transaksi tetap ${currentCustomer?.name.orEmpty()}")
+        }
+    }
+
+    /**
+     * Tombol "Masuk ke transaksi" di pesanan yang sudah dimasukkan: membuka halaman Transaksi.
+     * Barang yang belum ada di keranjang (mis. keranjang sudah dikosongkan) ditambahkan lagi,
+     * barang yang sudah ada tidak digandakan.
+     */
+    private fun openDonePendingInTransaction(orderId: Long) {
+        val order = pendingOrderStore.get(orderId) ?: return
+        val cartWasEmpty = items.isEmpty()
+        var added = 0
+        var found = 0
+        order.items.forEach { pending ->
+            val product = products.firstOrNull { it.id == pending.productId && pending.productId > 0L } ?: return@forEach
+            found++
+            val units = product.sellUnits()
+            val unit = units.firstOrNull { it.unitQty == pending.unitQty } ?: units[0]
+            val inCart = items.filter { it.productId == product.id && it.unitQty == unit.unitQty }.sumOf { it.qty }
+            val need = pending.qty - inCart
+            if (need > 0) {
+                CartOps.add(items, unit.cartName(product), unit.price, need, unit.cost, product.id, unit.unitQty)
+                added++
+            }
+        }
+        if (found == 0) {
+            showError("Produk untuk pesanan ini tidak ditemukan lagi di daftar produk.")
+            return
+        }
+        selectPendingCustomer(order, cartWasEmpty)
+        renderItems()
+        toast(if (added > 0) "$added jenis barang ditambahkan ke transaksi" else "Barang pesanan sudah ada di transaksi")
+        openPage(Page.RECEIPT)
+    }
+
     private fun movePendingToCart(orderId: Long) {
         val order = pendingOrderStore.get(orderId) ?: return
         val cartWasEmpty = items.isEmpty()
@@ -2988,14 +3045,7 @@ class MainActivity : AppCompatActivity() {
         pendingOpenOrderId = null
         // Pelanggan pesanan otomatis terpilih di Transaksi (tidak perlu memilih ulang).
         // Bila keranjang sudah berisi dan sudah punya pelanggan lain, pelanggan itu tidak diganti.
-        val orderCustomerName = order.customer.trim()
-        if (orderCustomerName.isNotEmpty() && (cartWasEmpty || currentCustomer == null)) {
-            ensureCustomerRegistered(orderCustomerName)
-            customers.firstOrNull { it.name.trim().equals(orderCustomerName, ignoreCase = true) }
-                ?.let { setCurrentCustomer(it) }
-        } else if (orderCustomerName.isNotEmpty() && currentCustomer?.name?.trim()?.equals(orderCustomerName, true) != true) {
-            toast("Pelanggan transaksi tetap ${currentCustomer?.name.orEmpty()}")
-        }
+        selectPendingCustomer(order, cartWasEmpty)
         renderItems()
         toast("${moved.size} barang dimasukkan ke transaksi" + if (kept.isNotEmpty()) " (${kept.size} belum cocok tetap di pesanan)" else "")
         openPage(Page.RECEIPT)
