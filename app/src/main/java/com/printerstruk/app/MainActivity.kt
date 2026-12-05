@@ -2721,6 +2721,24 @@ class MainActivity : AppCompatActivity() {
             }
     }
 
+    /**
+     * Perkiraan total pesanan dari harga jual produk toko (hanya total, bukan harga per barang).
+     * Pasangan: (total, apakah semua barang punya harga). Barang tanpa produk yang cocok tidak ikut dihitung.
+     */
+    private fun pendingOrderTotal(order: PendingOrder): Pair<Long, Boolean> {
+        var sum = 0L
+        var allPriced = true
+        order.items.forEach { item ->
+            val product = products.firstOrNull { it.id == item.productId && item.productId > 0L }
+                ?: PendingMatch.productForName(products, item.name)
+            if (product == null) { allPriced = false; return@forEach }
+            val units = product.sellUnits()
+            val unit = units.firstOrNull { it.unitQty == item.unitQty } ?: units[0]
+            sum += unit.price * item.qty
+        }
+        return sum to allPriced
+    }
+
     private fun openPendingWhatsApp(order: PendingOrder, phone: String) {
         val store = prefs.storeName.trim().ifBlank { "toko kami" }
         val message = buildString {
@@ -2728,6 +2746,12 @@ class MainActivity : AppCompatActivity() {
             append(" pesanan titipan Anda di $store sudah kami siapkan dan siap diambil.\n\n")
             order.items.take(15).forEach { append("• ${it.name} x${it.qty}\n") }
             if (order.items.size > 15) append("• dan ${order.items.size - 15} barang lainnya\n")
+            val (sum, allPriced) = pendingOrderTotal(order)
+            if (sum > 0L) {
+                append("\n${if (allPriced) "Total" else "Total sementara"}: Rp ${ReceiptFormatter.rupiah(sum)}")
+                if (!allPriced) append(" (belum termasuk barang yang harganya belum terdata)")
+                append("\n")
+            }
             append("\nTerima kasih.")
         }
         val url = "https://wa.me/$phone?text=${Uri.encode(message)}"
@@ -2940,6 +2964,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun movePendingToCart(orderId: Long) {
         val order = pendingOrderStore.get(orderId) ?: return
+        val cartWasEmpty = items.isEmpty()
         val moved = mutableListOf<PendingItem>()
         val kept = mutableListOf<PendingItem>()
         order.items.forEach { pending ->
@@ -2961,6 +2986,16 @@ class MainActivity : AppCompatActivity() {
         else pendingOrderStore.replaceItems(orderId, kept)
         LocalBackup.autoBackupAsync(this)
         pendingOpenOrderId = null
+        // Pelanggan pesanan otomatis terpilih di Transaksi (tidak perlu memilih ulang).
+        // Bila keranjang sudah berisi dan sudah punya pelanggan lain, pelanggan itu tidak diganti.
+        val orderCustomerName = order.customer.trim()
+        if (orderCustomerName.isNotEmpty() && (cartWasEmpty || currentCustomer == null)) {
+            ensureCustomerRegistered(orderCustomerName)
+            customers.firstOrNull { it.name.trim().equals(orderCustomerName, ignoreCase = true) }
+                ?.let { setCurrentCustomer(it) }
+        } else if (orderCustomerName.isNotEmpty() && currentCustomer?.name?.trim()?.equals(orderCustomerName, true) != true) {
+            toast("Pelanggan transaksi tetap ${currentCustomer?.name.orEmpty()}")
+        }
         renderItems()
         toast("${moved.size} barang dimasukkan ke transaksi" + if (kept.isNotEmpty()) " (${kept.size} belum cocok tetap di pesanan)" else "")
         openPage(Page.RECEIPT)
