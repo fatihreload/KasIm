@@ -7397,6 +7397,15 @@ class MainActivity : AppCompatActivity() {
             ).apply {
                 text = label
                 isAllCaps = false
+                // Satu baris dengan tinggi sama, supaya tombol sebaris (Tutup & Cetak ulang) selalu sejajar.
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                insetTop = 0
+                insetBottom = 0
+                setPadding(dp(8), 0, dp(8), 0)
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    this, 10, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+                )
                 ButtonIcons.iconFor(label)?.let { ButtonIcons.setIcon(this, it, 20, 6) }
                 setOnClickListener { holder[0]?.dismiss(); onClick() }
             }
@@ -7404,7 +7413,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(4), 0, dp(4))
             buttons.forEachIndexed { i, b ->
-                addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
                     if (i > 0) marginStart = dp(8)
                 })
             }
