@@ -2500,12 +2500,31 @@ class MainActivity : AppCompatActivity() {
     private fun showPendingBonReview(ocrText: String) {
         val parsed = parsePendingBonLines(ocrText)
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(4), dp(20), dp(4)) }
-        val customer = EditText(this).apply {
-            hint = "Nama pelanggan (opsional)"
+        // Nama pelanggan: pilih dari data pelanggan (bisa dicari), atau ketik nama baru lalu otomatis tersimpan.
+        val customer = android.widget.AutoCompleteTextView(this).apply {
+            hint = "Nama pelanggan (cari / ketik baru)"
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            threshold = 1
+            dropDownHeight = dp(220)
+            setAdapter(SuggestAdapter(
+                this@MainActivity, { customers },
+                { list, q ->
+                    val words = q.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                    list.filter { c -> words.all { c.name.lowercase().contains(it) || c.phone.contains(it) } }
+                        .sortedBy { it.name.lowercase() }
+                },
+                { it.name }, { it.phone }
+            ))
+            setOnFocusChangeListener { v, focused -> if (focused && text.isNullOrEmpty()) post { if (isAttachedToWindow) (v as android.widget.AutoCompleteTextView).showDropDown() } }
         }
         outer.addView(customer)
+        outer.addView(TextView(this).apply {
+            text = "Nama yang belum terdaftar otomatis disimpan ke data pelanggan."
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(dp(4), 0, 0, 0)
+        })
         outer.addView(TextView(this).apply {
             text = when {
                 ocrText.isBlank() -> "Isi barang titipan secara manual."
@@ -2530,7 +2549,21 @@ class MainActivity : AppCompatActivity() {
 
         fun addLine(nameValue: String = "", qtyValue: String = "1") {
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            val name = EditText(this).apply { hint = "Nama barang"; setSingleLine(true); setText(nameValue); textSize = 14f }
+            val name = android.widget.AutoCompleteTextView(this).apply {
+                hint = "Nama barang (cari dari produk)"
+                setSingleLine(true); setText(nameValue); textSize = 14f
+                threshold = 1
+                dropDownHeight = dp(220)
+                setAdapter(SuggestAdapter(
+                    this@MainActivity, { products },
+                    { list, q -> ProductSearch.filter(list, q) },
+                    { it.name }, { if (it.barcode.isNotBlank()) "Barcode ${it.barcode}" else "" }
+                ))
+                // Produk yang dipilih dari saran dicatat agar langsung terhubung ke produk itu.
+                setOnItemClickListener { parent, _, position, _ ->
+                    tag = parent.getItemAtPosition(position) as? Product
+                }
+            }
             val qty = EditText(this).apply {
                 hint = "Jml"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER
                 filters = arrayOf<InputFilter>(InputFilter.LengthFilter(5))
@@ -2569,11 +2602,16 @@ class MainActivity : AppCompatActivity() {
                         if (name.isBlank() || qty <= 0) null else name to qty.coerceAtMost(99_999)
                     }
                     if (lines.isEmpty()) { toast("Isi minimal satu barang"); return@setOnClickListener }
+                    val picked = drafts.associate { (nameField, _) ->
+                        nameField.text.toString().trim().lowercase() to
+                            ((nameField.tag as? Product)?.takeIf { it.name.equals(nameField.text.toString().trim(), true) })
+                    }
                     val newItems = lines.map { (name, qty) ->
-                        val product = PendingMatch.productForName(products, name)
+                        val product = picked[name.lowercase()] ?: PendingMatch.productForName(products, name)
                         PendingItem(name = product?.name ?: name, qty = qty, productId = product?.id ?: 0L)
                     }
-                    runCatching { pendingOrderStore.create(customer.text.toString(), newItems) }
+                    val customerName = ensureCustomerRegistered(customer.text.toString())
+                    runCatching { pendingOrderStore.create(customerName, newItems) }
                         .onSuccess { order ->
                             dialog.dismiss()
                             LocalBackup.autoBackupAsync(this)
@@ -2584,6 +2622,23 @@ class MainActivity : AppCompatActivity() {
                         .onFailure { showError("Gagal menyimpan pesanan: ${it.message}") }
                 }
             }
+    }
+
+    /**
+     * Nama pelanggan dari pesanan: bila sudah ada di data pelanggan dipakai nama aslinya (huruf besar/kecil
+     * disamakan); bila belum ada, otomatis disimpan sebagai pelanggan baru. Mengembalikan nama final.
+     */
+    private fun ensureCustomerRegistered(rawName: String): String {
+        val name = rawName.trim()
+        if (name.isEmpty()) return ""
+        customers.firstOrNull { it.name.trim().equals(name, ignoreCase = true) }?.let { return it.name }
+        runCatching { customerStore.save(Customer(id = 0L, name = name)) }
+            .onSuccess { saved ->
+                customers = customerStore.all()
+                LocalBackup.autoBackupAsync(this)
+                reportCustomerTelegram("👤 PELANGGAN BARU", saved, "Ditambahkan otomatis dari Pesanan Nanti.")
+            }
+        return name
     }
 
     // --- Menambah / mengubah barang pada pesanan ---
