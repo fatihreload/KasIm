@@ -23,7 +23,10 @@ data class Product(
     /** Isi 1 dus dalam satuan (0 = tidak dijual per dus). */
     val dusQty: Int = 0,
     val dusPrice: Long = 0L,
-    val dusCost: Long = 0L
+    val dusCost: Long = 0L,
+    /** Harga bertingkat per jumlah satuan (0 = tidak aktif). */
+    val wholesaleMinQty: Int = 0,
+    val wholesalePrice: Long = 0L
 ) {
     val hasPack: Boolean get() = packQty >= 2 && packPrice > 0L
     val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
@@ -56,7 +59,7 @@ data class Product(
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v5"
+    private const val HEADER = "#printerstruk-produk v6"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -70,7 +73,8 @@ object ProductCodec {
             append(if (p.trackStock) "1" else "0").append('\t')
             append(if (ExpiryOps.parse(p.expiry) != null) p.expiry else "").append('\t')
             append(p.packQty).append('\t').append(p.packPrice).append('\t').append(p.packCost).append('\t')
-            append(p.dusQty).append('\t').append(p.dusPrice).append('\t').append(p.dusCost).append('\n')
+            append(p.dusQty).append('\t').append(p.dusPrice).append('\t').append(p.dusCost).append('\t')
+            append(p.wholesaleMinQty).append('\t').append(p.wholesalePrice).append('\n')
         }
     }
 
@@ -94,7 +98,8 @@ object ProductCodec {
             if (packQty < 2 || packPrice <= 0L) { packQty = 0; packPrice = 0L; packCost = 0L }
             if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
-                packQty, packPrice, packCost, dusQty, dusPrice, dusCost)
+                packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
+                num(14).coerceAtMost(999_999L).toInt().takeIf { it >= 2 && num(15) > 0L } ?: 0, num(15))
         }
         .toList()
 
@@ -135,6 +140,14 @@ object ProductList {
             return x.trimStart('0') == y.trimStart('0')
         }
         return false
+    }
+}
+
+/** Harga jual berdasarkan jumlah satuan yang dibeli. Harga grosir berlaku bila ambang tercapai. */
+object WholesalePricing {
+    fun unitPrice(product: Product, quantity: Int): Long {
+        val q = quantity.coerceAtLeast(1)
+        return if (product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && q >= product.wholesaleMinQty) product.wholesalePrice else product.price
     }
 }
 

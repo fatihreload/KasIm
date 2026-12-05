@@ -1,0 +1,28 @@
+PEMBARUAN FITUR KASIM
+
+1. DP PESANAN NANTI
+- Pada detail Pesanan Nanti tersedia tombol Catat pembayaran DP.
+- Setiap pembayaran disimpan beserta waktunya dan masuk ke catatan penerimaan tunai harian/laci kas.
+- Detail pesanan menampilkan perkiraan total dari produk yang sudah cocok, total DP, dan sisa perkiraan tagihan.
+- Nominal DP ditolak bila melebihi sisa perkiraan tagihan saat semua produk sudah memiliki harga.
+- Jika harga belum lengkap, nominal DP tetap dapat dicatat karena total belum dapat dihitung.
+- Data pesanan lama tetap terbaca; kolom pembayaran tambahan bersifat kompatibel.
+
+2. HUTANG SUPPLIER
+- Menu Lainnya > Manajemen Toko > Hutang supplier.
+- Catat supplier, nomor faktur, nominal, jatuh tempo, dan catatan.
+- Tampilkan pembayaran, sisa hutang, status terlambat, dan riwayat cicilan.
+- Pembayaran cicilan mengurangi kas laci melalui pencatatan pengeluaran.
+- Data disimpan di supplier_debts.tsv dan masuk backup otomatis.
+- Pengingat pada versi ini berupa penanda TERLAMBAT saat menu dibuka; notifikasi terjadwal belum ditambahkan.
+
+3. HARGA GROSIR BERTINGKAT
+- Di form produk tersedia minimal jumlah satuan dan harga grosir per satuan.
+- Saat jumlah satuan dalam keranjang mencapai ambang, harga grosir diterapkan pada jumlah tersebut.
+- Format produk diperbarui ke v6; decoder tetap membaca format lama v5 dan sebelumnya.
+- Harga khusus berdasarkan pelanggan belum termasuk pada pembaruan ini.
+
+CATATAN PENGUJIAN
+- Modul data Product, PendingOrderStore, dan SupplierDebtStore berhasil diperiksa kompilasi Kotlin terpisah.
+- Build Android penuh belum dapat dijalankan di lingkungan ini karena Gradle 8.9 perlu diunduh dari services.gradle.org, sementara koneksi internet tidak tersedia.
+- Sebelum dipakai operasional, lakukan build di Android Studio/GitHub Actions dan uji alur DP, hutang supplier, serta harga grosir pada salinan data/backup.

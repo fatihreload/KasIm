@@ -99,7 +99,7 @@ object CashCalc {
      * Penjualan yang dicatat sebagai hutang/cicilan tidak dihitung sebagai tunai penuh; yang dihitung adalah
      * pembayaran hutang yang benar-benar diterima pada hari itu ([from] sampai sebelum [to]).
      */
-    fun summarize(salesToday: List<Sale>, debts: List<Debt>, expenses: List<Long>, from: Long, to: Long): CashSummary {
+    fun summarize(salesToday: List<Sale>, debts: List<Debt>, expenses: List<Long>, from: Long, to: Long, additionalCashIn: Long = 0L): CashSummary {
         val debtTitles = debts.map { it.title }.toSet()
         var cash = 0L
         var change = 0L
@@ -119,7 +119,7 @@ object CashCalc {
             if (paid != null && paid > total) change += paid - total
             count++
         }
-        val debtCash = debts.sumOf { d -> d.payments.filter { it.time >= from && it.time < to }.sumOf { it.amount } }
+        val debtCash = debts.sumOf { d -> d.payments.filter { it.time >= from && it.time < to }.sumOf { it.amount } } + additionalCashIn
         return CashSummary(cash, count, change, debtCash, expenses.sum(), nonCash)
     }
 
@@ -134,4 +134,25 @@ object CashCalc {
 
     fun encodeCounts(counts: Map<Long, Int>): String =
         counts.filterValues { it > 0 }.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+}
+
+/** Penerimaan tunai DP pesanan nanti; disimpan terpisah agar masuk hitungan laci harian. */
+data class CashInMovement(val id: Long, val time: Long, val amount: Long, val note: String)
+class CashInMovementStore(context: Context) {
+    private val file = File(context.filesDir, "cash_in_movements.tsv")
+    @Synchronized fun all(): List<CashInMovement> = runCatching {
+        if (!file.exists()) emptyList() else file.readLines().mapNotNull { line ->
+            val p = line.split('\t'); if (p.size < 4) return@mapNotNull null
+            CashInMovement(p[0].toLongOrNull() ?: return@mapNotNull null, p[1].toLongOrNull() ?: return@mapNotNull null,
+                p[2].toLongOrNull() ?: return@mapNotNull null, p[3])
+        }
+    }.getOrDefault(emptyList())
+    @Synchronized fun add(amount: Long, note: String = "DP pesanan"): CashInMovement {
+        require(amount > 0L)
+        val now = System.currentTimeMillis(); val item = CashInMovement(now, now, amount, note.replace('\t',' ').replace('\n',' '))
+        val text = (all() + item).joinToString("\n") { "${it.id}\t${it.time}\t${it.amount}\t${it.note}" }
+        val tmp = File(file.parentFile, "cash_in_movements.tmp"); tmp.writeText(text)
+        if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
+        return item
+    }
 }

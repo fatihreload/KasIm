@@ -84,6 +84,8 @@ import com.printerstruk.app.customer.CustomerStore
 import com.printerstruk.app.customer.EvidencePhotoStore
 import com.printerstruk.app.debt.Debt
 import com.printerstruk.app.debt.DebtStore
+import com.printerstruk.app.management.SupplierDebtStore
+import com.printerstruk.app.management.SupplierDebt
 import com.printerstruk.app.management.ExpenseStore
 import com.printerstruk.app.management.StockMovementStore
 import com.printerstruk.app.management.LostItem
@@ -95,6 +97,7 @@ import com.printerstruk.app.management.PendingOrder
 import com.printerstruk.app.management.PendingOrderStore
 import com.printerstruk.app.management.CashCalc
 import com.printerstruk.app.management.ActivityLogStore
+import com.printerstruk.app.management.CashInMovementStore
 import com.printerstruk.app.management.CashFloatStore
 import com.printerstruk.app.management.CashSummary
 import com.printerstruk.app.loyalty.Discount
@@ -272,11 +275,13 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var saleStore: SaleStore
     private lateinit var debtStore: DebtStore
+    private lateinit var supplierDebtStore: SupplierDebtStore
     private var debts: List<Debt> = emptyList()
     private var showOnlyUnpaidDebts = true
     private lateinit var expenseStore: ExpenseStore
     private lateinit var activityLog: ActivityLogStore
     private lateinit var cashFloatStore: CashFloatStore
+    private lateinit var cashInMovementStore: CashInMovementStore
     private var cashPromptChecked = false
     private lateinit var stockMovementStore: StockMovementStore
     private lateinit var lostItemStore: LostItemStore
@@ -503,11 +508,13 @@ class MainActivity : AppCompatActivity() {
         customers = customerStore.all()
         saleStore = SaleStore(this)
         debtStore = DebtStore(this)
+        supplierDebtStore = SupplierDebtStore(this)
         debts = debtStore.all()
         DebtReminderScheduler.scheduleAll(this)
         expenseStore = ExpenseStore(this)
         activityLog = ActivityLogStore(this)
         cashFloatStore = CashFloatStore(this)
+        cashInMovementStore = CashInMovementStore(this)
         stockMovementStore = StockMovementStore(this)
         lostItemStore = LostItemStore(this)
         returnItemStore = ReturnItemStore(this)
@@ -1355,6 +1362,7 @@ class MainActivity : AppCompatActivity() {
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
+            managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
             managementRow(column, "Poin & diskon", "Atur poin pelanggan dan pilihan diskon (PIN pemilik)", "🎁") {
                 requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.") { openPage(Page.LOYALTY) }
@@ -1429,6 +1437,83 @@ class MainActivity : AppCompatActivity() {
         row.addView(icon); row.addView(textCol); row.addView(TextView(this).apply { text = "›"; textSize = 25f; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_hint)) })
         parent.addView(row)
         parent.addView(View(this).apply { setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider)); layoutParams = LinearLayout.LayoutParams(-1, dp(1)) })
+    }
+
+    // ---------- Hutang supplier ----------
+    private fun showSupplierDebts() {
+        val debts = supplierDebtStore.all()
+        val open = debts.filterNot { it.isPaid }
+        val lines = open.map { d ->
+            "${d.supplier} • Sisa Rp ${ReceiptFormatter.rupiah(d.remaining)}" +
+                (if (d.dueDate.isNotBlank()) " • Jatuh tempo ${d.dueDate}" else "") +
+                (if (d.isOverdue) " • TERLAMBAT" else "")
+        }.toMutableList()
+        lines.add("+ Tambah hutang supplier")
+        MaterialAlertDialogBuilder(this).setTitle("Hutang supplier (${open.size} belum lunas)")
+            .setItems(lines.toTypedArray()) { _, which ->
+                if (which == lines.lastIndex) showAddSupplierDebt() else showSupplierDebtDetail(open[which])
+            }.setNegativeButton("Tutup", null).showWithTopClose()
+    }
+
+    private fun showAddSupplierDebt() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        fun field(hint: String, numeric: Boolean = false) = EditText(this).apply {
+            this.hint = hint
+            if (numeric) inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true); box.addView(this, LinearLayout.LayoutParams(-1, -2))
+        }
+        val supplier = field("Nama sales / distributor")
+        val ref = field("Nomor faktur / nota (opsional)")
+        val amount = field("Total hutang (Rp)", true)
+        val due = field("Jatuh tempo (YYYY-MM-DD)")
+        val note = field("Catatan (opsional)")
+        MaterialAlertDialogBuilder(this).setTitle("Tambah hutang supplier").setView(box)
+            .setPositiveButton("Simpan", null).setNegativeButton("Batal", null).create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                        val value = parseNumber(amount.text?.toString()) ?: 0L
+                        try {
+                            supplierDebtStore.add(supplier.text.toString(), ref.text.toString(), value, due.text.toString().trim(), note.text.toString())
+                            LocalBackup.autoBackupAsync(this); dialog.dismiss(); toast("Hutang supplier disimpan"); showSupplierDebts()
+                        } catch (e: Exception) { amount.error = e.message ?: "Periksa isian" }
+                    }
+                }
+                dialog.showWithTopClose()
+            }
+    }
+
+    private fun showSupplierDebtDetail(debt: SupplierDebt) {
+        val date = if (debt.dueDate.isBlank()) "Belum ditentukan" else debt.dueDate
+        val message = "Supplier: ${debt.supplier}\nFaktur: ${debt.reference.ifBlank { "-" }}\n" +
+            "Total: Rp ${ReceiptFormatter.rupiah(debt.principal)}\nTerbayar: Rp ${ReceiptFormatter.rupiah(debt.paid)}\n" +
+            "Sisa: Rp ${ReceiptFormatter.rupiah(debt.remaining)}\nJatuh tempo: $date" +
+            (if (debt.isOverdue) "\n⚠ SUDAH JATUH TEMPO" else "") +
+            "\n\nRiwayat cicilan: " + (debt.payments.joinToString("\n") { "Rp ${ReceiptFormatter.rupiah(it.amount)} • ${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID")).format(Date(it.time))}" }.ifBlank { "Belum ada" })
+        val builder = MaterialAlertDialogBuilder(this).setTitle("Detail hutang supplier").setMessage(message)
+            .setPositiveButton("Bayar / cicil", null).setNegativeButton("Tutup", null)
+        if (debt.isPaid) builder.setNeutralButton("Hapus arsip lunas", null)
+        builder.create().also { dialog ->
+            dialog.setOnShowListener {
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val input = EditText(this).apply { hint = "Nominal pembayaran"; inputType = InputType.TYPE_CLASS_NUMBER }
+                    MaterialAlertDialogBuilder(this).setTitle("Bayar hutang supplier").setView(input)
+                        .setPositiveButton("Simpan") { _, _ ->
+                            val amount = parseNumber(input.text?.toString()) ?: 0L
+                            val saved = supplierDebtStore.addPayment(debt.id, amount)
+                            if (saved == null) toast("Nominal tidak valid atau melebihi sisa hutang") else {
+                                runCatching { expenseStore.add("Pembayaran hutang supplier", debt.supplier, amount) }
+                                LocalBackup.autoBackupAsync(this); toast("Pembayaran dicatat dan mengurangi kas laci")
+                            }
+                            showSupplierDebtDetail(saved ?: debt)
+                        }.setNegativeButton("Batal", null).showWithTopClose()
+                    dialog.dismiss()
+                }
+                if (debt.isPaid) dialog.getButton(DialogInterface.BUTTON_NEUTRAL)?.setOnClickListener {
+                    supplierDebtStore.deletePaid(debt.id); LocalBackup.autoBackupAsync(this); dialog.dismiss(); showSupplierDebts()
+                }
+            }
+            dialog.showWithTopClose()
+        }
     }
 
     // ---------- Scan struk pembelian sales ----------
@@ -2386,7 +2471,17 @@ class MainActivity : AppCompatActivity() {
             box.addView(pendingButton("Scan barang satu per satu", true) { scanPendingItems(order.id) },
                 LinearLayout.LayoutParams(match, wrap))
         }
+        val (orderEstimate, allPriced) = pendingOrderTotal(order)
+        val paid = order.paid
+        box.addView(TextView(this).apply {
+            text = "Perkiraan total: ${if (allPriced) "Rp ${ReceiptFormatter.rupiah(orderEstimate)}" else "belum lengkap (produk belum semua cocok)"}\n" +
+                "DP diterima: Rp ${ReceiptFormatter.rupiah(paid)}" +
+                if (allPriced) "\nSisa tagihan: Rp ${ReceiptFormatter.rupiah((orderEstimate - paid).coerceAtLeast(0L))}" else ""
+            textSize = 13f; setTextColor(dark); setPadding(0, dp(4), 0, dp(8))
+        })
         if (!order.isDone) {
+            box.addView(pendingButton("Catat pembayaran DP", true) { showPendingDownPayment(order) },
+                LinearLayout.LayoutParams(match, wrap).apply { bottomMargin = dp(6) })
             // Kabari pelanggan lewat WhatsApp bahwa pesanannya sudah disiapkan.
             val waButton = pendingButton(
                 if (ready == total) "Kabari pelanggan: pesanan siap (WA)" else "Kirim WA ke pelanggan",
@@ -2447,6 +2542,32 @@ class MainActivity : AppCompatActivity() {
         val label = if (rest == 0) "Masukkan ke transaksi ($total barang)" else "Masukkan yang sudah dicentang ke transaksi ($ready)"
         box.addView(pendingButton(label, ready > 0) { confirmMovePendingToCart(order.id) },
             LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(16) })
+    }
+
+    private fun showPendingDownPayment(order: PendingOrder) {
+        val input = EditText(this).apply {
+            hint = "Nominal DP (Rp)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        MaterialAlertDialogBuilder(this).setTitle("Catat uang muka pelanggan")
+            .setMessage("Pembayaran DP dicatat pada pesanan ini. Perkiraan total dihitung dari harga produk yang sudah cocok.")
+            .setView(input).setPositiveButton("Simpan", null).setNegativeButton("Batal", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                        val amount = parseNumber(input.text?.toString()) ?: 0L
+                        val (estimated, priced) = pendingOrderTotal(order)
+                        if (priced && amount > (estimated - order.paid).coerceAtLeast(0L)) {
+                            input.error = "DP melebihi sisa perkiraan tagihan"; return@setOnClickListener
+                        }
+                        val updated = pendingOrderStore.addPayment(order.id, amount, "DP pelanggan")
+                        if (updated != null) runCatching { cashInMovementStore.add(amount, "DP pesanan ${order.customer}") }
+                        if (updated == null) { input.error = "Isi nominal lebih dari nol"; return@setOnClickListener }
+                        LocalBackup.autoBackupAsync(this); dialog.dismiss(); toast("DP pelanggan dicatat"); renderPendingPage()
+                    }
+                }
+                dialog.showWithTopClose()
+            }
     }
 
     private fun confirmDeletePendingOrder(order: PendingOrder) {
@@ -2764,7 +2885,8 @@ class MainActivity : AppCompatActivity() {
             if (product == null) { allPriced = false; return@forEach }
             val units = product.sellUnits()
             val unit = units.firstOrNull { it.unitQty == item.unitQty } ?: units[0]
-            sum += unit.price * item.qty
+            val price = if (unit.unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && item.qty >= product.wholesaleMinQty) product.wholesalePrice else unit.price
+            sum += price * item.qty
         }
         return sum to allPriced
     }
@@ -3081,7 +3203,8 @@ class MainActivity : AppCompatActivity() {
         val p = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
         val sales = saleStore.all().filter { it.time >= p.from && it.time < p.to }
         val spent = expenseStore.all().filter { it.time >= p.from && it.time < p.to }.map { it.amount }
-        return CashCalc.summarize(sales, debtStore.all(), spent, p.from, p.to)
+        val otherCashIn = cashInMovementStore.all().filter { it.time >= p.from && it.time < p.to }.sumOf { it.amount }
+        return CashCalc.summarize(sales, debtStore.all(), spent, p.from, p.to, otherCashIn)
     }
 
     /** Sekali tiap aplikasi dibuka: ingatkan mengisi modal kas bila hari ini belum diisi. */
@@ -5502,9 +5625,14 @@ class MainActivity : AppCompatActivity() {
     private fun setCartQty(name: String, price: Long, qty: Int, cost: Long, productId: Long = 0L, unitQty: Int = 1) {
         val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId && it.unitQty == unitQty }
         if (index >= 0) {
-            CartOps.setQty(items, index, qty)
+            val product = products.firstOrNull { it.id == productId }
+            val tierPrice = if (product != null && unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && qty >= product.wholesaleMinQty) product.wholesalePrice else if (product != null && unitQty == 1) product.price else price
+            if (qty <= 0) items.removeAt(index)
+            else items[index] = items[index].copy(qty = qty.coerceAtMost(CartOps.MAX_QTY), price = tierPrice)
         } else if (qty > 0) {
-            CartOps.add(items, name, price, qty, cost, productId, unitQty)
+            val product = products.firstOrNull { it.id == productId }
+            val tierPrice = if (product != null && unitQty == 1 && product.wholesaleMinQty >= 2 && product.wholesalePrice > 0L && qty >= product.wholesaleMinQty) product.wholesalePrice else if (product != null && unitQty == 1) product.price else price
+            CartOps.add(items, name, tierPrice, qty, cost, productId, unitQty)
         }
     }
 
@@ -5522,11 +5650,20 @@ class MainActivity : AppCompatActivity() {
     /** Menambah [qty] ke keranjang dalam satuan jual [unit], dengan pengecekan stok & kedaluwarsa. */
     private fun addUnitToCart(p: Product, unit: SellUnit, qty: Int = 1, after: (Int) -> Unit = {}) {
         val name = unit.cartName(p)
-        val current = CartOps.qtyOf(items, name, unit.price, p.id, unit.unitQty)
+        val existingItem = items.firstOrNull { it.name == name && it.productId == p.id && it.unitQty == unit.unitQty }
+        val current = existingItem?.qty ?: 0
         withStockCheck(p, current, current + qty, unit.unitQty) {
-            val newQty = CartOps.add(items, name, unit.price, qty, unit.cost, p.id, unit.unitQty)
+            val combined = (current + qty).coerceAtMost(CartOps.MAX_QTY)
+            val tierApplies = unit.unitQty == 1 && p.wholesaleMinQty >= 2 && p.wholesalePrice > 0L && combined >= p.wholesaleMinQty
+            val finalPrice = if (tierApplies) p.wholesalePrice else unit.price
+            if (existingItem != null && existingItem.price != finalPrice) {
+                items.remove(existingItem)
+                CartOps.add(items, name, finalPrice, combined, unit.cost, p.id, unit.unitQty)
+            } else {
+                CartOps.add(items, name, finalPrice, qty, unit.cost, p.id, unit.unitQty)
+            }
             renderItems()
-            after(newQty)
+            after(combined)
         }
     }
 
@@ -5900,6 +6037,16 @@ class MainActivity : AppCompatActivity() {
         formatRupiahInput(pdb.inputProductCost)
         formatRupiahInput(pdb.inputPackPrice); formatRupiahInput(pdb.inputPackCost)
         formatRupiahInput(pdb.inputDusPrice); formatRupiahInput(pdb.inputDusCost)
+        val wholesaleBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(4)) }
+        wholesaleBlock.addView(TextView(this).apply { text = "Harga grosir bertingkat (opsional)"; textSize = 14f; setTypeface(typeface, Typeface.BOLD) })
+        val wholesaleMin = EditText(this).apply { hint = "Minimal jumlah satuan (contoh 5)"; inputType = InputType.TYPE_CLASS_NUMBER; setSingleLine(true) }
+        val wholesalePrice = EditText(this).apply { hint = "Harga per satuan saat mencapai minimal"; inputType = InputType.TYPE_CLASS_NUMBER; setSingleLine(true) }
+        wholesaleBlock.addView(wholesaleMin); wholesaleBlock.addView(wholesalePrice)
+        (pdb.root as? android.widget.ScrollView)?.let { scroll -> (scroll.getChildAt(0) as? LinearLayout)?.addView(wholesaleBlock) }
+        if (existing != null) {
+            if (existing.wholesaleMinQty >= 2) wholesaleMin.setText(existing.wholesaleMinQty.toString())
+            if (existing.wholesalePrice > 0L) wholesalePrice.setText(existing.wholesalePrice.toString())
+        }
         if (existing != null) {
             pdb.inputProductName.setText(existing.name)
             pdb.inputProductPrice.setText(existing.price.toString())
@@ -6043,6 +6190,11 @@ class MainActivity : AppCompatActivity() {
                 val dusQty = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
                 val dusPrice = parseNumber(pdb.inputDusPrice.text?.toString()) ?: 0L
                 val dusCost = parseNumber(pdb.inputDusCost.text?.toString()) ?: 0L
+                val wholesaleQty = (parseNumber(wholesaleMin.text?.toString()) ?: 0L).coerceIn(0L, 999_999L).toInt()
+                val wholesaleUnitPrice = parseNumber(wholesalePrice.text?.toString()) ?: 0L
+                if ((wholesaleQty > 0 || wholesaleUnitPrice > 0L) && (wholesaleQty < 2 || wholesaleUnitPrice <= 0L)) {
+                    wholesaleMin.error = "Isi minimal jumlah 2 dan harga grosir"; return@setOnClickListener
+                }
                 if (packOn && packQty < 2) {
                     pdb.inputPackQty.error = "Isi minimal 2 satuan"
                     pdb.inputPackQty.requestFocus()
@@ -6074,7 +6226,8 @@ class MainActivity : AppCompatActivity() {
                         Product(
                             existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue,
                             if (packOn) packQty else 0, if (packOn) packPrice else 0L, if (packOn) packCost else 0L,
-                            if (dusOn) dusQty else 0, if (dusOn) dusPrice else 0L, if (dusOn) dusCost else 0L
+                            if (dusOn) dusQty else 0, if (dusOn) dusPrice else 0L, if (dusOn) dusCost else 0L,
+                            wholesaleQty, wholesaleUnitPrice
                         )
                     )
                 } catch (e: Exception) {

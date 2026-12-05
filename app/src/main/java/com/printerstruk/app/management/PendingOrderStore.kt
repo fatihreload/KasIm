@@ -27,11 +27,16 @@ data class PendingOrder(
     val time: Long,
     val customer: String,
     val doneTime: Long,
-    val items: List<PendingItem>
+    val items: List<PendingItem>,
+    val downPayment: Long = 0L,
+    val payments: List<PendingOrderPayment> = emptyList()
 ) {
+    val paid: Long get() = payments.sumOf { it.amount }
     val isDone: Boolean get() = doneTime > 0L
     val completeCount: Int get() = items.count { it.isComplete }
 }
+
+data class PendingOrderPayment(val amount: Long, val time: Long, val note: String = "")
 
 /**
  * Disimpan di folder aplikasi (pending_orders.tsv) sehingga ikut Backup & Restore.
@@ -64,7 +69,14 @@ class PendingOrderStore(context: Context) {
                 )
             }
             if (items.isEmpty()) null
-            else PendingOrder(id, first[1].toLongOrNull() ?: id, first[2], first[3].toLongOrNull() ?: 0L, items)
+            else {
+                val payments = rows.firstOrNull()?.getOrNull(9).orEmpty().split(",").mapNotNull { token ->
+                    val v = token.split(":"); val amount = v.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+                    val time = v.getOrNull(1)?.toLongOrNull() ?: id
+                    if (amount > 0) PendingOrderPayment(amount, time) else null
+                }
+                PendingOrder(id, first[1].toLongOrNull() ?: id, first[2], first[3].toLongOrNull() ?: 0L, items, payments.sumOf { it.amount }, payments)
+            }
         }.sortedByDescending { it.time }
     }.getOrDefault(emptyList())
 
@@ -94,6 +106,18 @@ class PendingOrderStore(context: Context) {
     }
 
     @Synchronized
+    fun addPayment(id: Long, amount: Long, note: String = ""): PendingOrder? {
+        if (amount <= 0L) return null
+        val list = all().toMutableList()
+        val index = list.indexOfFirst { it.id == id }
+        if (index < 0) return null
+        val old = list[index]
+        list[index] = old.copy(payments = old.payments + PendingOrderPayment(amount, System.currentTimeMillis(), clean(note)), downPayment = old.paid + amount)
+        write(list)
+        return list[index]
+    }
+
+    @Synchronized
     fun markDone(id: Long, doneTime: Long) {
         write(all().map { if (it.id == id) it.copy(doneTime = doneTime) else it })
     }
@@ -106,7 +130,7 @@ class PendingOrderStore(context: Context) {
     private fun write(orders: List<PendingOrder>) {
         val text = orders.sortedBy { it.time }.joinToString("\n") { o ->
             o.items.joinToString("\n") { i ->
-                listOf(o.id, o.time, clean(o.customer), o.doneTime, clean(i.name), i.qty, i.productId, i.unitQty, i.scanned)
+                listOf(o.id, o.time, clean(o.customer), o.doneTime, clean(i.name), i.qty, i.productId, i.unitQty, i.scanned, o.payments.joinToString(",") { "${it.amount}:${it.time}" })
                     .joinToString("\t")
             }
         }
