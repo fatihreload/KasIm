@@ -20,6 +20,11 @@ class Prefs(context: Context) {
         get() = sp.getString("theme_mode", "system") ?: "system"
         set(value) = sp.edit().putString("theme_mode", value).apply()
 
+    /** Halaman Produk: true = daftar semua produk ditampilkan, false = disembunyikan (tampil hanya saat dicari). */
+    var showProductList: Boolean
+        get() = sp.getBoolean("show_product_list", false)
+        set(value) = sp.edit().putBoolean("show_product_list", value).apply()
+
     /** Pengingat mengisi modal kas harian: dimatikan pemilik / dilewati untuk tanggal tertentu (yyyy-MM-dd). */
     var cashPromptOff: Boolean
         get() = sp.getBoolean("cash_prompt_off", false)

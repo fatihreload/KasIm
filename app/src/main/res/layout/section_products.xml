@@ -116,6 +116,23 @@
             android:inputType="text" />
     </com.google.android.material.textfield.TextInputLayout>
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnToggleProducts"
+        style="@style/Widget.Kasir.Button.Tonal"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginBottom="8dp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="Tampilkan semua produk"
+        android:textSize="14sp"
+        app:icon="@drawable/btn3d_eye"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="24dp"
+        app:iconTint="@null" />
+
     <TextView
         android:id="@+id/txtProductCount"
         android:layout_width="match_parent"
@@ -150,5 +167,5 @@
     <TextView
         style="@style/HintText"
         android:layout_marginTop="14dp"
-        android:text="Produk tidak ditampilkan sampai dicari: ketik nama atau barcode di kolom pencarian. Ketuk produk untuk membuka rincian (harga, barcode, expired). Tombol Ubah produk ada di dalamnya, tempat mengubah atau menghapus. Untuk membuat produk serupa, tekan Duplikat di atas. Tekan lama produk yang stoknya dihitung untuk menambah stok masuk. Saat ada pembeli, buka menu Transaksi lalu tekan &quot;Pilih produk&quot; atau &quot;Scan barcode&quot;." />
+        android:text="Produk bisa disembunyikan atau ditampilkan dengan tombol di atas; saat disembunyikan, produk tetap tampil kalau dicari lewat kolom pencarian. Ketuk produk untuk membuka rincian (harga, barcode, expired). Tombol Ubah produk ada di dalamnya, tempat mengubah atau menghapus. Untuk membuat produk serupa, tekan Duplikat di atas. Tekan lama produk yang stoknya dihitung untuk menambah stok masuk. Saat ada pembeli, buka menu Transaksi lalu tekan &quot;Pilih produk&quot; atau &quot;Scan barcode&quot;." />
 </LinearLayout>

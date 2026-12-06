@@ -5782,11 +5782,16 @@ class MainActivity : AppCompatActivity() {
     private fun renderProductGrid() {
         val r = binding.sectionReceipt
         val query = r.inputGridSearch.text?.toString().orEmpty()
-        val found = ProductSearch.filter(products, query).take(MAX_PRODUCT_ROWS)
+        // Produk tidak ditampilkan di Transaksi sampai dicari; daftar lengkap ada di tombol "Lihat daftar lengkap produk".
+        val found = if (query.isBlank()) emptyList() else ProductSearch.filter(products, query).take(MAX_PRODUCT_ROWS)
         r.gridProducts.removeAllViews()
         gridBadges.clear()
         r.txtGridEmpty.isVisible = found.isEmpty()
-        r.txtGridEmpty.text = if (products.isEmpty()) "Belum ada produk. Tambah dulu di menu Produk." else "Produk tidak ditemukan."
+        r.txtGridEmpty.text = when {
+            products.isEmpty() -> "Belum ada produk. Tambah dulu di menu Produk."
+            query.isBlank() -> "Cari produk atau scan barcode di atas, atau tekan Lihat daftar lengkap produk."
+            else -> "Produk tidak ditemukan."
+        }
         found.chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -6220,6 +6225,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
         pr.inputProductSearch.doAfterTextChanged { renderProducts() }
+        pr.btnToggleProducts.setOnClickListener {
+            prefs.showProductList = !prefs.showProductList
+            renderProducts()
+        }
         renderProducts()
     }
 
@@ -6502,8 +6511,11 @@ class MainActivity : AppCompatActivity() {
         val query = pr.inputProductSearch.text?.toString().orEmpty()
         val found = ProductSearch.filter(products, query)
         pr.productsContainer.removeAllViews()
-        // Produk baru ditampilkan setelah dicari; tanpa pencarian daftar dikosongkan agar halaman tidak panjang.
-        val shown = if (query.isBlank()) emptyList() else found
+        // Daftar bisa disembunyikan (pilihan pemilik); produk tetap tampil bila dicari.
+        val showAll = prefs.showProductList
+        pr.btnToggleProducts.text = if (showAll) "Sembunyikan produk" else "Tampilkan semua produk"
+        ButtonIcons.setIcon(pr.btnToggleProducts, R.drawable.btn3d_eye, 24, 8)
+        val shown = if (query.isBlank() && !showAll) emptyList() else found
         // Kartu produk disusun 2 kolom: produk A di kiri, produk B di kanan, lalu ke bawah.
         shown.take(MAX_PRODUCT_ROWS).chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply {
@@ -6537,7 +6549,7 @@ class MainActivity : AppCompatActivity() {
         pr.txtEmptyProducts.isVisible = shown.isEmpty()
         pr.txtEmptyProducts.text = when {
             products.isEmpty() -> "Belum ada produk.\nTekan \"+ Tambah produk\" atau scan barcode barang untuk mulai."
-            query.isBlank() -> "Ketik nama atau barcode di kolom pencarian untuk menampilkan produk."
+            query.isBlank() -> "Produk disembunyikan. Ketik nama atau barcode di kolom pencarian, atau tekan Tampilkan semua produk."
             else -> "Produk tidak ditemukan."
         }
     }
