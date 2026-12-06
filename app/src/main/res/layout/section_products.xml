@@ -119,5 +119,5 @@
     <TextView
         style="@style/HintText"
         android:layout_marginTop="14dp"
-        android:text="Ketuk produk untuk mengubah atau menghapus. Tekan lama produk yang stoknya dihitung untuk menambah stok masuk. Saat ada pembeli, buka menu Transaksi lalu tekan &quot;Pilih produk&quot; atau &quot;Scan barcode&quot;." />
+        android:text="Ketuk produk untuk membuka rincian (harga, barcode, expired). Tombol Ubah produk ada di dalamnya, tempat mengubah, menduplikat atau menghapus. Tekan lama produk yang stoknya dihitung untuk menambah stok masuk. Saat ada pembeli, buka menu Transaksi lalu tekan &quot;Pilih produk&quot; atau &quot;Scan barcode&quot;." />
 </LinearLayout>

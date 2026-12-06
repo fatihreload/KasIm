@@ -6283,6 +6283,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Membuat satu kartu produk (foto, nama, stok, harga per satuan jual, barcode, kedaluwarsa). */
+    /** Produk yang kartunya sedang terbuka; disimpan agar tetap terbuka saat daftar digambar ulang. */
+    private val expandedProductIds = mutableSetOf<Long>()
+
+    /** Buka/tutup rincian kartu produk dengan geser ke bawah / ke atas. */
+    private fun setProductCardExpanded(details: View, chevron: View, expand: Boolean, animate: Boolean) {
+        val targetRotation = if (expand) -90f else 90f
+        details.animate().cancel()
+        (details.tag as? android.animation.ValueAnimator)?.cancel()
+        if (!animate) {
+            details.isVisible = expand
+            details.layoutParams = details.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+            chevron.rotation = targetRotation
+            return
+        }
+        chevron.animate().rotation(targetRotation).setDuration(220L).start()
+        val host = details.parent as View
+        val width = (host.width - host.paddingLeft - host.paddingRight).coerceAtLeast(1)
+        val full = run {
+            details.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            details.measuredHeight
+        }
+        val from = if (expand) 0 else details.height.takeIf { details.isVisible } ?: full
+        val to = if (expand) full else 0
+        if (expand) {
+            details.layoutParams = details.layoutParams.apply { height = 0 }
+            details.isVisible = true
+        }
+        val animator = android.animation.ValueAnimator.ofInt(from, to).apply {
+            duration = 240L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { a ->
+                details.layoutParams = details.layoutParams.apply { height = a.animatedValue as Int }
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (cancelled) return
+                    details.layoutParams = details.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+                    if (!expand) details.isVisible = false
+                }
+            })
+        }
+        details.tag = animator
+        animator.start()
+    }
+
     private fun buildProductCard(p: Product, parent: ViewGroup): View {
         val c = ItemProductCardBinding.inflate(layoutInflater, parent, false)
         val alertRed = ContextCompat.getColor(this, R.color.status_error)
@@ -6372,7 +6422,15 @@ class MainActivity : AppCompatActivity() {
             c.imgCardPhoto.setOnClickListener { showProductPhoto(p) }
         }
 
-        c.root.setOnClickListener { showProductDialog(p) }
+        // Awalnya hanya nama + stok; ketuk kartu untuk membuka/menutup rincian.
+        ButtonIcons.setIcon(c.btnCardEdit, R.drawable.btn3d_edit, 20, 8)
+        c.btnCardEdit.setOnClickListener { showProductDialog(p) }
+        setProductCardExpanded(c.cardDetails, c.imgCardChevron, p.id in expandedProductIds, animate = false)
+        c.root.setOnClickListener {
+            val open = !c.cardDetails.isVisible
+            if (open) expandedProductIds.add(p.id) else expandedProductIds.remove(p.id)
+            setProductCardExpanded(c.cardDetails, c.imgCardChevron, open, animate = true)
+        }
         c.root.setOnLongClickListener {
             showRestockDialog(p)
             true
