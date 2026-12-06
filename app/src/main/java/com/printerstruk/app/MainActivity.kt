@@ -5868,7 +5868,7 @@ class MainActivity : AppCompatActivity() {
                 this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
             ).apply {
                 text = if (amount == remaining) "Uang pas" else ReceiptFormatter.rupiah(amount)
-                isAllCaps = false
+                setAllCaps(false)
                 textSize = 13f
                 insetTop = 0
                 insetBottom = 0
@@ -6427,9 +6427,14 @@ class MainActivity : AppCompatActivity() {
     private fun showProductDialog(
         existing: Product?,
         prefillBarcode: String? = null,
-        onSaved: ((Product) -> Unit)? = null
+        onSaved: ((Product) -> Unit)? = null,
+        /** Bila diisi: dialog "Tambah produk" yang sudah terisi harga dan isi pack/dus produk ini (nama & barcode tinggal diganti). */
+        duplicateFrom: Product? = null
     ) {
         val pdb = DialogProductBinding.inflate(layoutInflater)
+        // Sumber isian awal: produk yang diubah, atau produk yang diduplikat.
+        val src = existing ?: duplicateFrom
+        var productDialogRef: androidx.appcompat.app.AlertDialog? = null
         formatRupiahInput(pdb.inputProductPrice)
         formatRupiahInput(pdb.inputProductCost)
         formatRupiahInput(pdb.inputPackPrice); formatRupiahInput(pdb.inputPackCost)
@@ -6449,7 +6454,7 @@ class MainActivity : AppCompatActivity() {
             hint = "Diskon dus — contoh 10"
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine(true)
-            setText(existing?.discountPercent?.takeIf { it > 0 }?.toString().orEmpty())
+            setText(src?.discountPercent?.takeIf { it > 0 }?.toString().orEmpty())
         }
         discountBlock.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -6462,26 +6467,51 @@ class MainActivity : AppCompatActivity() {
                 setPadding(dp(12), 0, dp(8), 0)
             }, LinearLayout.LayoutParams(-2, dp(48)))
         })
-        (pdb.root as? android.widget.ScrollView)?.let { scroll -> (scroll.getChildAt(0) as? LinearLayout)?.addView(discountBlock) }
+        val formColumn = (pdb.root as? android.widget.ScrollView)?.getChildAt(0) as? LinearLayout
+        formColumn?.addView(discountBlock)
         if (existing != null) {
-            pdb.inputProductName.setText(existing.name)
-            pdb.inputProductPrice.setText(existing.price.toString())
-            if (existing.hasCost) pdb.inputProductCost.setText(existing.cost.toString())
-            pdb.inputProductBarcode.setText(existing.barcode)
+            // Tombol Duplikat: buka form produk baru dengan harga dan isi pack/dus yang sama.
+            val duplicateButton = com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = "Duplikat produk"
+                isAllCaps = false
+                ButtonIcons.setIcon(this, R.drawable.btn3d_box_add, 22, 8)
+                setOnClickListener {
+                    productDialogRef?.dismiss()
+                    showProductDialog(null, duplicateFrom = existing)
+                }
+            }
+            formColumn?.addView(duplicateButton, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        if (duplicateFrom != null && existing == null) {
+            formColumn?.addView(TextView(this).apply {
+                text = "Salinan dari \"${duplicateFrom.name}\". Harga dan isi pack/dus sudah terisi, tinggal ganti nama dan barcode."
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(0, 0, 0, dp(8))
+            }, 0)
+        }
+        if (src != null) {
+            pdb.inputProductName.setText(src.name)
+            pdb.inputProductPrice.setText(src.price.toString())
+            if (src.hasCost) pdb.inputProductCost.setText(src.cost.toString())
+            // Barcode tidak disalin ke duplikat: tiap produk harus punya barcode sendiri.
+            if (existing != null) pdb.inputProductBarcode.setText(existing.barcode)
         }
         // Satuan grosir: Pack dan Dus (opsional). Stok tetap dihitung dalam satuan.
-        if (existing != null) {
-            if (existing.hasPack) {
+        if (src != null) {
+            if (src.hasPack) {
                 pdb.checkSellPack.isChecked = true
-                pdb.inputPackQty.setText(existing.packQty.toString())
-                pdb.inputPackPrice.setText(existing.packPrice.toString())
-                if (existing.packCost > 0L) pdb.inputPackCost.setText(existing.packCost.toString())
+                pdb.inputPackQty.setText(src.packQty.toString())
+                pdb.inputPackPrice.setText(src.packPrice.toString())
+                if (src.packCost > 0L) pdb.inputPackCost.setText(src.packCost.toString())
             }
-            if (existing.hasDus) {
+            if (src.hasDus) {
                 pdb.checkSellDus.isChecked = true
-                pdb.inputDusQty.setText(existing.dusQty.toString())
-                pdb.inputDusPrice.setText(existing.dusPrice.toString())
-                if (existing.dusCost > 0L) pdb.inputDusCost.setText(existing.dusCost.toString())
+                pdb.inputDusQty.setText(src.dusQty.toString())
+                pdb.inputDusPrice.setText(src.dusPrice.toString())
+                if (src.dusCost > 0L) pdb.inputDusCost.setText(src.dusCost.toString())
             }
         }
         fun updateUnitBlocks() {
@@ -6547,7 +6577,7 @@ class MainActivity : AppCompatActivity() {
             }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH)).show()
         }
         pdb.layoutProductExpiry.setEndIconOnClickListener { expiryValue = ""; showExpiry() }
-        pdb.checkTrackStock.isChecked = existing?.trackStock == true
+        pdb.checkTrackStock.isChecked = src?.trackStock == true
         if (existing != null && existing.trackStock) {
             pdb.inputProductStock.setText(existing.stock.coerceAtLeast(0).toString())
         }
@@ -6566,16 +6596,23 @@ class MainActivity : AppCompatActivity() {
         }
 
         val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) "Tambah produk" else "Ubah produk")
+            .setTitle(if (existing != null) "Ubah produk" else if (duplicateFrom != null) "Duplikat produk" else "Tambah produk")
             .setView(pdb.root)
             .setPositiveButton("Simpan", null)  // diatur di bawah agar dialog tidak tertutup bila isian salah
             .setNegativeButton("Batal", null)
         if (existing != null) builder.setNeutralButton("Hapus", null)
         val dialog = builder.create()
+        productDialogRef = dialog
 
         dialog.setOnShowListener {
 
             ButtonIcons.decorateDialog(dialog)
+            if (duplicateFrom != null && existing == null) {
+                // Langsung siap mengetik nama baru: seluruh nama lama terpilih.
+                pdb.inputProductName.requestFocus()
+                pdb.inputProductName.selectAll()
+                dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            }
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val name = pdb.inputProductName.text?.toString()?.trim().orEmpty()
                 val price = parseNumber(pdb.inputProductPrice.text?.toString())
@@ -6702,7 +6739,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.setOnDismissListener { pendingPhoto?.delete(); pendingPhoto = null }
-        dialog.showWithTopClose()
+        dialog.showWithTopClose(
+            if (existing != null) "Ubah produk" else if (duplicateFrom != null) "Duplikat produk" else "Tambah produk"
+        )
     }
 
     // ---------- Stok produk ----------
