@@ -152,6 +152,7 @@ import com.printerstruk.app.receipt.ReceiptData
 import com.printerstruk.app.receipt.ReceiptFormatter
 import com.printerstruk.app.receipt.PrintLine
 import com.printerstruk.app.receipt.ReceiptItem
+import com.printerstruk.app.sales.CreditSales
 import com.printerstruk.app.sales.PayMethod
 import com.printerstruk.app.sales.Period
 import com.printerstruk.app.sales.PeriodKind
@@ -3291,6 +3292,13 @@ class MainActivity : AppCompatActivity() {
     private fun todayKey(time: Long = System.currentTimeMillis()): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(time))
 
+    /**
+     * Penjualan untuk tampilan Riwayat/rekap berdasarkan uang yang benar-benar masuk:
+     * transaksi cicilan hanya tercatat sebesar DP, dan tiap angsuran muncul saat dibayar.
+     * Panggil dari thread latar.
+     */
+    private fun salesLedger(): List<Sale> = CreditSales.expand(saleStore.all(), debtStore.all())
+
     /** Uang tunai yang masuk/keluar laci hari ini (penjualan tunai, cicilan diterima, pengeluaran). */
     private fun todayCashSummary(): CashSummary {
         val p = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
@@ -3443,7 +3451,7 @@ class MainActivity : AppCompatActivity() {
         if (!tg.enabled) return
         val tz = TimeZone.getDefault()
         val period = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), tz)
-        val sales = SalesRecap.filter(saleStore.all(), period)
+        val sales = SalesRecap.filter(salesLedger(), period)
         val spent = expenseStore.all().filter { it.time >= period.from && it.time < period.to }.sumOf { it.amount }
         val text = TelegramFormat.closing(
             store = prefs.storeName,
@@ -5388,7 +5396,7 @@ class MainActivity : AppCompatActivity() {
             Motion.skeleton(h.recentContainer, RECENT_ROWS) { h.txtRecentEmpty.isVisible = false }
         } else null
         homeJob = lifecycleScope.launch {
-            val all = withContext(Dispatchers.IO) { runCatching { saleStore.all() }.getOrNull() }
+            val all = withContext(Dispatchers.IO) { runCatching { salesLedger() }.getOrNull() }
                 ?: return@launch
             val today = SalesRecap.filter(
                 all, Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
@@ -5414,10 +5422,15 @@ class MainActivity : AppCompatActivity() {
                     h.recentContainer.addView(divider, lp)
                 }
                 val row = ItemRecentRowBinding.inflate(layoutInflater, h.recentContainer, false)
-                row.txtRecentTitle.text = if (sale.customerName.isBlank()) "No. ${sale.receiptNo}"
-                else "${sale.customerName} · No. ${sale.receiptNo}"
-                row.txtRecentTime.text = "${timeFormat.format(Date(sale.time))} · ${sale.qty} barang"
-                row.txtRecentTotal.text = "Rp ${ReceiptFormatter.rupiah(sale.total)}"
+                val prefix = if (sale.isInstallment) "Angsuran · " else ""
+                row.txtRecentTitle.text = if (sale.customerName.isBlank()) "${prefix}No. ${sale.receiptNo}"
+                else "$prefix${sale.customerName} · No. ${sale.receiptNo}"
+                row.txtRecentTime.text = when {
+                    sale.isInstallment -> "${timeFormat.format(Date(sale.time))} · sisa Rp ${ReceiptFormatter.rupiah(sale.share?.remainingAfter ?: 0L)}"
+                    sale.isCredit -> "${timeFormat.format(Date(sale.time))} · ${sale.qty} barang · cicilan"
+                    else -> "${timeFormat.format(Date(sale.time))} · ${sale.qty} barang"
+                }
+                row.txtRecentTotal.text = "Rp ${ReceiptFormatter.rupiah(sale.cashIn)}"
                 row.root.setOnClickListener { showSaleDetail(sale) }
                 h.recentContainer.addView(row.root)
             }
@@ -7576,6 +7589,8 @@ class MainActivity : AppCompatActivity() {
                                         "Transaksi ${data.receiptNo} berhasil dicatat. Pembayaran awal: ${money(firstPayment)}. Sisa hutang: ${money(debt.remaining)}.")
                                     if (debt.dueDate.isNotBlank()) DebtReminderScheduler.schedule(this@MainActivity, debt)
                                     refreshDebts()
+                                    if (binding.sectionHistory.root.isVisible) refreshHistory()
+                                    refreshHome()
                                     startNewTransaction()
                                     val choices = arrayOf("Cetak struk belanja", "Cetak bukti hutang", "Cetak keduanya", "Nanti saja")
                                     MaterialAlertDialogBuilder(this@MainActivity)
@@ -7904,6 +7919,9 @@ class MainActivity : AppCompatActivity() {
                                     reportDebtTelegram(if (saved.isPaid) "✅ HUTANG LUNAS" else "💰 PEMBAYARAN ANGSURAN", saved,
                                         "Pembayaran diterima: ${money(value)}\nCatatan pembayaran: ${note.text.toString().trim().ifBlank { "-" }}")
                                     refreshDebts(); dialog.dismiss()
+                                    // Angsuran yang dibayar masuk ke Riwayat penjualan & ringkasan hari ini.
+                                    if (binding.sectionHistory.root.isVisible) refreshHistory()
+                                    refreshHome()
                                     toast(if (saved.isPaid) "Hutang berhasil dilunasi" else "Angsuran berhasil dicatat")
                                 }
                             }.onFailure { toast("Gagal menyimpan pembayaran: ${it.message}") }
@@ -8638,7 +8656,7 @@ class MainActivity : AppCompatActivity() {
             }
         } else null
         historyJob = lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { saleStore.all() } }
+            val result = withContext(Dispatchers.IO) { runCatching { salesLedger() } }
             skeleton?.cancel()
             result.onSuccess { renderHistory(it) }
                 .onFailure { showError("Riwayat tidak bisa dibaca: ${it.message}") }
@@ -8710,8 +8728,16 @@ class MainActivity : AppCompatActivity() {
             row.txtProductName.text = "${timeFormat.format(Date(sale.time))} • No. ${sale.receiptNo}"
             val unknown = if (sale.hasUnknownCost) " (sebagian tanpa modal)" else ""
             val who = if (sale.customerName.isBlank()) "" else "${sale.customerName} • "
-            row.txtProductInfo.text = "$who${sale.qty} barang • untung ${rupiahSigned(sale.profit)}$unknown"
-            row.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(sale.total)}"
+            val share = sale.share
+            row.txtProductInfo.text = when {
+                sale.isInstallment -> "${who}Angsuran diterima • " +
+                    (if (share != null && share.remainingAfter <= 0L) "LUNAS" else "sisa Rp ${ReceiptFormatter.rupiah(share?.remainingAfter ?: 0L)}")
+                sale.isCredit -> "${who}${sale.qty} barang • CICILAN, total Rp ${ReceiptFormatter.rupiah(share?.creditTotal ?: sale.total)}" +
+                    " • sisa Rp ${ReceiptFormatter.rupiah(share?.remainingAfter ?: 0L)}"
+                else -> "$who${sale.qty} barang • untung ${rupiahSigned(sale.profit)}$unknown"
+            }
+            row.txtProductName.text = (if (sale.isInstallment) "Angsuran • " else "") + row.txtProductName.text
+            row.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(sale.cashIn)}"
             row.imgRowIcon.setImageResource(R.drawable.ic_row_receipt)
             row.root.setOnClickListener { showSaleDetail(sale) }
             h.salesContainer.addView(row.root)
@@ -8753,6 +8779,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSaleDetail(sale: Sale) {
+        if (sale.isInstallment) { showInstallmentEntryDetail(sale); return }
         val cols = paper.columns
         val data = receiptDataOf(sale)
         val receiptText = ReceiptFormatter.toPreview(ReceiptFormatter.format(data, cols), cols)
@@ -8765,6 +8792,11 @@ class MainActivity : AppCompatActivity() {
                 if (sale.pointsUsed > 0) append("Poin dipakai: ${sale.pointsUsed} (-Rp ${ReceiptFormatter.rupiah(sale.pointsValue)})\n")
                 if (sale.pointsEarned > 0) append("Poin didapat: ${sale.pointsEarned}\n")
                 append("Penjualan: Rp ${ReceiptFormatter.rupiah(sale.total)}\n")
+                sale.share?.let { sh ->
+                    append("Uang masuk (DP): Rp ${ReceiptFormatter.rupiah(sh.cashIn)}\n")
+                    append("Sisa hutang saat transaksi: Rp ${ReceiptFormatter.rupiah(sh.remainingAfter)}\n")
+                    append("Angsuran berikutnya dicatat di Riwayat saat dibayar.\n")
+                }
                 append("Modal: Rp ${ReceiptFormatter.rupiah(sale.cost)}\n")
                 append("Keuntungan: ${rupiahSigned(sale.profit)}")
                 if (sale.hasUnknownCost) append("\n* Sebagian barang belum ada modalnya, tidak dihitung.")
@@ -8845,6 +8877,25 @@ class MainActivity : AppCompatActivity() {
             .setTitle(title)
             .setView(content)
             .show()
+    }
+
+    /** Detail baris angsuran di Riwayat (bukan transaksi belanja, jadi tidak bisa diedit/dihapus dari sini). */
+    private fun showInstallmentEntryDetail(sale: Sale) {
+        val sh = sale.share ?: return
+        val fmt = SimpleDateFormat("EEEE, d MMM yyyy HH:mm", localeId)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Angsuran diterima")
+            .setMessage(buildString {
+                append("Struk belanja: No. ${sale.receiptNo}\n")
+                if (sale.customerName.isNotBlank()) append("Pelanggan: ${sale.customerName}\n")
+                append("Waktu bayar: ${fmt.format(Date(sale.time))}\n\n")
+                append("Total hutang: Rp ${ReceiptFormatter.rupiah(sh.creditTotal)}\n")
+                append("Angsuran masuk: Rp ${ReceiptFormatter.rupiah(sh.cashIn)}\n")
+                append(if (sh.remainingAfter <= 0L) "Status: LUNAS" else "Sisa hutang: Rp ${ReceiptFormatter.rupiah(sh.remainingAfter)}")
+            })
+            .setPositiveButton("Tutup", null)
+            .setNeutralButton("Lihat hutang") { _, _ -> openPage(Page.DEBTS) }
+            .showWithTopClose()
     }
 
     /**
@@ -8934,7 +8985,9 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun confirmDeleteSales(sales: List<Sale>, what: String) {
+    private fun confirmDeleteSales(allRows: List<Sale>, what: String) {
+        // Baris angsuran adalah catatan hutang, bukan transaksi: tidak ikut dihapus dari Riwayat.
+        val sales = allRows.filter { !it.isInstallment }
         if (sales.isEmpty()) return
         val total = sales.sumOf { it.total }
         MaterialAlertDialogBuilder(this)
@@ -9043,7 +9096,7 @@ class MainActivity : AppCompatActivity() {
             val today = withContext(Dispatchers.IO) {
                 runCatching {
                     val period = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
-                    SalesRecap.summarize(SalesRecap.filter(saleStore.all(), period))
+                    SalesRecap.summarize(SalesRecap.filter(salesLedger(), period))
                 }.getOrNull()
             }
             // Transaksi yang diubah dengan PIN langsung dilaporkan, walaupun mode Offline.

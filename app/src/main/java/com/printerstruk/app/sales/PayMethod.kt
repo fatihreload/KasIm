@@ -21,6 +21,6 @@ object PayMethod {
 
     /** Jumlah uang yang masuk lewat tiap jalur (urutan Tunai, Transfer, QRIS). Hanya jalur yang terpakai. */
     fun breakdown(sales: List<Sale>): List<Pair<String, Long>> =
-        ALL.map { m -> m to sales.filter { normalize(it.method) == m }.sumOf { it.total } }
+        ALL.map { m -> m to sales.filter { normalize(it.method) == m }.sumOf { it.cashIn } }
             .filter { (m, v) -> v != 0L || m == CASH }
 }

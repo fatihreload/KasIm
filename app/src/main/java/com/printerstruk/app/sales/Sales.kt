@@ -1,5 +1,6 @@
 package com.printerstruk.app.sales
 
+import com.printerstruk.app.debt.Debt
 import com.printerstruk.app.printer.Align
 import com.printerstruk.app.printer.TextSize
 import com.printerstruk.app.receipt.PrintLine
@@ -33,8 +34,24 @@ data class Sale(
     /** Cara bayar: CASH, TRANSFER, atau QRIS (lihat [PayMethod]). Data lama = CASH. */
     val method: String = PayMethod.CASH,
     /** DP pesanan yang sudah diterima sebelum transaksi akhir. */
-    val prepaid: Long = 0L
+    val prepaid: Long = 0L,
+    /**
+     * Hanya untuk tampilan Riwayat (TIDAK disimpan ke file): uang yang benar-benar diterima dari
+     * transaksi cicilan. Null = transaksi biasa, seluruh [total] dianggap sudah diterima.
+     */
+    val share: CashShare? = null
 ) {
+    /** Uang yang benar-benar masuk dari transaksi ini (cicilan: hanya DP / angsuran yang sudah dibayar). */
+    val cashIn: Long get() = share?.cashIn ?: total
+
+    /** Bagian modal dan keuntungan yang ikut terhitung sesuai uang yang sudah masuk. */
+    val recognizedCost: Long get() = share?.cost ?: cost
+    val recognizedProfit: Long get() = share?.profit ?: profit
+
+    /** True bila baris ini adalah angsuran yang dibayar belakangan, bukan transaksi belanjanya. */
+    val isInstallment: Boolean get() = share?.installment == true
+    val isCredit: Boolean get() = share != null
+
     /** Jumlah harga barang sebelum diskon & poin. */
     val gross: Long get() = items.sumOf { it.subtotal }
 
@@ -49,6 +66,82 @@ data class Sale(
     val profit: Long get() = items.filter { it.cost > 0L }.sumOf { (it.price - it.cost) * it.qty } - discount - pointsValue
 
     val hasUnknownCost: Boolean get() = items.any { it.cost <= 0L }
+}
+
+/** Rincian uang masuk dari transaksi cicilan, dihitung saat Riwayat ditampilkan. */
+data class CashShare(
+    val cashIn: Long,
+    val cost: Long,
+    val profit: Long,
+    /** True = baris angsuran susulan; false = transaksi belanja (uang masuk = DP). */
+    val installment: Boolean,
+    val debtId: Long,
+    /** Total hutang transaksi ini dan sisanya setelah pembayaran pada baris ini. */
+    val creditTotal: Long,
+    val remainingAfter: Long
+)
+
+/**
+ * Transaksi cicilan dicatat di Riwayat sebesar uang yang benar-benar diterima:
+ * saat belanja hanya pembayaran awal (DP), lalu setiap angsuran muncul sebagai baris sendiri
+ * pada tanggal dibayarnya. Dengan begitu total Riwayat sama dengan uang yang harus disetor kasir.
+ * Data penjualan asli (barang, stok, poin) tidak diubah sama sekali.
+ */
+object CreditSales {
+
+    const val DP_NOTE_PREFIX = "Pembayaran awal transaksi"
+
+    fun debtTitle(receiptNo: String) = "Pembelian $receiptNo"
+
+    private fun part(value: Long, paid: Long, principal: Long): Long =
+        if (principal <= 0L) 0L else value * paid / principal
+
+    /** Mengubah daftar penjualan mentah menjadi daftar uang masuk. Penjualan tanpa hutang tidak berubah. */
+    fun expand(sales: List<Sale>, debts: List<Debt>): List<Sale> {
+        if (debts.isEmpty()) return sales
+        val byTitle = debts.groupBy { it.title }
+        val out = ArrayList<Sale>(sales.size)
+        for (sale in sales) {
+            val debt = byTitle[debtTitle(sale.receiptNo)]?.minByOrNull { Math.abs(it.createdAt - sale.time) }
+            if (debt == null) { out += sale; continue }
+
+            val principal = debt.principal
+            val dp = debt.payments.filter { it.note.startsWith(DP_NOTE_PREFIX) }.sumOf { it.amount }
+            out += sale.copy(
+                method = PayMethod.CASH,
+                share = CashShare(
+                    cashIn = dp,
+                    cost = part(sale.cost, dp, principal),
+                    profit = part(sale.profit, dp, principal),
+                    installment = false,
+                    debtId = debt.id,
+                    creditTotal = principal,
+                    remainingAfter = (principal - dp).coerceAtLeast(0L)
+                )
+            )
+
+            var cumulative = dp
+            for (pay in debt.payments.filter { !it.note.startsWith(DP_NOTE_PREFIX) }.sortedBy { it.time }) {
+                val next = cumulative + pay.amount
+                out += sale.copy(
+                    id = -pay.id,  // id negatif: baris turunan, tidak ada di file penjualan
+                    time = pay.time,
+                    method = PayMethod.CASH,
+                    share = CashShare(
+                        cashIn = pay.amount,
+                        cost = part(sale.cost, next, principal) - part(sale.cost, cumulative, principal),
+                        profit = part(sale.profit, next, principal) - part(sale.profit, cumulative, principal),
+                        installment = true,
+                        debtId = debt.id,
+                        creditTotal = principal,
+                        remainingAfter = (principal - next).coerceAtLeast(0L)
+                    )
+                )
+                cumulative = next
+            }
+        }
+        return out
+    }
 }
 
 /**
@@ -246,6 +339,7 @@ object SalesRecap {
         sales.filter { it.time in period }.sortedByDescending { it.time }
 
     fun summarize(sales: List<Sale>): Recap {
+        var transactions = 0
         var qty = 0
         var revenue = 0L
         var cost = 0L
@@ -253,27 +347,27 @@ object SalesRecap {
         var unknownQty = 0
         var unknownRevenue = 0L
         for (s in sales) {
-            for (i in s.items) {
-                qty += i.qty
-                revenue += i.subtotal
-                if (i.cost > 0L) {
-                    cost += i.cost * i.qty
-                    profit += (i.price - i.cost) * i.qty
-                } else {
-                    unknownQty += i.qty
-                    unknownRevenue += i.subtotal
-                }
+            // Uang yang masuk, bukan nilai belanja: cicilan hanya terhitung sebesar yang sudah dibayar.
+            revenue += s.cashIn
+            cost += s.recognizedCost
+            profit += s.recognizedProfit
+            if (!s.isInstallment) {
+                transactions++
+                qty += s.qty
             }
-            // Diskon & poin yang ditukar mengurangi omzet dan keuntungan.
-            revenue -= s.discount + s.pointsValue
-            profit -= s.discount + s.pointsValue
+            val unknown = s.items.filter { it.cost <= 0L }
+            if (!s.isInstallment) unknownQty += unknown.sumOf { it.qty }
+            val unknownSubtotal = unknown.sumOf { it.subtotal }
+            val share = s.share
+            unknownRevenue += if (share == null || share.creditTotal <= 0L) unknownSubtotal
+            else unknownSubtotal * share.cashIn / share.creditTotal
         }
-        return Recap(sales.size, qty, revenue, cost, profit, unknownQty, unknownRevenue)
+        return Recap(transactions, qty, revenue, cost, profit, unknownQty, unknownRevenue)
     }
 
     /** Produk paling banyak terjual (berdasarkan jumlah, lalu omzet). */
     fun topProducts(sales: List<Sale>, limit: Int = 10): List<ProductSales> =
-        sales.flatMap { it.items }
+        sales.filter { !it.isInstallment }.flatMap { it.items }
             .groupBy { it.name }
             .map { (name, list) ->
                 ProductSales(
@@ -291,12 +385,13 @@ object SalesRecap {
     fun byDay(sales: List<Sale>, tz: TimeZone): List<DaySummary> =
         sales.groupBy { Periods.startOfDay(it.time, tz) }
             .map { (day, list) ->
+                val real = list.filter { !it.isInstallment }
                 DaySummary(
                     dayStart = day,
-                    transactions = list.size,
-                    qty = list.sumOf { it.qty },
-                    revenue = list.sumOf { it.total },
-                    profit = list.sumOf { it.profit }
+                    transactions = real.size,
+                    qty = real.sumOf { it.qty },
+                    revenue = list.sumOf { it.cashIn },
+                    profit = list.sumOf { it.recognizedProfit }
                 )
             }
             .sortedByDescending { it.dayStart }
@@ -321,6 +416,7 @@ object TrafficCalc {
         val counts = IntArray(24)
         val cal = Calendar.getInstance(tz)
         for (sale in sales) {
+            if (sale.isInstallment) continue
             cal.timeInMillis = sale.time
             counts[cal.get(Calendar.HOUR_OF_DAY)]++
         }
@@ -338,7 +434,7 @@ object TrafficCalc {
         val today = Periods.of(PeriodKind.TODAY, now, tz)
         val yesterday = Periods.of(PeriodKind.YESTERDAY, now, tz)
         val cutoff = yesterday.from + (now - today.from)
-        return all.count { it.time >= yesterday.from && it.time < minOf(cutoff, yesterday.to) }
+        return all.count { !it.isInstallment && it.time >= yesterday.from && it.time < minOf(cutoff, yesterday.to) }
     }
 
     /** Selisih dalam persen terhadap [before]; null bila [before] 0 (tidak bisa dibandingkan). */
