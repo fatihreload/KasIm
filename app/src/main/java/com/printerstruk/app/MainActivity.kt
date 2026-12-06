@@ -6326,7 +6326,7 @@ class MainActivity : AppCompatActivity() {
                 info.text = "Ketik nama atau barcode produk. Produk tampil setelah dicari."
                 return
             }
-            val found = ProductSearch.filter(products, q)
+            val found = ProductSearch.filter(modeProducts(), q)
             info.text = if (found.isEmpty()) "Produk tidak ditemukan." else "Ketuk produk yang mau diduplikat:"
             val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
             found.take(20).forEach { p ->
@@ -6733,7 +6733,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (duplicateFrom != null && existing == null) {
             formColumn?.addView(TextView(this).apply {
-                text = "Salinan dari \"${duplicateFrom.name}\". Harga dan isi pack/dus sudah terisi, tinggal ganti nama dan barcode."
+                text = "Salinan lengkap dari \"${duplicateFrom.name}\" (harga, modal, pack/dus, diskon, stok, kedaluwarsa, gambar). Tinggal ganti nama dan barcode."
                 textSize = 12f
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
                 setPadding(0, 0, 0, dp(8))
@@ -6748,7 +6748,7 @@ class MainActivity : AppCompatActivity() {
         }
         // Form grosir: satuan terkecil adalah PACK (tanpa pcs). Harga/modal di atas = per pack,
         // dan dus cukup diisi "berisi berapa pack". Produk lama (pcs/pack) tetap memakai form biasa.
-        val grosirForm = prefs.storeMode == "GROSIR" && (src == null || src.isPackBase)
+        val grosirForm = src?.isPackBase ?: (prefs.storeMode == "GROSIR")
         fun enteredDusQty(): Int = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
         fun enteredPackQty(): Int = (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
         fun inputLayoutOf(v: View): com.google.android.material.textfield.TextInputLayout? {
@@ -6822,6 +6822,10 @@ class MainActivity : AppCompatActivity() {
         // Gambar produk: dipilih dulu ke file sementara, baru disimpan permanen saat tombol Simpan ditekan.
         var pendingPhoto: File? = null
         var removePhoto = false
+        // Duplikat: gambar produk asal ikut disalin (baru disimpan permanen saat Simpan ditekan).
+        if (duplicateFrom != null && existing == null && productImageStore.has(duplicateFrom.id)) {
+            pendingPhoto = runCatching { productImageStore.compressToTemp(productImageStore.fileOf(duplicateFrom.id)) }.getOrNull()
+        }
         fun showPhoto() {
             val temp = pendingPhoto
             when {
@@ -6849,7 +6853,7 @@ class MainActivity : AppCompatActivity() {
             removePhoto = true
             showPhoto()
         }
-        var expiryValue = existing?.expiry.orEmpty()
+        var expiryValue = src?.expiry.orEmpty()
         fun showExpiry() { pdb.inputProductExpiry.setText(ExpiryOps.display(expiryValue)) }
         showExpiry()
         pdb.inputProductExpiry.setOnClickListener {
@@ -6862,8 +6866,8 @@ class MainActivity : AppCompatActivity() {
         }
         pdb.layoutProductExpiry.setEndIconOnClickListener { expiryValue = ""; showExpiry() }
         pdb.checkTrackStock.isChecked = src?.trackStock == true
-        if (existing != null && existing.trackStock) {
-            pdb.inputProductStock.setText(existing.stock.coerceAtLeast(0).toString())
+        if (src != null && src.trackStock) {
+            pdb.inputProductStock.setText(src.stock.coerceAtLeast(0).toString())
         }
         fun updateStockUi() {
             val on = pdb.checkTrackStock.isChecked

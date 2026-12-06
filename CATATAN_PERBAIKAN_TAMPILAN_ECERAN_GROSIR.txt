@@ -24,3 +24,10 @@ REVISI LANJUTAN
 - Form produk grosir: kolom "Isi 1 dus (jumlah satuan)" kini "Isi 1 dus (jumlah pack)".
 - Pilihan jenis toko cukup bertuliskan ECERAN dan GROSIR, masing-masing dengan ikon 3D
   (keranjang untuk ECERAN, kardus untuk GROSIR). Berlaku di Manajemen Toko dan label mode di form produk.
+
+PERBAIKAN FITUR DUPLIKAT PRODUK
+- Duplikat kini menyalin semua data produk: nama, harga, modal, pack/dus (isi, harga, modal),
+  diskon dus, hitung stok + jumlah stok, tanggal kedaluwarsa, dan gambar produk.
+- Hanya barcode yang dikosongkan (barcode harus unik per produk); ganti nama dan barcode lalu Simpan.
+- Duplikat produk grosir tetap memakai form grosir walau mode toko sedang Eceran (data tidak rusak).
+- Pencarian produk di menu Duplikat mengikuti mode toko aktif.
