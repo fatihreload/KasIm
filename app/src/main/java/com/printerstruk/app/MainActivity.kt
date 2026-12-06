@@ -5786,12 +5786,9 @@ class MainActivity : AppCompatActivity() {
         val found = if (query.isBlank()) emptyList() else ProductSearch.filter(products, query).take(MAX_PRODUCT_ROWS)
         r.gridProducts.removeAllViews()
         gridBadges.clear()
-        r.txtGridEmpty.isVisible = found.isEmpty()
-        r.txtGridEmpty.text = when {
-            products.isEmpty() -> "Belum ada produk. Tambah dulu di menu Produk."
-            query.isBlank() -> "Cari produk atau scan barcode di atas, atau tekan Lihat daftar lengkap produk."
-            else -> "Produk tidak ditemukan."
-        }
+        // Tanpa pencarian tidak ada teks apa pun; pesan hanya muncul bila memang kosong / tidak ditemukan.
+        r.txtGridEmpty.isVisible = found.isEmpty() && (products.isEmpty() || query.isNotBlank())
+        r.txtGridEmpty.text = if (products.isEmpty()) "Belum ada produk. Tambah dulu di menu Produk." else "Produk tidak ditemukan."
         found.chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -8497,7 +8494,6 @@ class MainActivity : AppCompatActivity() {
         }
         h.chipCustom.setOnClickListener { showDateRangePicker() }
         h.btnPrintRecap.setOnClickListener { printRecap() }
-        h.btnPinSettings.setOnClickListener { manageOwnerPin() }
         updatePinStatus()
         setupTelegram()
         h.btnDeletePeriod.setOnClickListener {
@@ -9828,16 +9824,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updatePinStatus() {
-        val h = binding.sectionHistory
         if (ownerPin.isSet) {
-            h.txtPinStatus.text = "🔒 Hapus / ubah riwayat dilindungi PIN pemilik"
-            h.txtPinStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
-            h.btnPinSettings.text = "Ganti PIN"
             binding.sectionMore.txtMorePin.text = "Aktif · hapus/ubah riwayat perlu PIN"
         } else {
-            h.txtPinStatus.text = "PIN pemilik belum dibuat. Buat sekarang agar riwayat tidak bisa dihapus karyawan."
-            h.txtPinStatus.setTextColor(ContextCompat.getColor(this, R.color.status_error))
-            h.btnPinSettings.text = "Buat PIN"
             binding.sectionMore.txtMorePin.text = "Belum dibuat · ketuk untuk membuat"
         }
     }
