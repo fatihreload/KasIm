@@ -1,0 +1,21 @@
+PERBAIKAN: ECERAN / GROSIR HANYA MENAMPILKAN YANG DIPILIH
+Jenis toko diatur di Lainnya > Manajemen Toko > "Jenis toko (Eceran / Grosir)".
+
+MODE ECERAN
+- Form produk: hanya harga & modal per pcs. Bagian Pack/Dus dan diskon dus disembunyikan.
+- Kasir, daftar produk, kartu produk: hanya harga satuan (pcs).
+- Hanya produk eceran yang tampil (produk grosir murni berbasis pack disembunyikan).
+MODE GROSIR
+- Form produk: hanya harga/modal per pack, dus opsional. Tidak ada pcs.
+- Kasir, daftar produk, kartu produk: hanya harga pack/dus. Harga pcs disembunyikan.
+- Hanya produk grosir (satuan pack/dus) yang tampil.
+- Penghitung jumlah produk, stok menipis, dan kedaluwarsa mengikuti mode aktif.
+FORM PRODUK
+- Tombol pilihan "Eceran | Grosir" dihapus dari form; kini hanya label mode aktif.
+  Ganti mode lewat Manajemen Toko.
+DATA AMAN
+- Data pack/dus produk lama tidak dihapus saat mode Eceran; hanya disembunyikan dan
+  muncul lagi bila mode kembali ke Grosir. Struk/pesanan lama tetap terhitung benar.
+File: product/Product.kt (allSellUnits, sellUnits, isGrosirProduct, shownInCurrentMode),
+MainActivity.kt (modeProducts, form produk, dialog jenis toko), layout/dialog_product.xml
+Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji kedua mode.

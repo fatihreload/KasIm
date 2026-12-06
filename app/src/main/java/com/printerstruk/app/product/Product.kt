@@ -46,19 +46,39 @@ data class Product(
     val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
     val hasMultiUnit: Boolean get() = hasPack || hasDus
 
-    /** Pilihan satuan jual: Satuan (eceran) selalu ada, Pack dan Dus bila diisi. */
-    fun sellUnits(): List<SellUnit> = buildList {
-        // Produk lama berisi pcs + pack di toko grosir: pcs disembunyikan. Produk grosir baru: satuan dasarnya Pack.
-        if (!(StoreMode.grosir && hasPack)) add(SellUnit(if (isPackBase) SellUnit.PACK else SellUnit.SATUAN, 1, price, cost))
-        if (hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
+    /** Semua satuan yang tersimpan di produk, tanpa memperhatikan mode toko (dipakai untuk menghitung baris lama). */
+    fun allSellUnits(): List<SellUnit> = buildList {
+        add(SellUnit(if (isPackBase) SellUnit.PACK else SellUnit.SATUAN, 1, price, cost))
+        if (hasPack && !isPackBase) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
         if (hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
     }
 
-    /** Satuan jual untuk [unitQty]; pesanan lama per satuan tetap bisa dihitung walau toko kini mode grosir. */
+    /** Produk dianggap produk grosir bila satuannya pack/dus (satuan dasar pack, atau punya isi pack/dus). */
+    val isGrosirProduct: Boolean get() = isPackBase || hasPack || hasDus
+
+    /** Produk eceran = produk yang dijual per satuan (pcs); produk grosir murni (satuan dasar pack) bukan eceran. */
+    val isEceranProduct: Boolean get() = !isPackBase
+
+    /** Apakah produk ini ditampilkan pada jenis toko yang sedang aktif. */
+    fun shownInCurrentMode(): Boolean = if (StoreMode.grosir) isGrosirProduct else isEceranProduct
+
+    /**
+     * Pilihan satuan jual menurut jenis toko yang aktif:
+     * - Eceran: hanya satuan (pcs). Pack/dus tidak ditampilkan.
+     * - Grosir: hanya pack/dus. Satuan (pcs) tidak ditampilkan.
+     * Bila hasil penyaringan kosong (produk milik mode lain), dipakai semua satuan agar tidak error.
+     */
+    fun sellUnits(): List<SellUnit> {
+        val all = allSellUnits()
+        val shown = if (StoreMode.grosir) all.filter { it.label != SellUnit.SATUAN } else all.filter { it.label == SellUnit.SATUAN }
+        return shown.ifEmpty { all }
+    }
+
+    /** Satuan jual untuk [unitQty]; baris lama tetap bisa dihitung walau toko kini berganti mode. */
     fun unitFor(unitQty: Int): SellUnit {
-        val units = sellUnits()
+        val units = allSellUnits()
         return units.firstOrNull { it.unitQty == unitQty }
-            ?: if (unitQty <= 1) SellUnit(if (isPackBase) SellUnit.PACK else SellUnit.SATUAN, 1, price, cost) else units[0]
+            ?: units[0]
     }
 
     /** Nama satuan untuk baris belanja yang isinya [unitQty] satuan. */

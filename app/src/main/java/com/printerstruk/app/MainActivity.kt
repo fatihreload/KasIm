@@ -219,6 +219,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var productStore: ProductStore
     private var products: List<Product> = emptyList()
+
+    /** Produk yang cocok dengan jenis toko aktif: mode Eceran hanya produk eceran, mode Grosir hanya produk grosir. */
+    private fun modeProducts(): List<Product> = products.filter { it.shownInCurrentMode() }
     private var scanCallback: ((String) -> Unit)? = null
     private var pendingScanOptions: ScanOptions? = null
 
@@ -1447,8 +1450,8 @@ class MainActivity : AppCompatActivity() {
     /** Memilih jenis toko. Hanya mengubah tampilan form produk dan pilihan satuan jual; data produk tidak berubah. */
     private fun showStoreModeDialog() {
         val options = arrayOf(
-            "Eceran (warung)\nJual per pcs. Pack/dus boleh ditambahkan bila perlu.",
-            "Grosir\nSatuan terkecil = pack (tanpa pcs). Dus cukup diisi berisi berapa pack."
+            "Eceran (warung)\nHanya tampil produk dan harga per pcs. Pack/dus disembunyikan.",
+            "Grosir\nHanya tampil produk dan harga per pack/dus. Pcs disembunyikan."
         )
         val current = if (prefs.storeMode == "GROSIR") 1 else 0
         var chosen = current
@@ -5819,12 +5822,12 @@ class MainActivity : AppCompatActivity() {
         val r = binding.sectionReceipt
         val query = r.inputGridSearch.text?.toString().orEmpty()
         // Produk tidak ditampilkan di Transaksi sampai dicari; daftar lengkap ada di tombol "Lihat daftar lengkap produk".
-        val found = if (query.isBlank()) emptyList() else ProductSearch.filter(products, query).take(MAX_PRODUCT_ROWS)
+        val found = if (query.isBlank()) emptyList() else ProductSearch.filter(modeProducts(), query).take(MAX_PRODUCT_ROWS)
         r.gridProducts.removeAllViews()
         gridBadges.clear()
         // Tanpa pencarian tidak ada teks apa pun; pesan hanya muncul bila memang kosong / tidak ditemukan.
-        r.txtGridEmpty.isVisible = found.isEmpty() && (products.isEmpty() || query.isNotBlank())
-        r.txtGridEmpty.text = if (products.isEmpty()) "Belum ada produk. Tambah dulu di menu Produk." else "Produk tidak ditemukan."
+        r.txtGridEmpty.isVisible = found.isEmpty() && (modeProducts().isEmpty() || query.isNotBlank())
+        r.txtGridEmpty.text = if (modeProducts().isEmpty()) "Belum ada produk. Tambah dulu di menu Produk." else "Produk tidak ditemukan."
         found.chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -5954,13 +5957,13 @@ class MainActivity : AppCompatActivity() {
         val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId && it.unitQty == unitQty }
         if (index >= 0) {
             val product = products.firstOrNull { it.id == productId }
-            val baseUnitPrice = product?.sellUnits()?.firstOrNull { it.unitQty == unitQty }?.price ?: price
+            val baseUnitPrice = product?.allSellUnits()?.firstOrNull { it.unitQty == unitQty }?.price ?: price
             val tierPrice = if (product != null) product.priceForUnit(unitQty, baseUnitPrice) else price
             if (qty <= 0) items.removeAt(index)
             else items[index] = items[index].copy(qty = qty.coerceAtMost(CartOps.MAX_QTY), price = tierPrice)
         } else if (qty > 0) {
             val product = products.firstOrNull { it.id == productId }
-            val baseUnitPrice = product?.sellUnits()?.firstOrNull { it.unitQty == unitQty }?.price ?: price
+            val baseUnitPrice = product?.allSellUnits()?.firstOrNull { it.unitQty == unitQty }?.price ?: price
             val tierPrice = if (product != null) product.priceForUnit(unitQty, baseUnitPrice) else price
             CartOps.add(items, name, tierPrice, qty, cost, productId, unitQty)
         }
@@ -6146,7 +6149,7 @@ class MainActivity : AppCompatActivity() {
         pkb.listPicker.adapter = adapter
 
         fun refresh() {
-            shown = ProductSearch.filter(products, pkb.inputPickerSearch.text?.toString().orEmpty())
+            shown = ProductSearch.filter(modeProducts(), pkb.inputPickerSearch.text?.toString().orEmpty())
             adapter.clear()
             adapter.addAll(shown)
             pkb.txtPickerEmpty.isVisible = shown.isEmpty()
@@ -6592,7 +6595,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderProducts() {
         val pr = binding.sectionProducts
         val query = pr.inputProductSearch.text?.toString().orEmpty()
-        val found = ProductSearch.filter(products, query)
+        val modeList = modeProducts()
+        val found = ProductSearch.filter(modeList, query)
         pr.productsContainer.removeAllViews()
         // Daftar bisa disembunyikan (pilihan pemilik); produk tetap tampil bila dicari.
         val showAll = prefs.showProductList
@@ -6621,17 +6625,17 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
 
-        var countText = if (query.isBlank()) "${products.size} produk terdaftar" else "${found.size} dari ${products.size} produk"
-        val lowCount = products.count { StockOps.isLow(it) }
+        var countText = if (query.isBlank()) "${modeList.size} produk ${if (StoreMode.grosir) "grosir" else "eceran"}" else "${found.size} dari ${modeList.size} produk"
+        val lowCount = modeList.count { StockOps.isLow(it) }
         if (lowCount > 0) countText += " • $lowCount stok menipis/habis"
-        val expiredCount = products.count { ExpiryOps.isExpired(it) }
+        val expiredCount = modeList.count { ExpiryOps.isExpired(it) }
         if (expiredCount > 0) countText += " • $expiredCount kedaluwarsa"
         if (shown.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
         pr.txtProductCount.text = countText
 
         pr.txtEmptyProducts.isVisible = shown.isEmpty()
         pr.txtEmptyProducts.text = when {
-            products.isEmpty() -> "Belum ada produk.\nTekan \"+ Tambah produk\" atau scan barcode barang untuk mulai."
+            modeList.isEmpty() -> "Belum ada produk ${if (StoreMode.grosir) "grosir" else "eceran"}.\nTekan \"+ Tambah produk\" atau scan barcode barang untuk mulai."
             query.isBlank() -> "Produk disembunyikan. Ketik nama atau barcode di kolom pencarian, atau tekan Tampilkan semua produk."
             else -> "Produk tidak ditemukan."
         }
@@ -6682,51 +6686,25 @@ class MainActivity : AppCompatActivity() {
         })
         val formColumn = (pdb.root as? android.widget.ScrollView)?.getChildAt(0) as? LinearLayout
         formColumn?.addView(discountBlock)
-        // Pilihan jenis toko di bagian paling atas form: Eceran (per pcs) atau Grosir (per pack/dus).
+        // Hanya jenis toko yang aktif yang ditampilkan. Mengganti jenis toko dilakukan di Lainnya > Manajemen Toko.
         val dialogHolder = arrayOfNulls<androidx.appcompat.app.AlertDialog>(1)
         run {
-            val group = com.google.android.material.button.MaterialButtonToggleGroup(this).apply {
-                isSingleSelection = true
-                isSelectionRequired = true
-            }
-            fun modeButton(label: String) = com.google.android.material.button.MaterialButton(
-                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
-            ).apply {
-                id = View.generateViewId()
-                text = label
-                isAllCaps = false
-            }
-            val btnEceran = modeButton("Eceran (per pcs)")
-            val btnGrosir = modeButton("Grosir (pack/dus)")
-            group.addView(btnEceran, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            group.addView(btnGrosir, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            group.check(if (prefs.storeMode == "GROSIR") btnGrosir.id else btnEceran.id)
-            group.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                if (!isChecked) return@addOnButtonCheckedListener
-                val toGrosir = checkedId == btnGrosir.id
-                if (toGrosir == (prefs.storeMode == "GROSIR")) return@addOnButtonCheckedListener
-                prefs.storeMode = if (toGrosir) "GROSIR" else "ECERAN"
-                StoreMode.grosir = toGrosir
-                dialogHolder[0]?.dismiss()
-                showProductDialog(existing, prefillBarcode, duplicateFrom, onSaved)
-            }
+            val grosirActive = prefs.storeMode == "GROSIR"
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, 0, 0, dp(8))
                 addView(TextView(this@MainActivity).apply {
-                    text = "Jenis toko"
+                    text = if (grosirActive) "Toko Grosir" else "Toko Eceran"
                     textSize = 13f
                     setTypeface(typeface, Typeface.BOLD)
                     setPadding(0, 0, 0, dp(4))
                 })
-                addView(group)
                 addView(TextView(this@MainActivity).apply {
-                    text = if (prefs.storeMode == "GROSIR")
-                        "Grosir: satuan terkecil adalah pack. Tidak perlu mengisi pcs."
-                    else "Eceran: isi harga per pcs; pack/dus boleh ditambahkan."
+                    text = if (grosirActive)
+                        "Satuan terkecil adalah pack. Tidak perlu mengisi pcs."
+                    else "Isi harga dan modal per pcs."
                     textSize = 12f
                     setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-                    setPadding(0, dp(4), 0, 0)
                 })
             }
             formColumn?.addView(box, 0)
@@ -6777,9 +6755,11 @@ class MainActivity : AppCompatActivity() {
                 if (src.dusCost > 0L) pdb.inputDusCost.setText(src.dusCost.toString())
             }
         }
+        // Mode Eceran: bagian grosir (pack/dus/diskon dus) tidak ditampilkan. Data pack/dus produk lama tetap tersimpan.
+        val eceranOnly = prefs.storeMode != "GROSIR" && (src == null || !src.isPackBase)
         fun updateUnitBlocks() {
-            pdb.blockPack.isVisible = pdb.checkSellPack.isChecked
-            pdb.blockDus.isVisible = pdb.checkSellDus.isChecked
+            pdb.blockPack.isVisible = !eceranOnly && pdb.checkSellPack.isChecked
+            pdb.blockDus.isVisible = !eceranOnly && pdb.checkSellDus.isChecked
             refreshGrosirHints()
         }
         pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
@@ -6793,6 +6773,13 @@ class MainActivity : AppCompatActivity() {
             pdb.checkSellPack.isChecked = false
             pdb.checkSellPack.isVisible = false
             pdb.inputDusQty.doAfterTextChanged { refreshGrosirHints() }
+        }
+        if (eceranOnly) {
+            pdb.txtUnitTitle.isVisible = false
+            pdb.txtUnitDesc.isVisible = false
+            pdb.checkSellPack.isVisible = false
+            pdb.checkSellDus.isVisible = false
+            discountBlock.isVisible = false
         }
         updateUnitBlocks()
         val profitHint = pdb.txtProductProfit.text
@@ -7108,7 +7095,7 @@ class MainActivity : AppCompatActivity() {
                 .showWithTopClose()
             return
         }
-        val isiInfo = listOfNotNull(
+        val isiInfo = if (!StoreMode.grosir) "" else listOfNotNull(
             if (p.hasPack) "1 pack = ${p.packQty}" else null,
             if (p.hasDus) "1 dus = ${p.dusQty}" else null
         ).joinToString(", ")

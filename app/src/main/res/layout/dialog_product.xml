@@ -118,7 +118,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Satuan jual (eceran / grosir)"
+            android:text="Satuan jual"
             android:textAppearance="?attr/textAppearanceTitleSmall"
             android:textStyle="bold" />
 
@@ -126,7 +126,7 @@
             android:id="@+id/txtUnitDesc"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Harga dan modal di atas untuk satuan (eceran). Centang Pack / Dus bila produk ini juga dijual grosir; saat transaksi kasir tinggal memilih satuannya."
+            android:text="Harga dan modal di atas untuk satuan. Centang Pack / Dus bila produk ini dijual per pack atau dus; saat transaksi kasir tinggal memilih satuannya."
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
