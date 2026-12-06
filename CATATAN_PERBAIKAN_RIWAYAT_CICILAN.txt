@@ -59,3 +59,10 @@ TAMBAHAN: PILIHAN ECERAN / GROSIR DI FORM PRODUK
 - Bagian paling atas form "Tambah/Ubah produk" kini ada tombol pilihan: Eceran (per pcs) | Grosir (pack/dus).
 - Memilih mode langsung menyimpan pilihan dan membuka ulang form dengan isian yang sesuai.
   (Pilih mode SEBELUM mengetik nama produk, karena form dibuka ulang.)
+
+REVISI MODE GROSIR: PACK = SATUAN TERKECIL (TANPA PCS)
+- Form produk grosir: Nama, Modal per pack, Harga jual per pack, lalu (opsional) Jual per Dus:
+  "1 dus berisi berapa pack" + modal & harga dus. Tidak ada isian pcs.
+- Stok dihitung dalam pack; form menampilkan setara berapa dus + sisa pack.
+- Disimpan dengan penanda packQty = 1 (Product.isPackBase). Di transaksi satuan dasarnya tampil "Pack".
+- Produk lama (pcs/pack/dus) tidak berubah dan tetap diedit dengan form biasa.
