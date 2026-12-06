@@ -19,3 +19,8 @@ DATA AMAN
 File: product/Product.kt (allSellUnits, sellUnits, isGrosirProduct, shownInCurrentMode),
 MainActivity.kt (modeProducts, form produk, dialog jenis toko), layout/dialog_product.xml
 Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji kedua mode.
+
+REVISI LANJUTAN
+- Form produk grosir: kolom "Isi 1 dus (jumlah satuan)" kini "Isi 1 dus (jumlah pack)".
+- Pilihan jenis toko cukup bertuliskan ECERAN dan GROSIR, masing-masing dengan ikon 3D
+  (keranjang untuk ECERAN, kardus untuk GROSIR). Berlaku di Manajemen Toko dan label mode di form produk.

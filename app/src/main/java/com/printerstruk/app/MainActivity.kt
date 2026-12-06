@@ -1401,7 +1401,7 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
-            managementRow(column, "Jenis toko (Eceran / Grosir)", "Pilih cara jual: per pcs untuk warung, atau per pack/dus untuk grosir", "🏬") { showStoreModeDialog() }
+            managementRow(column, "Jenis toko (ECERAN / GROSIR)", "Pilih ECERAN atau GROSIR; hanya yang dipilih yang ditampilkan", "🏬") { showStoreModeDialog() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
@@ -1447,27 +1447,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Memilih jenis toko. Hanya mengubah tampilan form produk dan pilihan satuan jual; data produk tidak berubah. */
+    /** Memilih jenis toko: cukup ECERAN atau GROSIR (dengan ikon 3D). Data produk tidak berubah, hanya tampilannya. */
     private fun showStoreModeDialog() {
-        val options = arrayOf(
-            "Eceran (warung)\nHanya tampil produk dan harga per pcs. Pack/dus disembunyikan.",
-            "Grosir\nHanya tampil produk dan harga per pack/dus. Pcs disembunyikan."
-        )
-        val current = if (prefs.storeMode == "GROSIR") 1 else 0
-        var chosen = current
-        MaterialAlertDialogBuilder(this)
+        val grosirNow = prefs.storeMode == "GROSIR"
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+        }
+        val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Jenis toko")
-            .setSingleChoiceItems(options, current) { _, which -> chosen = which }
-            .setPositiveButton("Simpan") { _, _ ->
-                prefs.storeMode = if (chosen == 1) "GROSIR" else "ECERAN"
-                StoreMode.grosir = chosen == 1
-                products = productStore.all()
-                renderProducts()
-                renderProductGrid()
-                toast(if (chosen == 1) "Mode Grosir aktif" else "Mode Eceran aktif")
-            }
+            .setView(column)
             .setNegativeButton("Batal", null)
-            .showWithTopClose()
+            .create()
+        fun option(label: String, iconRes: Int, grosir: Boolean) {
+            column.addView(TextView(this).apply {
+                text = if (grosir == grosirNow) "$label  ✓" else label
+                textSize = 18f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                val icon = ContextCompat.getDrawable(this@MainActivity, iconRes)?.mutate()
+                icon?.setBounds(0, 0, dp(40), dp(40))
+                setCompoundDrawablesRelative(icon, null, null, null)
+                compoundDrawablePadding = dp(16)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(20), dp(12), dp(20), dp(12))
+                setBackgroundResource(ripple.resourceId)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    dialog.dismiss()
+                    prefs.storeMode = if (grosir) "GROSIR" else "ECERAN"
+                    StoreMode.grosir = grosir
+                    products = productStore.all()
+                    renderProducts()
+                    renderProductGrid()
+                    toast(if (grosir) "Mode GROSIR aktif" else "Mode ECERAN aktif")
+                }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        option("ECERAN", R.drawable.btn3d_cart, false)
+        option("GROSIR", R.drawable.btn3d_box, true)
+        dialog.showWithTopClose()
     }
 
     private fun managementRow(parent: LinearLayout, title: String, subtitle: String, emoji: String, action: () -> Unit) {
@@ -6694,10 +6715,11 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, 0, 0, dp(8))
                 addView(TextView(this@MainActivity).apply {
-                    text = if (grosirActive) "Toko Grosir" else "Toko Eceran"
-                    textSize = 13f
+                    text = if (grosirActive) "GROSIR" else "ECERAN"
+                    textSize = 15f
                     setTypeface(typeface, Typeface.BOLD)
                     setPadding(0, 0, 0, dp(4))
+                    ButtonIcons.setIcon(this, if (grosirActive) R.drawable.btn3d_box else R.drawable.btn3d_cart, 28, 10)
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = if (grosirActive)
@@ -6768,6 +6790,7 @@ class MainActivity : AppCompatActivity() {
             inputLayoutOf(pdb.inputProductCost)?.hint = "Modal per pack (Rp)"
             inputLayoutOf(pdb.inputProductPrice)?.hint = "Harga jual per pack (Rp)"
             pdb.txtProductProfit.text = "Pack adalah satuan terkecil. Tidak perlu mengisi pcs."
+            inputLayoutOf(pdb.inputDusQty)?.hint = "Isi 1 dus (jumlah pack)"
             pdb.txtUnitTitle.text = "Jual per dus (opsional)"
             pdb.txtUnitDesc.text = "Bila produk juga dijual per dus, centang lalu isi 1 dus berisi berapa pack dan harga dusnya."
             pdb.checkSellPack.isChecked = false
