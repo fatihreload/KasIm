@@ -6427,9 +6427,9 @@ class MainActivity : AppCompatActivity() {
     private fun showProductDialog(
         existing: Product?,
         prefillBarcode: String? = null,
-        onSaved: ((Product) -> Unit)? = null,
         /** Bila diisi: dialog "Tambah produk" yang sudah terisi harga dan isi pack/dus produk ini (nama & barcode tinggal diganti). */
-        duplicateFrom: Product? = null
+        duplicateFrom: Product? = null,
+        onSaved: ((Product) -> Unit)? = null
     ) {
         val pdb = DialogProductBinding.inflate(layoutInflater)
         // Sumber isian awal: produk yang diubah, atau produk yang diduplikat.
