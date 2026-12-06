@@ -3314,7 +3314,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Isi modal") { _, _ -> showCashFloatDialog() }
             .setNegativeButton("Nanti", null)
             .setNeutralButton("Lewati hari ini") { _, _ -> prefs.cashPromptSkipDate = today }
-            .showWithTopClose()
+            .showWithTopClose("Modal kas hari ini", R.drawable.more3d_cash)
     }
 
     /** Mengisi / mengubah modal awal hari ini: total langsung, atau dibantu hitung per pecahan. */
@@ -3367,7 +3367,10 @@ class MainActivity : AppCompatActivity() {
             .setView(ScrollView(this).apply { addView(column) })
             .setPositiveButton("Simpan", null)
             .setNegativeButton("Batal", null)
-            .showWithTopClose().also { dialog ->
+            .showWithTopClose(
+                if (existing == null) "Modal kas hari ini" else "Ubah modal kas hari ini",
+                R.drawable.btn3d_wallet
+            ).also { dialog ->
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                     val amount = parseNumber(total.text?.toString())
                     if (amount == null || amount < 0L) { toast("Isi total modal."); return@setOnClickListener }
@@ -9115,11 +9118,13 @@ class MainActivity : AppCompatActivity() {
 
     /** Menampilkan dialog dengan ikon tutup di pojok kanan atas, tanpa tombol Batal di footer. */
     private fun com.google.android.material.dialog.MaterialAlertDialogBuilder.showWithTopClose(
-        titleOverride: CharSequence? = null
-    ): androidx.appcompat.app.AlertDialog = create().showWithTopClose(titleOverride)
+        titleOverride: CharSequence? = null,
+        titleIcon: Int? = null
+    ): androidx.appcompat.app.AlertDialog = create().showWithTopClose(titleOverride, titleIcon)
 
     private fun androidx.appcompat.app.AlertDialog.showWithTopClose(
-        titleOverride: CharSequence? = null
+        titleOverride: CharSequence? = null,
+        titleIcon: Int? = null
     ): androidx.appcompat.app.AlertDialog {
         // Title eksplisit dipakai bila view judul bawaan belum sempat di-inflate.
         val titleText = titleOverride
@@ -9129,6 +9134,15 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), dp(8), dp(10), dp(6))
+        }
+        // Ikon 3D opsional di sebelah kiri judul.
+        if (titleIcon != null) {
+            titleBar.addView(ImageView(this@MainActivity).apply {
+                setImageResource(titleIcon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) }
+            })
         }
         titleBar.addView(TextView(this@MainActivity).apply {
             text = titleText

@@ -38,6 +38,7 @@ object ButtonIcons {
         if (t.isEmpty()) return null
         return when {
             t.contains("batal") || t.contains("tutup") || t.contains("nanti") || t.contains("jangan") -> R.drawable.btn3d_close
+            t.contains("lewati") -> R.drawable.btn3d_chevron_right
             t.contains("hapus") -> R.drawable.btn3d_trash
             Regex("\\bpin\\b").containsMatchIn(t) -> R.drawable.btn3d_lock
             t.contains("cetak") -> R.drawable.btn3d_print
@@ -52,7 +53,7 @@ object ButtonIcons {
             t.contains("tambah") || t.contains("mulai") -> R.drawable.btn3d_plus
             t.contains("cari") -> R.drawable.btn3d_search
             t.contains("ubah") -> R.drawable.btn3d_edit
-            t.contains("catat") || t.contains("angsuran") -> R.drawable.btn3d_wallet
+            t.contains("isi modal") || t.contains("catat") || t.contains("angsuran") -> R.drawable.btn3d_wallet
             t.contains("kirim") -> R.drawable.btn3d_send
             t.contains("buka") -> R.drawable.btn3d_chevron_right
             t == "ok" || t.contains("selesai") || t.contains("lunasi") || t.contains("pakai") || t.contains("tetap") -> R.drawable.btn3d_check
