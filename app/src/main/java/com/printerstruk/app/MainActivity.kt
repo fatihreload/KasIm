@@ -116,6 +116,7 @@ import com.printerstruk.app.databinding.DialogCustomerBinding
 import com.printerstruk.app.databinding.DialogCustomerPickerBinding
 import com.printerstruk.app.databinding.ItemCustomerRowBinding
 import com.printerstruk.app.databinding.ItemProductCardBinding
+import com.printerstruk.app.databinding.ItemProductTileBinding
 import com.printerstruk.app.databinding.ItemProductUnitBinding
 import com.printerstruk.app.databinding.DialogProductBinding
 import com.printerstruk.app.databinding.DialogPinBinding
@@ -5211,6 +5212,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Kembali ke halaman sebelumnya. False = sudah di Beranda (aplikasi boleh ditutup). */
     private fun goBack(): Boolean {
+        if (shownPage == Page.RECEIPT && receiptStep == 2) {
+            receiptStep = 1
+            applyReceiptStep()
+            return true
+        }
         if (shownPage == Page.PENDING && pendingOpenOrderId != null) {
             pendingOpenOrderId = null
             renderPendingPage()
@@ -5267,6 +5273,7 @@ class MainActivity : AppCompatActivity() {
 
         val previousPage = shownPage
         shownPage = page
+        if (page != Page.RECEIPT) binding.cartBar.isVisible = false
         if (previousPage != page) animatePageChange(page, previousPage)
 
         when (page) {
@@ -5278,6 +5285,11 @@ class MainActivity : AppCompatActivity() {
                 binding.sectionHistory.groupHistory.isVisible = page == Page.HISTORY
                 binding.sectionHistory.groupReport.isVisible = page == Page.REPORT
                 refreshHistory()
+            }
+            Page.RECEIPT -> {
+                if (items.isEmpty()) receiptStep = 1
+                applyReceiptStep()
+                renderProductGrid()
             }
             Page.TELEGRAM -> updateTelegramUi()
             Page.STOCKCHECK -> openStockCheckPage()
@@ -5587,6 +5599,20 @@ class MainActivity : AppCompatActivity() {
         r.btnPickCustomer.setOnClickListener { showCustomerPicker() }
         r.btnClearCustomer.setOnClickListener { setCurrentCustomer(null) }
         r.btnPickProduct.setOnClickListener { showProductPicker() }
+        r.inputGridSearch.doAfterTextChanged { renderProductGrid() }
+        r.btnBackToCart.setOnClickListener {
+            receiptStep = 1
+            applyReceiptStep()
+        }
+        binding.cartBar.setOnClickListener {
+            if (items.isEmpty()) {
+                toast("Keranjang masih kosong. Ketuk produk untuk menambah.")
+            } else {
+                hideKeyboard()
+                receiptStep = 2
+                applyReceiptStep()
+            }
+        }
         r.btnScanToCart.setOnClickListener { scanToCart() }
         r.btnDiscount.setOnClickListener { showDiscountPicker() }
         r.btnUsePoints.setOnClickListener { showUsePointsDialog() }
@@ -5715,8 +5741,138 @@ class MainActivity : AppCompatActivity() {
             currentSale = null
             currentSaleKey = null
         }
+        refreshGridBadges()
         updateTotals()
         updateSaleStatus()
+    }
+
+    // ---------- Transaksi 2 langkah: (1) pilih produk, (2) pembayaran ----------
+
+    /** 1 = pilih produk (grid + keranjang), 2 = pembayaran. */
+    private var receiptStep = 1
+    private val gridBadges = mutableMapOf<Long, TextView>()
+
+    private fun applyReceiptStep() {
+        val r = binding.sectionReceipt
+        r.stepProducts.isVisible = receiptStep == 1
+        r.stepPayment.isVisible = receiptStep == 2
+        updateCartBar()
+        if (shownPage == Page.RECEIPT) {
+            val canGoBack = pageStack.size > 1 || receiptStep == 2
+            binding.btnBack.isVisible = canGoBack
+            binding.spaceTitleStart.isVisible = !canGoBack
+            binding.scrollView.scrollTo(0, 0)
+        }
+    }
+
+    /** Bar biru di bawah layar: jumlah barang, total, dan tombol Lanjut Bayar (hanya di langkah 1). */
+    private fun updateCartBar(count: Int = CartOps.totalQty(items), total: Long? = null) {
+        val show = shownPage == Page.RECEIPT && receiptStep == 1
+        binding.cartBar.isVisible = show
+        if (!show) return
+        binding.txtCartBarCount.text = if (count > 0) "$count barang" else "Keranjang kosong"
+        binding.txtCartBarTotal.text = "Rp ${ReceiptFormatter.rupiah(total ?: currentPricing().total)}"
+    }
+
+    private fun renderProductGrid() {
+        val r = binding.sectionReceipt
+        val query = r.inputGridSearch.text?.toString().orEmpty()
+        val found = ProductSearch.filter(products, query).take(MAX_PRODUCT_ROWS)
+        r.gridProducts.removeAllViews()
+        gridBadges.clear()
+        r.txtGridEmpty.isVisible = found.isEmpty()
+        r.txtGridEmpty.text = if (products.isEmpty()) "Belum ada produk. Tambah dulu di menu Produk." else "Produk tidak ditemukan."
+        found.chunked(2).forEach { pair ->
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                weightSum = 2f
+                isBaselineAligned = false
+            }
+            pair.forEachIndexed { index, p ->
+                line.addView(buildProductTile(p, r.gridProducts), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    topMargin = dp(8)
+                    if (index == 0) marginEnd = dp(4) else marginStart = dp(4)
+                })
+            }
+            if (pair.size == 1) {
+                line.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(4) })
+            }
+            r.gridProducts.addView(line, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        refreshGridBadges()
+    }
+
+    private fun buildProductTile(p: Product, parent: ViewGroup): View {
+        val t = ItemProductTileBinding.inflate(layoutInflater, parent, false)
+        val errorColor = ContextCompat.getColor(this, R.color.status_error)
+        t.txtTileName.text = p.name
+        val unit = p.sellUnits().first()
+        t.txtTilePrice.text = "Rp ${ReceiptFormatter.rupiah(p.priceForUnit(unit.unitQty, unit.price))}"
+        val outOfStock = p.trackStock && p.stock <= 0
+        t.txtTileStock.text = if (p.trackStock) "Stok ${p.stock}" else ""
+        if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) t.txtTileStock.setTextColor(errorColor)
+        if (outOfStock) t.root.alpha = 0.5f
+        bindProductPhoto(t.imgTilePhoto, p.id, 72)
+        gridBadges[p.id] = t.txtTileBadge
+        t.root.setOnClickListener {
+            chooseSellUnit(p) { unitChosen -> addUnitToCart(p, unitChosen) }
+        }
+        t.root.setOnLongClickListener {
+            val index = items.indexOfLast { it.productId == p.id }
+            if (index >= 0) {
+                CartOps.changeQty(items, index, -1)
+                renderItems()
+            } else {
+                toast("${p.name} belum ada di keranjang")
+            }
+            true
+        }
+        return t.root
+    }
+
+    private fun refreshGridBadges() {
+        gridBadges.forEach { (id, badge) ->
+            val qty = items.filter { it.productId == id }.sumOf { it.qty }
+            badge.isVisible = qty > 0
+            badge.text = qty.toString()
+        }
+    }
+
+    /** Tombol uang cepat: Uang pas dan pembulatan ke atas (hanya untuk pembayaran tunai). */
+    private fun updateQuickCash(remaining: Long) {
+        val r = binding.sectionReceipt
+        val show = PayMethod.isCash(payMethod) && remaining > 0L
+        r.scrollQuickCash.isVisible = show
+        if (!show) {
+            r.layoutQuickCash.removeAllViews()
+            r.layoutQuickCash.tag = null
+            return
+        }
+        val options = sortedSetOf(remaining)
+        listOf(1_000L, 5_000L, 10_000L, 50_000L, 100_000L).forEach { d ->
+            options.add(((remaining + d - 1) / d) * d)
+        }
+        val shown = options.take(5)
+        val key = shown.joinToString(",")
+        if (r.layoutQuickCash.tag == key) return
+        r.layoutQuickCash.tag = key
+        r.layoutQuickCash.removeAllViews()
+        shown.forEach { amount ->
+            val chip = com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = if (amount == remaining) "Uang pas" else ReceiptFormatter.rupiah(amount)
+                isAllCaps = false
+                textSize = 13f
+                insetTop = 0
+                insetBottom = 0
+                minWidth = 0
+                setOnClickListener { r.inputPaid.setText(amount.toString()) }
+            }
+            r.layoutQuickCash.addView(chip, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)).apply { marginEnd = dp(8) })
+        }
     }
 
     private fun updateTotals() {
@@ -5736,6 +5892,18 @@ class MainActivity : AppCompatActivity() {
             paid < remaining -> "Uang bayar kurang Rp ${ReceiptFormatter.rupiah(remaining - paid)}"
             else -> "Kembalian: Rp ${ReceiptFormatter.rupiah(paid - remaining)}"
         }
+        r.txtChange.setTextColor(
+            ContextCompat.getColor(
+                this,
+                when {
+                    paid == null -> R.color.text_primary
+                    paid < remaining -> R.color.status_error
+                    else -> R.color.status_ok
+                }
+            )
+        )
+        updateQuickCash(remaining)
+        updateCartBar(count, total)
     }
 
     /** Mengatur jumlah barang di keranjang (0 = dihapus). Barang baru ditambahkan bila belum ada. */
@@ -8107,7 +8275,10 @@ class MainActivity : AppCompatActivity() {
         binding.sectionReceipt.inputPaid.setText("")
         binding.sectionReceipt.radioPayCash.isChecked = true
         payMethod = PayMethod.CASH
+        receiptStep = 1
+        applyReceiptStep()
         renderItems()
+        renderProductGrid()
     }
 
     private fun updateSaleStatus() {

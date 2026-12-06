@@ -8,51 +8,85 @@
     android:paddingEnd="16dp"
     android:paddingBottom="24dp">
 
-    <!-- Pelanggan -->
-    <com.google.android.material.card.MaterialCardView style="@style/KasirCard">
+    <!-- ===== Langkah 1: pilih produk ===== -->
+    <LinearLayout
+        android:id="@+id/stepProducts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-        <LinearLayout style="@style/KasirCardBody">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <TextView
-                style="@style/CardTitle"
-                android:text="Pelanggan" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/FieldLayout"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginBottom="0dp"
+                android:layout_weight="1"
+                android:hint="Cari produk atau barcode">
 
-                <TextView
-                    android:id="@+id/txtReceiptCustomer"
-                    android:layout_width="0dp"
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/inputGridSearch"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:text="Pelanggan umum (tanpa nama)"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPickCustomer"
-                    style="@style/Widget.Kasir.Button.Tonal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="Pilih" app:icon="@drawable/btn3d_user" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnClearCustomer"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Hapus"
-                    android:visibility="gone" app:icon="@drawable/btn3d_close" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
-            </LinearLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScanToCart"
+                style="@style/Widget.Kasir.Button.Tonal"
+                android:layout_width="64dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="Scan barcode"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                app:icon="@drawable/btn3d_scan" app:iconTint="@null" app:iconSize="30dp" app:iconGravity="textStart" app:iconPadding="0dp" />
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:id="@+id/txtGridEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingTop="24dp"
+            android:paddingBottom="16dp"
+            android:text="Produk tidak ditemukan."
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/gridProducts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical" />
+
+        <TextView
+            style="@style/HintText"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Ketuk produk untuk menambah ke keranjang, tekan lama untuk mengurangi." />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPickProduct"
+            style="@style/Widget.Kasir.Button.Tonal"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:text="Lihat daftar lengkap produk"
+            app:icon="@drawable/btn3d_box" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
 
     <!-- Barang belanja -->
     <com.google.android.material.card.MaterialCardView style="@style/KasirCard">
@@ -61,49 +95,7 @@
 
             <TextView
                 style="@style/CardTitle"
-                android:text="Barang belanja" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnPickProduct"
-                    android:singleLine="true"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:textSize="14sp"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
-                    app:iconPadding="6dp"
-                    android:layout_width="0dp"
-                    android:layout_height="56dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="Pilih produk"
-                    app:icon="@drawable/btn3d_box" app:iconTint="@null" app:iconSize="24dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnScanToCart"
-                    android:singleLine="true"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:textSize="14sp"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
-                    app:iconPadding="6dp"
-                    style="@style/Widget.Kasir.Button.Tonal"
-                    android:layout_width="0dp"
-                    android:layout_height="56dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="Scan barcode"
-                    app:icon="@drawable/btn3d_scan" app:iconTint="@null" app:iconSize="24dp" />
-            </LinearLayout>
+                android:text="Keranjang" />
 
             <TextView
                 android:id="@+id/txtEmptyItems"
@@ -196,6 +188,29 @@
                 android:text="+ Tambah barang manual" app:icon="@drawable/btn3d_plus" app:iconTint="@null" app:iconSize="28dp" app:iconGravity="textStart" app:iconPadding="8dp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+
+        <!-- Ruang agar bar keranjang di bawah tidak menutupi isi -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="96dp" />
+    </LinearLayout>
+
+    <!-- ===== Langkah 2: pembayaran ===== -->
+    <LinearLayout
+        android:id="@+id/stepPayment"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBackToCart"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="‹ Ubah barang belanja" />
 
     <!-- Total & pembayaran -->
     <com.google.android.material.card.MaterialCardView style="@style/KasirCard">
@@ -388,6 +403,22 @@
                     android:inputType="number" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <HorizontalScrollView
+                android:id="@+id/scrollQuickCash"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/layoutQuickCash"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
             <TextView
                 android:id="@+id/txtPointsInfo"
                 android:layout_width="match_parent"
@@ -404,78 +435,100 @@
                 android:gravity="end"
                 android:text="Kembalian: -"
                 android:textColor="@color/text_primary"
-                android:textSize="17sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Aksi transaksi: cetak struk, simpan PDF, atau catat sebagai cicilan -->
+    <!-- Pelanggan -->
+    <com.google.android.material.card.MaterialCardView style="@style/KasirCard">
+
+        <LinearLayout style="@style/KasirCardBody">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="Pelanggan" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/txtReceiptCustomer"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="Pelanggan umum (tanpa nama)"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickCustomer"
+                    style="@style/Widget.Kasir.Button.Tonal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="Pilih" app:icon="@drawable/btn3d_user" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnClearCustomer"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Hapus"
+                    android:visibility="gone" app:icon="@drawable/btn3d_close" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Aksi transaksi: simpan & cetak struk (utama), simpan PDF, atau catat sebagai cicilan -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnPrintReceipt"
+        style="@style/Widget.Kasir.Button.Big"
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:layout_marginTop="16dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:text="Simpan &amp; Cetak Struk"
+        app:icon="@drawable/btn3d_print" app:iconTint="@null" app:iconSize="26dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnPrintReceipt"
-            style="@style/Widget.Kasir.Button.Big"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
-            android:layout_weight="1"
-            android:layout_gravity="center_vertical"
-            android:paddingTop="0dp"
-            android:paddingBottom="0dp"
-            android:text="Cetak Struk"
-            android:textSize="12sp" app:icon="@drawable/btn3d_print" app:iconTint="@null" app:iconSize="20dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minHeight="56dp"
-            android:gravity="center"
-            app:iconGravity="textStart"
-            app:iconPadding="4dp" />
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveSale"
             style="@style/Widget.Kasir.Button.Outlined"
             android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
+            android:layout_height="52dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
-            android:layout_gravity="center_vertical"
-            android:paddingTop="0dp"
-            android:paddingBottom="0dp"
-            android:text="Simpan PDF"
-            android:textSize="12sp" app:icon="@drawable/btn3d_pdf" app:iconTint="@null" app:iconSize="20dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:minHeight="56dp"
-            android:gravity="center"
-            app:iconGravity="textStart"
-            app:iconPadding="4dp" />
+            android:text="Simpan PDF"
+            android:textSize="13sp"
+            app:icon="@drawable/btn3d_pdf" app:iconTint="@null" app:iconSize="22dp" app:iconGravity="textStart" app:iconPadding="6dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnInstallmentSale"
             style="@style/Widget.Kasir.Button.Outlined"
             android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="4dp"
             android:layout_weight="1"
-            android:layout_gravity="center_vertical"
-            android:paddingTop="0dp"
-            android:paddingBottom="0dp"
-            android:text="Cicilan"
-            android:textSize="12sp" app:icon="@drawable/btn3d_wallet" app:iconTint="@null" app:iconSize="20dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:minHeight="56dp"
-            android:gravity="center"
-            app:iconGravity="textStart"
-            app:iconPadding="4dp" />
+            android:text="Cicilan"
+            android:textSize="13sp"
+            app:icon="@drawable/btn3d_wallet" app:iconTint="@null" app:iconSize="22dp" app:iconGravity="textStart" app:iconPadding="6dp" />
     </LinearLayout>
 
     <TextView
@@ -655,4 +708,5 @@
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
 </LinearLayout>
