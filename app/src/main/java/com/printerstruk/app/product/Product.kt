@@ -81,6 +81,33 @@ data class Product(
             ?: units[0]
     }
 
+    /**
+     * Teks stok sesuai jenis toko, supaya eceran dan grosir tampil berbeda:
+     * - Eceran: "16 pcs"
+     * - Grosir: "16 Pack / 4 Dus" (plus sisa bila dus tidak habis dibagi)
+     * [stock] dalam satuan dasar produk (pcs; untuk produk grosir berbasis pack = pack).
+     */
+    fun stockText(stock: Int = this.stock): String {
+        val s = stock.coerceAtLeast(0)
+        if (!StoreMode.grosir && !isPackBase) return "$s pcs"
+        val packSize = when {
+            isPackBase -> 1
+            hasPack -> packQty
+            else -> 0
+        }
+        val parts = mutableListOf<String>()
+        if (packSize > 0) parts += "${s / packSize} Pack"
+        if (hasDus) parts += "${s / dusQty} Dus"
+        if (parts.isEmpty()) return "$s pcs"
+        var text = parts.joinToString(" / ")
+        if (hasDus) {
+            val rem = s % dusQty
+            val remCount = if (packSize > 0) rem / packSize else rem
+            if (remCount > 0) text += " (sisa $remCount ${if (packSize > 0) "Pack" else "pcs"})"
+        }
+        return text
+    }
+
     /** Nama satuan untuk baris belanja yang isinya [unitQty] satuan. */
     fun unitLabelOf(unitQty: Int): String = when {
         unitQty <= 1 -> if (isPackBase) SellUnit.PACK else SellUnit.SATUAN

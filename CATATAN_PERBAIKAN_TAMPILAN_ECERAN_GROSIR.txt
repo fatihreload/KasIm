@@ -31,3 +31,13 @@ PERBAIKAN FITUR DUPLIKAT PRODUK
 - Hanya barcode yang dikosongkan (barcode harus unik per produk); ganti nama dan barcode lalu Simpan.
 - Duplikat produk grosir tetap memakai form grosir walau mode toko sedang Eceran (data tidak rusak).
 - Pencarian produk di menu Duplikat mengikuti mode toko aktif.
+
+PERBAIKAN LANJUTAN
+- Setelah menyimpan hasil Duplikat, kolom pencarian produk tidak lagi otomatis terisi nama produk baru
+  (sebelumnya daftar hanya menampilkan produk itu sehingga terlihat seperti error).
+- Teks petunjuk panjang di bawah daftar produk ("Produk bisa disembunyikan atau ditampilkan...") dihapus.
+
+TAMPILAN STOK HARUS BEDA ANTARA ECERAN DAN GROSIR
+- Eceran: "Stok: 16 pcs".  Grosir: "Stok: 16 Pack / 4 Dus" (bila dus tak habis dibagi: "(sisa 2 Pack)").
+- Berlaku di pilih produk transaksi, kartu produk, tile produk, dialog stok tidak cukup, dan tambah stok.
+- Fungsi: Product.stockText() di product/Product.kt.

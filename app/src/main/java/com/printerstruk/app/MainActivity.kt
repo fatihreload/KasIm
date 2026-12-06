@@ -5877,7 +5877,7 @@ class MainActivity : AppCompatActivity() {
         val unit = p.sellUnits().first()
         t.txtTilePrice.text = "Rp ${ReceiptFormatter.rupiah(p.priceForUnit(unit.unitQty, unit.price))}"
         val outOfStock = p.trackStock && p.stock <= 0
-        t.txtTileStock.text = if (p.trackStock) "Stok ${p.stock}" else ""
+        t.txtTileStock.text = if (p.trackStock) "Stok ${p.stockText()}" else ""
         if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) t.txtTileStock.setTextColor(errorColor)
         if (outOfStock) t.root.alpha = 0.5f
         bindProductPhoto(t.imgTilePhoto, p.id, 72)
@@ -6155,7 +6155,7 @@ class MainActivity : AppCompatActivity() {
                         val sale = p.priceForUnit(unit.unitQty, unit.price)
                         "${unit.label} Rp. ${ReceiptFormatter.rupiah(sale)}"
                     }
-                    stock.text = if (p.trackStock) "Stok: $remaining satuan" else "Stok tidak dibatasi"
+                    stock.text = if (p.trackStock) "Stok: ${p.stockText(remaining)}" else "Stok tidak dibatasi"
                     stock.visibility = View.VISIBLE
                     cart.text = if (inCart > 0) "Di keranjang: ${cartSummaryOf(p)}" else ""
                     cart.visibility = if (inCart > 0) View.VISIBLE else View.GONE
@@ -6342,10 +6342,7 @@ class MainActivity : AppCompatActivity() {
                     isClickable = true
                     setOnClickListener {
                         dialog.dismiss()
-                        showProductDialog(null, duplicateFrom = p) { saved ->
-                            // Tampilkan produk baru di daftar karena daftar hanya muncul saat dicari.
-                            binding.sectionProducts.inputProductSearch.setText(saved.name)
-                        }
+                        showProductDialog(null, duplicateFrom = p)
                     }
                 })
             }
@@ -6526,12 +6523,12 @@ class MainActivity : AppCompatActivity() {
                 c.txtCardStock.setTextColor(ContextCompat.getColor(this, R.color.status_off))
             }
             StockOps.isLow(p) -> {
-                c.txtCardStock.text = "Stok : ${p.stock}"
+                c.txtCardStock.text = "Stok : ${p.stockText()}"
                 c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_error)
                 c.txtCardStock.setTextColor(alertRed)
             }
             else -> {
-                c.txtCardStock.text = "Stok : ${p.stock}"
+                c.txtCardStock.text = "Stok : ${p.stockText()}"
                 c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_ok)
                 c.txtCardStock.setTextColor(okGreen)
             }
@@ -7095,7 +7092,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Stok tidak cukup")
             .setMessage(
-                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)} satuan, sedangkan belanja menjadi $cartWanted satuan.\n\n" +
+                "Stok ${fresh.name} tinggal ${fresh.stockText(available)}, sedangkan belanja menjadi ${fresh.stockText(cartWanted)}.\n\n" +
                     "Tetap tambahkan? (stok di Produk bisa disetel ulang kapan saja)"
             )
             .setPositiveButton("Tetap tambahkan") { _, _ -> proceed() }
@@ -7126,7 +7123,7 @@ class MainActivity : AppCompatActivity() {
             if (p.hasPack) "1 pack = ${p.packQty}" else null,
             if (p.hasDus) "1 dus = ${p.dusQty}" else null
         ).joinToString(", ")
-        val restockMessage = "Stok sekarang: ${p.stock} satuan. Isi jumlah yang baru masuk dalam satuan" +
+        val restockMessage = "Stok sekarang: ${p.stockText()}. Isi jumlah yang baru masuk dalam ${if (p.isPackBase) "pack" else "pcs"}" +
             (if (isiInfo.isNotEmpty()) " ($isiInfo satuan)." else ".")
         askNumber("Tambah stok ${p.name}", 1, restockMessage) { qty ->
             if (qty <= 0) return@askNumber
