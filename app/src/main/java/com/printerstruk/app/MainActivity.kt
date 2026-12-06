@@ -6207,6 +6207,7 @@ class MainActivity : AppCompatActivity() {
         val pr = binding.sectionProducts
         pr.btnAddProduct.setOnClickListener { showProductDialog(null) }
         pr.btnBatchCode.setOnClickListener { showBatchCodeDialog() }
+        pr.btnDuplicateProduct.setOnClickListener { showDuplicateProductPicker() }
         pr.btnScanProduct.setOnClickListener {
             startScan("Scan barcode produk yang mau didaftarkan") { code ->
                 val existing = ProductSearch.findByBarcode(products, code)
@@ -6220,6 +6221,64 @@ class MainActivity : AppCompatActivity() {
         }
         pr.inputProductSearch.doAfterTextChanged { renderProducts() }
         renderProducts()
+    }
+
+    /** Pilih produk yang mau diduplikat: cari dulu, produk baru tampil setelah dicari. */
+    private fun showDuplicateProductPicker() {
+        if (products.isEmpty()) { toast("Belum ada produk untuk diduplikat."); return }
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(4)) }
+        val search = EditText(this).apply {
+            hint = "Cari produk yang mau diduplikat"
+            setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        }
+        val info = TextView(this).apply {
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, dp(10), 0, dp(6))
+        }
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(search)
+        column.addView(info)
+        column.addView(results)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(ScrollView(this).apply { addView(column) })
+            .setNegativeButton("Batal", null)
+            .create()
+        fun render() {
+            val q = search.text?.toString().orEmpty()
+            results.removeAllViews()
+            if (q.isBlank()) {
+                info.text = "Ketik nama atau barcode produk. Produk tampil setelah dicari."
+                return
+            }
+            val found = ProductSearch.filter(products, q)
+            info.text = if (found.isEmpty()) "Produk tidak ditemukan." else "Ketuk produk yang mau diduplikat:"
+            val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
+            found.take(20).forEach { p ->
+                results.addView(TextView(this).apply {
+                    text = buildString {
+                        append(p.name).append("\nRp. ").append(ReceiptFormatter.rupiah(p.price))
+                        if (p.barcode.isNotEmpty()) append("  •  ").append(p.barcode)
+                    }
+                    textSize = 14f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                    setPadding(dp(8), dp(10), dp(8), dp(10))
+                    setBackgroundResource(ripple.resourceId)
+                    isClickable = true
+                    setOnClickListener {
+                        dialog.dismiss()
+                        showProductDialog(null, duplicateFrom = p) { saved ->
+                            // Tampilkan produk baru di daftar karena daftar hanya muncul saat dicari.
+                            binding.sectionProducts.inputProductSearch.setText(saved.name)
+                        }
+                    }
+                })
+            }
+        }
+        search.doAfterTextChanged { render() }
+        render()
+        dialog.showWithTopClose("Duplikat produk", R.drawable.btn3d_box_add)
     }
 
     private fun launchProductPhotoCamera() {
@@ -6443,8 +6502,10 @@ class MainActivity : AppCompatActivity() {
         val query = pr.inputProductSearch.text?.toString().orEmpty()
         val found = ProductSearch.filter(products, query)
         pr.productsContainer.removeAllViews()
+        // Produk baru ditampilkan setelah dicari; tanpa pencarian daftar dikosongkan agar halaman tidak panjang.
+        val shown = if (query.isBlank()) emptyList() else found
         // Kartu produk disusun 2 kolom: produk A di kiri, produk B di kanan, lalu ke bawah.
-        found.take(MAX_PRODUCT_ROWS).chunked(2).forEach { pair ->
+        shown.take(MAX_PRODUCT_ROWS).chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 weightSum = 2f
@@ -6465,19 +6526,19 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
 
-        var countText = if (query.isBlank()) "${products.size} produk" else "${found.size} dari ${products.size} produk"
+        var countText = if (query.isBlank()) "${products.size} produk terdaftar" else "${found.size} dari ${products.size} produk"
         val lowCount = products.count { StockOps.isLow(it) }
         if (lowCount > 0) countText += " • $lowCount stok menipis/habis"
         val expiredCount = products.count { ExpiryOps.isExpired(it) }
         if (expiredCount > 0) countText += " • $expiredCount kedaluwarsa"
-        if (found.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
+        if (shown.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
         pr.txtProductCount.text = countText
 
-        pr.txtEmptyProducts.isVisible = found.isEmpty()
-        pr.txtEmptyProducts.text = if (products.isEmpty()) {
-            "Belum ada produk.\nTekan \"+ Tambah produk\" atau scan barcode barang untuk mulai."
-        } else {
-            "Produk tidak ditemukan."
+        pr.txtEmptyProducts.isVisible = shown.isEmpty()
+        pr.txtEmptyProducts.text = when {
+            products.isEmpty() -> "Belum ada produk.\nTekan \"+ Tambah produk\" atau scan barcode barang untuk mulai."
+            query.isBlank() -> "Ketik nama atau barcode di kolom pencarian untuk menampilkan produk."
+            else -> "Produk tidak ditemukan."
         }
     }
 
@@ -6492,7 +6553,6 @@ class MainActivity : AppCompatActivity() {
         val pdb = DialogProductBinding.inflate(layoutInflater)
         // Sumber isian awal: produk yang diubah, atau produk yang diduplikat.
         val src = existing ?: duplicateFrom
-        var productDialogRef: androidx.appcompat.app.AlertDialog? = null
         formatRupiahInput(pdb.inputProductPrice)
         formatRupiahInput(pdb.inputProductCost)
         formatRupiahInput(pdb.inputPackPrice); formatRupiahInput(pdb.inputPackCost)
@@ -6527,21 +6587,6 @@ class MainActivity : AppCompatActivity() {
         })
         val formColumn = (pdb.root as? android.widget.ScrollView)?.getChildAt(0) as? LinearLayout
         formColumn?.addView(discountBlock)
-        if (existing != null) {
-            // Tombol Duplikat: buka form produk baru dengan harga dan isi pack/dus yang sama.
-            val duplicateButton = com.google.android.material.button.MaterialButton(
-                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
-            ).apply {
-                text = "Duplikat produk"
-                isAllCaps = false
-                ButtonIcons.setIcon(this, R.drawable.btn3d_box_add, 22, 8)
-                setOnClickListener {
-                    productDialogRef?.dismiss()
-                    showProductDialog(null, duplicateFrom = existing)
-                }
-            }
-            formColumn?.addView(duplicateButton, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        }
         if (duplicateFrom != null && existing == null) {
             formColumn?.addView(TextView(this).apply {
                 text = "Salinan dari \"${duplicateFrom.name}\". Harga dan isi pack/dus sudah terisi, tinggal ganti nama dan barcode."
@@ -6660,7 +6705,6 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
         if (existing != null) builder.setNeutralButton("Hapus", null)
         val dialog = builder.create()
-        productDialogRef = dialog
 
         dialog.setOnShowListener {
 

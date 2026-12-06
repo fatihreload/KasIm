@@ -51,30 +51,61 @@
             app:icon="@drawable/btn3d_scan" app:iconTint="@null" app:iconSize="24dp" />
     </LinearLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnBatchCode"
-        style="@style/Widget.Kasir.Button.Tonal"
+    <!-- Buat barcode (kiri) dan Duplikat (kanan) -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:singleLine="true"
-        android:text="Buat barcode / QR produk"
-        android:textSize="14sp"
-        app:icon="@drawable/btn3d_barcode"
-        app:iconPadding="6dp"
-        app:iconSize="24dp"
-        app:iconTint="@null" />
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBatchCode"
+            style="@style/Widget.Kasir.Button.Tonal"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:singleLine="true"
+            android:text="Buat barcode"
+            android:textSize="14sp"
+            app:icon="@drawable/btn3d_barcode"
+            app:iconPadding="6dp"
+            app:iconSize="24dp"
+            app:iconTint="@null" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDuplicateProduct"
+            style="@style/Widget.Kasir.Button.Tonal"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:singleLine="true"
+            android:text="Duplikat"
+            android:textSize="14sp"
+            app:icon="@drawable/btn3d_box_add"
+            app:iconPadding="6dp"
+            app:iconSize="24dp"
+            app:iconTint="@null" />
+    </LinearLayout>
 
     <com.google.android.material.textfield.TextInputLayout
         style="@style/FieldLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:hint="Cari nama atau barcode"
+        android:hint="Cari produk (nama atau barcode)"
         app:endIconMode="clear_text">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -119,5 +150,5 @@
     <TextView
         style="@style/HintText"
         android:layout_marginTop="14dp"
-        android:text="Ketuk produk untuk membuka rincian (harga, barcode, expired). Tombol Ubah produk ada di dalamnya, tempat mengubah, menduplikat atau menghapus. Tekan lama produk yang stoknya dihitung untuk menambah stok masuk. Saat ada pembeli, buka menu Transaksi lalu tekan &quot;Pilih produk&quot; atau &quot;Scan barcode&quot;." />
+        android:text="Produk tidak ditampilkan sampai dicari: ketik nama atau barcode di kolom pencarian. Ketuk produk untuk membuka rincian (harga, barcode, expired). Tombol Ubah produk ada di dalamnya, tempat mengubah atau menghapus. Untuk membuat produk serupa, tekan Duplikat di atas. Tekan lama produk yang stoknya dihitung untuk menambah stok masuk. Saat ada pembeli, buka menu Transaksi lalu tekan &quot;Pilih produk&quot; atau &quot;Scan barcode&quot;." />
 </LinearLayout>
