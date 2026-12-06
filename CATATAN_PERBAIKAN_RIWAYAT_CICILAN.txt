@@ -54,3 +54,8 @@ Menu: Lainnya > Manajemen Toko > "Jenis toko (Eceran / Grosir)".
   * Produk lama yang hanya punya harga satuan tetap bisa dijual dan diedit seperti biasa.
 - Mengganti mode tidak mengubah data produk, hanya tampilan form dan pilihan satuan jual.
 File: Prefs.kt, product/Product.kt (StoreMode, unitFor), MainActivity.kt, layout/dialog_product.xml
+
+TAMBAHAN: PILIHAN ECERAN / GROSIR DI FORM PRODUK
+- Bagian paling atas form "Tambah/Ubah produk" kini ada tombol pilihan: Eceran (per pcs) | Grosir (pack/dus).
+- Memilih mode langsung menyimpan pilihan dan membuka ulang form dengan isian yang sesuai.
+  (Pilih mode SEBELUM mengetik nama produk, karena form dibuka ulang.)

@@ -6682,6 +6682,55 @@ class MainActivity : AppCompatActivity() {
         })
         val formColumn = (pdb.root as? android.widget.ScrollView)?.getChildAt(0) as? LinearLayout
         formColumn?.addView(discountBlock)
+        // Pilihan jenis toko di bagian paling atas form: Eceran (per pcs) atau Grosir (per pack/dus).
+        val dialogHolder = arrayOfNulls<androidx.appcompat.app.AlertDialog>(1)
+        run {
+            val group = com.google.android.material.button.MaterialButtonToggleGroup(this).apply {
+                isSingleSelection = true
+                isSelectionRequired = true
+            }
+            fun modeButton(label: String) = com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                id = View.generateViewId()
+                text = label
+                isAllCaps = false
+            }
+            val btnEceran = modeButton("Eceran (per pcs)")
+            val btnGrosir = modeButton("Grosir (pack/dus)")
+            group.addView(btnEceran, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            group.addView(btnGrosir, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            group.check(if (prefs.storeMode == "GROSIR") btnGrosir.id else btnEceran.id)
+            group.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val toGrosir = checkedId == btnGrosir.id
+                if (toGrosir == (prefs.storeMode == "GROSIR")) return@addOnButtonCheckedListener
+                prefs.storeMode = if (toGrosir) "GROSIR" else "ECERAN"
+                StoreMode.grosir = toGrosir
+                dialogHolder[0]?.dismiss()
+                showProductDialog(existing, prefillBarcode, duplicateFrom, onSaved)
+            }
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, 0, dp(8))
+                addView(TextView(this@MainActivity).apply {
+                    text = "Jenis toko"
+                    textSize = 13f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setPadding(0, 0, 0, dp(4))
+                })
+                addView(group)
+                addView(TextView(this@MainActivity).apply {
+                    text = if (prefs.storeMode == "GROSIR")
+                        "Grosir: cukup isi harga pack/dus. Jumlah pcs dihitung otomatis."
+                    else "Eceran: isi harga per pcs; pack/dus boleh ditambahkan."
+                    textSize = 12f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }
+            formColumn?.addView(box, 0)
+        }
         if (duplicateFrom != null && existing == null) {
             formColumn?.addView(TextView(this).apply {
                 text = "Salinan dari \"${duplicateFrom.name}\". Harga dan isi pack/dus sudah terisi, tinggal ganti nama dan barcode."
@@ -6852,6 +6901,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
         if (existing != null) builder.setNeutralButton("Hapus", null)
         val dialog = builder.create()
+        dialogHolder[0] = dialog
 
         dialog.setOnShowListener {
 
