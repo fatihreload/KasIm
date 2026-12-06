@@ -5711,6 +5711,7 @@ class MainActivity : AppCompatActivity() {
             val row = ItemReceiptRowBinding.inflate(layoutInflater, r.itemsContainer, false)
             row.txtItemName.text = item.name
             val stockProduct = productOf(item)
+            row.imgItemIcon.setImageResource(unitCubeRes(stockProduct?.unitLabelOf(item.unitQty) ?: SellUnit.SATUAN))
             val stockNote = if (stockProduct != null && stockProduct.trackStock && item.qty > availableStock(stockProduct)) {
                 " • ⚠ stok ${availableStock(stockProduct).coerceAtLeast(0)}"
             } else {
@@ -5736,6 +5737,7 @@ class MainActivity : AppCompatActivity() {
             }
             r.itemsContainer.addView(row.root)
         }
+        r.txtCartTitle.text = if (items.isEmpty()) "Keranjang" else "Keranjang · ${CartOps.totalQty(items)} barang"
         r.txtEmptyItems.isVisible = items.isEmpty()
         if (items.isEmpty()) {
             currentSale = null
@@ -5953,6 +5955,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Ikon kubus 3D sesuai satuan jual: Satuan biru, Pack hijau, Dus oranye. */
+    private fun unitCubeRes(label: String): Int = when (label) {
+        SellUnit.PACK -> R.drawable.cube3d_green
+        SellUnit.DUS -> R.drawable.cube3d_orange
+        else -> R.drawable.cube3d_blue
+    }
+
     /** Produk dengan pack/dus: tanya dulu dijual dalam satuan apa. Produk biasa langsung satuan. */
     private fun chooseSellUnit(p: Product, onChosen: (SellUnit) -> Unit) {
         val units = p.sellUnits()
@@ -5962,10 +5971,24 @@ class MainActivity : AppCompatActivity() {
             val salePrice = p.priceForUnit(u.unitQty, u.price)
             val inCart = CartOps.qtyOf(items, u.cartName(p), salePrice, p.id, u.unitQty)
             "${u.label}$isi  •  Rp ${ReceiptFormatter.rupiah(salePrice)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
-        }.toTypedArray()
+        }
+        val adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val tv = super.getView(position, convertView, parent) as TextView
+                val icon = ContextCompat.getDrawable(this@MainActivity, unitCubeRes(units[position].label))?.mutate()
+                icon?.setBounds(0, 0, dp(36), dp(36))
+                tv.setCompoundDrawablesRelative(icon, null, null, null)
+                tv.compoundDrawablePadding = dp(14)
+                tv.gravity = Gravity.CENTER_VERTICAL
+                tv.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                tv.textSize = 16f
+                tv.setPadding(dp(20), dp(14), dp(20), dp(14))
+                return tv
+            }
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle("Jual ${p.name} dalam:")
-            .setItems(labels) { _, which -> onChosen(units[which]) }
+            .setAdapter(adapter) { _, which -> onChosen(units[which]) }
             .setNegativeButton("Batal", null)
             .showWithTopClose()
     }

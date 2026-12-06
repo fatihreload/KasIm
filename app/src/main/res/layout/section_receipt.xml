@@ -93,9 +93,27 @@
 
         <LinearLayout style="@style/KasirCardBody">
 
-            <TextView
-                style="@style/CardTitle"
-                android:text="Keranjang" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="8dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/btn3d_cart" />
+
+                <TextView
+                    android:id="@+id/txtCartTitle"
+                    style="@style/CardTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Keranjang" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/txtEmptyItems"
