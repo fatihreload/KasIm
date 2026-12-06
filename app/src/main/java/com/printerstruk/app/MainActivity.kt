@@ -147,6 +147,7 @@ import com.printerstruk.app.product.ProductSearch
 import com.printerstruk.app.product.ProductStore
 import com.printerstruk.app.product.RestockAdvisor
 import com.printerstruk.app.product.StockOps
+import com.printerstruk.app.product.StoreMode
 import com.printerstruk.app.receipt.CartOps
 import com.printerstruk.app.receipt.ReceiptData
 import com.printerstruk.app.receipt.ReceiptFormatter
@@ -514,6 +515,7 @@ class MainActivity : AppCompatActivity() {
         playThemeSwitchFade()
         ensureDebtReminderNotifications()
         prefs = Prefs(this)
+        StoreMode.grosir = prefs.storeMode == "GROSIR"
         productStore = ProductStore(this)
         products = productStore.all()
         customerStore = CustomerStore(this)
@@ -1396,6 +1398,7 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
+            managementRow(column, "Jenis toko (Eceran / Grosir)", "Pilih cara jual: per pcs untuk warung, atau per pack/dus untuk grosir", "🏬") { showStoreModeDialog() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
@@ -1439,6 +1442,29 @@ class MainActivity : AppCompatActivity() {
                 Motion.toggleMenu(card)
             }
         }
+    }
+
+    /** Memilih jenis toko. Hanya mengubah tampilan form produk dan pilihan satuan jual; data produk tidak berubah. */
+    private fun showStoreModeDialog() {
+        val options = arrayOf(
+            "Eceran (warung)\nJual per pcs. Pack/dus boleh ditambahkan bila perlu.",
+            "Grosir\nJual per pack/dus saja. Isi pack dan dus, pcs & stok dihitung otomatis."
+        )
+        val current = if (prefs.storeMode == "GROSIR") 1 else 0
+        var chosen = current
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Jenis toko")
+            .setSingleChoiceItems(options, current) { _, which -> chosen = which }
+            .setPositiveButton("Simpan") { _, _ ->
+                prefs.storeMode = if (chosen == 1) "GROSIR" else "ECERAN"
+                StoreMode.grosir = chosen == 1
+                products = productStore.all()
+                renderProducts()
+                renderProductGrid()
+                toast(if (chosen == 1) "Mode Grosir aktif" else "Mode Eceran aktif")
+            }
+            .setNegativeButton("Batal", null)
+            .showWithTopClose()
     }
 
     private fun managementRow(parent: LinearLayout, title: String, subtitle: String, emoji: String, action: () -> Unit) {
@@ -2949,8 +2975,7 @@ class MainActivity : AppCompatActivity() {
             val product = products.firstOrNull { it.id == item.productId && item.productId > 0L }
                 ?: PendingMatch.productForName(products, item.name)
             if (product == null) { allPriced = false; return@forEach }
-            val units = product.sellUnits()
-            val unit = units.firstOrNull { it.unitQty == item.unitQty } ?: units[0]
+            val unit = product.unitFor(item.unitQty)
             val price = product.priceForUnit(unit.unitQty, unit.price)
             sum += price * item.qty
         }
@@ -3230,8 +3255,7 @@ class MainActivity : AppCompatActivity() {
         order.items.forEach { pending ->
             val product = products.firstOrNull { it.id == pending.productId && pending.productId > 0L } ?: return@forEach
             found++
-            val units = product.sellUnits()
-            val unit = units.firstOrNull { it.unitQty == pending.unitQty } ?: units[0]
+            val unit = product.unitFor(pending.unitQty)
             val inCart = items.filter { it.productId == product.id && it.unitQty == unit.unitQty }.sumOf { it.qty }
             val need = pending.qty - inCart
             if (need > 0) {
@@ -3260,8 +3284,7 @@ class MainActivity : AppCompatActivity() {
                 kept += pending
                 return@forEach
             }
-            val units = product.sellUnits()
-            val unit = units.firstOrNull { it.unitQty == pending.unitQty } ?: units[0]
+            val unit = product.unitFor(pending.unitQty)
             CartOps.add(items, unit.cartName(product), product.priceForUnit(unit.unitQty, unit.price), pending.qty, unit.cost, product.id, unit.unitQty)
             moved += pending
         }
@@ -6674,6 +6697,30 @@ class MainActivity : AppCompatActivity() {
             // Barcode tidak disalin ke duplikat: tiap produk harus punya barcode sendiri.
             if (existing != null) pdb.inputProductBarcode.setText(existing.barcode)
         }
+        // Mode grosir: kasir cukup mengisi "1 dus = berapa pack" dan "1 pack = berapa pcs";
+        // jumlah pcs per dus dihitung otomatis. Data lama yang tidak habis dibagi tetap diisi dalam pcs.
+        val grosirMode = prefs.storeMode == "GROSIR"
+        val dusInPack = grosirMode && !(src != null && src.hasPack && src.hasDus && src.dusQty % src.packQty != 0)
+        fun dusByPack() = dusInPack && pdb.checkSellPack.isChecked
+        fun enteredPackQty(): Int = (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
+        fun enteredDusQty(): Int {
+            val v = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L)
+            return if (dusByPack()) (v * enteredPackQty()).coerceAtMost(99_999L).toInt() else v.toInt()
+        }
+        fun refreshGrosirHints() {
+            if (!grosirMode) return
+            pdb.layoutPackQty.hint = "Isi 1 pack (jumlah pcs)"
+            if (dusByPack()) {
+                pdb.layoutDusQty.hint = "Isi 1 dus (jumlah pack)"
+                val packs = parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L
+                val total = enteredDusQty()
+                pdb.txtDusHint.text = if (total > 0) "1 dus = $packs pack x ${enteredPackQty()} pcs = $total pcs. Stok dihitung otomatis."
+                else "Isi berapa pack dalam 1 dus. Jumlah pcs dihitung otomatis."
+            } else {
+                pdb.layoutDusQty.hint = "Isi 1 dus (jumlah pcs)"
+                pdb.txtDusHint.text = "Isi berapa pcs dalam 1 dus."
+            }
+        }
         // Satuan grosir: Pack dan Dus (opsional). Stok tetap dihitung dalam satuan.
         if (src != null) {
             if (src.hasPack) {
@@ -6684,7 +6731,9 @@ class MainActivity : AppCompatActivity() {
             }
             if (src.hasDus) {
                 pdb.checkSellDus.isChecked = true
-                pdb.inputDusQty.setText(src.dusQty.toString())
+                pdb.inputDusQty.setText(
+                    if (dusInPack && src.hasPack) (src.dusQty / src.packQty).toString() else src.dusQty.toString()
+                )
                 pdb.inputDusPrice.setText(src.dusPrice.toString())
                 if (src.dusCost > 0L) pdb.inputDusCost.setText(src.dusCost.toString())
             }
@@ -6692,9 +6741,22 @@ class MainActivity : AppCompatActivity() {
         fun updateUnitBlocks() {
             pdb.blockPack.isVisible = pdb.checkSellPack.isChecked
             pdb.blockDus.isVisible = pdb.checkSellDus.isChecked
+            refreshGrosirHints()
         }
         pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
         pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
+        if (grosirMode) {
+            // Produk grosir baru: tanpa harga satuan; harga per pcs dihitung otomatis dari pack/dus.
+            // Produk lama yang hanya punya harga satuan tetap menampilkan kolom harga satuan.
+            val hideUnitPrice = src == null || src.hasMultiUnit
+            pdb.rowUnitPrice.isVisible = !hideUnitPrice
+            pdb.txtProductProfit.isVisible = !hideUnitPrice
+            pdb.txtUnitTitle.text = "Harga jual grosir"
+            pdb.txtUnitDesc.text = "Toko grosir: cukup isi isi pack/dus beserta harganya. Harga per pcs, jumlah pcs, dan stok dihitung otomatis."
+            if (src == null) pdb.checkSellDus.isChecked = true
+            pdb.inputPackQty.doAfterTextChanged { refreshGrosirHints() }
+            pdb.inputDusQty.doAfterTextChanged { refreshGrosirHints() }
+        }
         updateUnitBlocks()
         val profitHint = pdb.txtProductProfit.text
         fun updateProfit() {
@@ -6763,6 +6825,19 @@ class MainActivity : AppCompatActivity() {
         }
         pdb.checkTrackStock.setOnCheckedChangeListener { _, _ -> updateStockUi() }
         updateStockUi()
+        if (grosirMode) {
+            val defaultStockHint = pdb.txtProductStockHint.text
+            pdb.layoutProductStock.hint = "Stok saat ini (dalam pcs)"
+            fun refreshStockHint() {
+                val st = (parseNumber(pdb.inputProductStock.text?.toString()) ?: 0L).coerceAtLeast(0L)
+                val perDus = enteredDusQty()
+                pdb.txtProductStockHint.text = if (perDus >= 2) "Stok $st pcs = ${st / perDus} dus + ${st % perDus} pcs. $defaultStockHint" else defaultStockHint
+            }
+            pdb.inputProductStock.doAfterTextChanged { refreshStockHint() }
+            pdb.inputDusQty.doAfterTextChanged { refreshStockHint() }
+            pdb.inputPackQty.doAfterTextChanged { refreshStockHint() }
+            refreshStockHint()
+        }
         pdb.layoutProductBarcode.setEndIconOnClickListener {
             startScan("Scan barcode produk") { code ->
                 pdb.inputProductBarcode.setText(code)
@@ -6810,17 +6885,22 @@ class MainActivity : AppCompatActivity() {
                     pdb.inputProductName.requestFocus()
                     return@setOnClickListener
                 }
-                if (price == null) {
+                val unitPriceHidden = !pdb.rowUnitPrice.isVisible
+                if (price == null && !unitPriceHidden) {
                     pdb.inputProductPrice.error = "Isi harga jual"
                     pdb.inputProductPrice.requestFocus()
                     return@setOnClickListener
                 }
                 val packOn = pdb.checkSellPack.isChecked
                 val dusOn = pdb.checkSellDus.isChecked
-                val packQty = (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
+                if (unitPriceHidden && !packOn && !dusOn) {
+                    toast("Pilih minimal satu: jual per Pack atau per Dus")
+                    return@setOnClickListener
+                }
+                val packQty = enteredPackQty()
                 val packPrice = parseNumber(pdb.inputPackPrice.text?.toString()) ?: 0L
                 val packCost = parseNumber(pdb.inputPackCost.text?.toString()) ?: 0L
-                val dusQty = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
+                val dusQty = enteredDusQty()
                 val dusPrice = parseNumber(pdb.inputDusPrice.text?.toString()) ?: 0L
                 val dusCost = parseNumber(pdb.inputDusCost.text?.toString()) ?: 0L
                 if (discountPercent > 0 && !dusOn) {
@@ -6853,6 +6933,9 @@ class MainActivity : AppCompatActivity() {
                     pdb.inputDusPrice.requestFocus()
                     return@setOnClickListener
                 }
+                // Toko grosir: harga & modal per pcs dihitung dari pack (bila ada) atau dus.
+                val finalPrice = if (unitPriceHidden) { if (packOn) packPrice / packQty else dusPrice / dusQty } else (price ?: 0L)
+                val finalCost = if (unitPriceHidden) { if (packOn) packCost / packQty else dusCost / dusQty } else cost
                 val owner = ProductList.barcodeOwner(products, barcode, existing?.id)
                 if (owner != null) {
                     pdb.inputProductBarcode.error = "Barcode sudah dipakai: ${owner.name}"
@@ -6862,7 +6945,7 @@ class MainActivity : AppCompatActivity() {
                 val saved = try {
                     productStore.save(
                         Product(
-                            existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue,
+                            existing?.id ?: 0L, name, finalPrice, barcode, finalCost, track, stock, expiryValue,
                             if (packOn) packQty else 0, if (packOn) packPrice else 0L, if (packOn) packCost else 0L,
                             if (dusOn) dusQty else 0, if (dusOn) dusPrice else 0L, if (dusOn) dusCost else 0L,
                             0, 0L, discountPercent

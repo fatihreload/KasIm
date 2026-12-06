@@ -42,9 +42,17 @@ data class Product(
 
     /** Pilihan satuan jual: Satuan (eceran) selalu ada, Pack dan Dus bila diisi. */
     fun sellUnits(): List<SellUnit> = buildList {
-        add(SellUnit(SellUnit.SATUAN, 1, price, cost))
+        // Toko grosir tidak menjual per satuan: produk yang punya pack/dus hanya ditawarkan per pack/dus.
+        if (!(StoreMode.grosir && hasMultiUnit)) add(SellUnit(SellUnit.SATUAN, 1, price, cost))
         if (hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
         if (hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
+    }
+
+    /** Satuan jual untuk [unitQty]; pesanan lama per satuan tetap bisa dihitung walau toko kini mode grosir. */
+    fun unitFor(unitQty: Int): SellUnit {
+        val units = sellUnits()
+        return units.firstOrNull { it.unitQty == unitQty }
+            ?: if (unitQty <= 1) SellUnit(SellUnit.SATUAN, 1, price, cost) else units[0]
     }
 
     /** Nama satuan untuk baris belanja yang isinya [unitQty] satuan. */
@@ -246,4 +254,9 @@ data class SellUnit(val label: String, val unitQty: Int, val price: Long, val co
         const val PACK = "Pack"
         const val DUS = "Dus"
     }
+}
+
+/** Jenis toko yang sedang dipakai (diatur di Manajemen Toko). Grosir = satuan eceran disembunyikan. */
+object StoreMode {
+    @Volatile var grosir: Boolean = false
 }
