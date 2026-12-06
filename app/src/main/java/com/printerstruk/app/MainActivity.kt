@@ -3325,7 +3325,6 @@ class MainActivity : AppCompatActivity() {
         val total = EditText(this).apply {
             hint = "Total modal (Rp)"
             inputType = InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(16))
         }
         formatRupiahInput(total)
         if (existing != null) total.setText(existing.opening.toString())
@@ -6645,13 +6644,17 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(editable: android.text.Editable?) {
                 if (changing) return
-                val digits = editable?.toString()?.filter { it.isDigit() }?.take(15).orEmpty()
+                val digits = editable?.toString()?.filter { it.isDigit() }?.take(12).orEmpty()
                 val formatted = if (digits.isEmpty()) "" else "$prefix${ReceiptFormatter.rupiah(digits.toLongOrNull() ?: 0L)}"
                 if (editable?.toString() != formatted) {
                     changing = true
-                    editText.setText(formatted)
-                    editText.setSelection(formatted.length)
-                    changing = false
+                    try {
+                        editText.setText(formatted)
+                        // Panjang teks bisa lebih pendek dari [formatted] bila ada batas panjang di layout.
+                        editText.setSelection(editText.text?.length ?: 0)
+                    } finally {
+                        changing = false
+                    }
                 }
             }
         })
@@ -8533,7 +8536,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Hapus riwayat?")
             .setMessage(
                 "$what akan dihapus permanen (${sales.size} transaksi, penjualan Rp ${ReceiptFormatter.rupiah(total)}).\n\n" +
-                    "Stok produk yang terkait akan otomatis dikembalikan. Data yang sudah dihapus tidak bisa dikembalikan."
+                    "Stok produk tidak berubah (barang yang sudah terjual tetap mengurangi stok). Data yang sudah dihapus tidak bisa dikembalikan."
             )
             .setPositiveButton("Hapus") { _, _ ->
                 requireOwnerPin("Masukkan PIN pemilik untuk menghapus riwayat.", "delete_history") {
@@ -8549,26 +8552,14 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    // Ambil transaksi yang benar-benar masih tersimpan agar stok tidak
-                    // dikembalikan dua kali bila transaksi yang sama sudah pernah dihapus.
+                    // Menghapus riwayat hanya menghapus catatannya. Barang yang sudah keluar / terjual
+                    // tetap mengurangi stok, jadi stok produk TIDAK dikembalikan.
                     val actuallyRemoving = saleStore.all().filter { it.id in ids }
-                    val deltas = StockOps.delta(actuallyRemoving.flatMap { it.items }, emptyList())
-                    productStore.adjustStock(deltas)
-                    try {
-                        invalidatePointBalances()
-                        val removed = saleStore.delete(ids)
-                        if (removed != actuallyRemoving.size) {
-                            productStore.adjustStock(deltas.mapValues { -it.value })
-                            error("Jumlah riwayat yang terhapus berubah. Stok dibatalkan agar tetap sesuai.")
-                        }
-                        logActivity("Hapus transaksi", "$removed transaksi, total ${money(actuallyRemoving.sumOf { it.total })}: " +
-                            actuallyRemoving.take(5).joinToString { it.receiptNo })
-                        Pair(removed, true)
-                    } catch (e: Exception) {
-                        // Jika penghapusan riwayat gagal, kembalikan stok ke kondisi semula.
-                        runCatching { productStore.adjustStock(deltas.mapValues { -it.value }) }
-                        throw e
-                    }
+                    invalidatePointBalances()
+                    val removed = saleStore.delete(ids)
+                    logActivity("Hapus transaksi", "$removed transaksi, total ${money(actuallyRemoving.sumOf { it.total })}: " +
+                        actuallyRemoving.take(5).joinToString { it.receiptNo })
+                    Pair(removed, false)
                 }
             }
             result.onSuccess { (removed, restored) ->
