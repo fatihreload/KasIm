@@ -5977,25 +5977,33 @@ class MainActivity : AppCompatActivity() {
             val inCart = CartOps.qtyOf(items, u.cartName(p), salePrice, p.id, u.unitQty)
             "${u.label}$isi  •  Rp ${ReceiptFormatter.rupiah(salePrice)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
         }
-        val adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, labels) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val tv = super.getView(position, convertView, parent) as TextView
-                val icon = ContextCompat.getDrawable(this@MainActivity, unitCubeRes(units[position].label))?.mutate()
-                icon?.setBounds(0, 0, dp(36), dp(36))
-                tv.setCompoundDrawablesRelative(icon, null, null, null)
-                tv.compoundDrawablePadding = dp(14)
-                tv.gravity = Gravity.CENTER_VERTICAL
-                tv.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                tv.textSize = 16f
-                tv.setPadding(dp(20), dp(14), dp(20), dp(14))
-                return tv
-            }
+        // Baris biasa (bukan ListView) agar semua pilihan satuan terlihat tanpa perlu digulir.
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(4), dp(8))
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Jual ${p.name} dalam:")
-            .setAdapter(adapter) { _, which -> onChosen(units[which]) }
-            .setNegativeButton("Batal", null)
-            .showWithTopClose()
+        val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
+        val dialog = MaterialAlertDialogBuilder(this).setView(column).setNegativeButton("Batal", null).create()
+        units.forEachIndexed { index, unit ->
+            column.addView(TextView(this).apply {
+                text = labels[index]
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                val icon = ContextCompat.getDrawable(this@MainActivity, unitCubeRes(unit.label))?.mutate()
+                icon?.setBounds(0, 0, dp(36), dp(36))
+                setCompoundDrawablesRelative(icon, null, null, null)
+                compoundDrawablePadding = dp(14)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(20), dp(10), dp(20), dp(10))
+                setBackgroundResource(ripple.resourceId)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { dialog.dismiss(); onChosen(unit) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        // Judul cukup nama produk.
+        dialog.showWithTopClose(p.name)
     }
 
     /** Ketuk angka jumlah di daftar barang → ketik jumlah langsung. */
@@ -6301,21 +6309,63 @@ class MainActivity : AppCompatActivity() {
 
     /** Pilih sumber gambar produk (kamera / galeri). Hasilnya sudah dikompres: [onReady] menerima file sementara. */
     private fun chooseProductPhoto(onReady: (File) -> Unit) {
-        MaterialAlertDialogBuilder(this).setTitle("Gambar produk")
-            .setItems(arrayOf("Ambil foto dengan kamera", "Pilih dari galeri")) { _, which ->
-                pendingProductPhotoCallback = onReady
-                if (which == 0) {
-                    if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                        launchProductPhotoCamera()
-                    } else {
-                        productPhotoPermissionLauncher.launch(Manifest.permission.CAMERA)
-                    }
+        showIconChoiceDialog(
+            "Gambar produk", R.drawable.btn3d_photo,
+            listOf(
+                "Ambil foto dengan kamera" to R.drawable.btn3d_camera,
+                "Pilih dari galeri" to R.drawable.btn3d_photo
+            )
+        ) { which ->
+            pendingProductPhotoCallback = onReady
+            if (which == 0) {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    launchProductPhotoCamera()
                 } else {
-                    productPhotoGalleryLauncher.launch("image/*")
+                    productPhotoPermissionLauncher.launch(Manifest.permission.CAMERA)
                 }
+            } else {
+                productPhotoGalleryLauncher.launch("image/*")
             }
-            .setNegativeButton("Batal", null)
-            .show()
+        }
+    }
+
+    /** Dialog pilihan dengan ikon 3D di tiap baris (mis. Ambil foto, Pilih dari galeri, Hapus foto). */
+    private fun showIconChoiceDialog(
+        title: String,
+        titleIcon: Int,
+        options: List<Pair<String, Int>>,
+        onPick: (Int) -> Unit
+    ) {
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(8))
+        }
+        val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
+        val dialog = MaterialAlertDialogBuilder(this).setView(column).setNegativeButton("Batal", null).create()
+        options.forEachIndexed { index, option ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                setBackgroundResource(ripple.resourceId)
+                isClickable = true
+                isFocusable = true
+            }
+            row.addView(ImageView(this).apply {
+                setImageResource(option.second)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(14) })
+            row.addView(TextView(this).apply {
+                text = option.first
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.setOnClickListener { dialog.dismiss(); onPick(index) }
+            column.addView(row)
+        }
+        dialog.showWithTopClose(title, titleIcon)
     }
 
     /** Menampilkan gambar produk (bila ada) pada [view] dengan sudut membulat; bila tidak ada, ikon bawaan dibiarkan. */
@@ -7206,25 +7256,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun chooseEvidenceSource(index: Int, label: String, onSaved: (String) -> Unit) {
-        MaterialAlertDialogBuilder(this).setTitle(label)
-            .setItems(arrayOf("Ambil foto dengan kamera", "Pilih dari galeri", "Hapus foto")) { _, which ->
-                when (which) {
-                    0 -> {
-                        val file = File(cacheDir, "evidence_capture_${System.currentTimeMillis()}.jpg")
-                        pendingEvidenceCameraFile = file
-                        pendingEvidenceCallback = onSaved
-                        pendingEvidencePrefix = "evidence_$index"
-                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-                        evidenceCameraLauncher.launch(uri)
-                    }
-                    1 -> {
-                        pendingEvidenceCallback = onSaved
-                        pendingEvidencePrefix = "evidence_$index"
-                        evidenceGalleryLauncher.launch("image/*")
-                    }
-                    2 -> onSaved("")
+        showIconChoiceDialog(
+            label, R.drawable.btn3d_user,
+            listOf(
+                "Ambil foto dengan kamera" to R.drawable.btn3d_camera,
+                "Pilih dari galeri" to R.drawable.btn3d_photo,
+                "Hapus foto" to R.drawable.btn3d_trash
+            )
+        ) { which ->
+            when (which) {
+                0 -> {
+                    val file = File(cacheDir, "evidence_capture_${System.currentTimeMillis()}.jpg")
+                    pendingEvidenceCameraFile = file
+                    pendingEvidenceCallback = onSaved
+                    pendingEvidencePrefix = "evidence_$index"
+                    val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                    evidenceCameraLauncher.launch(uri)
                 }
-            }.show()
+                1 -> {
+                    pendingEvidenceCallback = onSaved
+                    pendingEvidencePrefix = "evidence_$index"
+                    evidenceGalleryLauncher.launch("image/*")
+                }
+                2 -> onSaved("")
+            }
+        }
     }
 
     private fun showEvidencePhoto(path: String, title: String) {
@@ -8125,7 +8181,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        dialog.showWithTopClose()
+        dialog.showWithTopClose(
+            if (existing == null) "Tambah pelanggan" else "Ubah pelanggan",
+            R.drawable.btn3d_user_add
+        )
     }
 
     private fun updateLogoInfo() {
