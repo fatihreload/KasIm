@@ -32,3 +32,11 @@ File yang diubah
 Catatan: kode belum dikompilasi di lingkungan ini (tidak ada Kotlin/Gradle). Mohon build
 dan uji: belanja 500.000, DP 100.000 -> Riwayat 100.000; bayar angsuran 150.000 -> muncul
 baris Angsuran 150.000; lunasi 250.000 -> muncul baris Angsuran 250.000 (LUNAS).
+
+TAMBAHAN: STRUK CICILAN
+- Struk transaksi cicilan tidak lagi menulis "Lunas". Sekarang tercetak:
+    Bayar (DP)      100.000
+    Sisa hutang     400.000
+    Status          Belum lunas
+- Berlaku untuk cetak setelah simpan cicilan dan cetak ulang dari Riwayat.
+- File: receipt/Receipt.kt (field creditPaid), MainActivity.kt.

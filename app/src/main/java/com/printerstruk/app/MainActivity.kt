@@ -7592,15 +7592,16 @@ class MainActivity : AppCompatActivity() {
                                     if (binding.sectionHistory.root.isVisible) refreshHistory()
                                     refreshHome()
                                     startNewTransaction()
+                                    val creditData = data.copy(creditPaid = firstPayment)
                                     val choices = arrayOf("Cetak struk belanja", "Cetak bukti hutang", "Cetak keduanya", "Nanti saja")
                                     MaterialAlertDialogBuilder(this@MainActivity)
                                         .setTitle("Cicilan berhasil disimpan")
                                         .setMessage("Total: ${money(total)}\nDibayar: ${money(firstPayment)}\nSisa hutang: ${money(debt.remaining)}")
                                         .setItems(choices) { _, which ->
                                             when (which) {
-                                                0 -> sendReceipt(data)
+                                                0 -> sendReceipt(creditData)
                                                 1 -> printDebtReceipt(debt, DebtReceiptKind.DEBT)
-                                                2 -> { sendReceipt(data); printDebtReceipt(debt, DebtReceiptKind.DEBT) }
+                                                2 -> { sendReceipt(creditData); printDebtReceipt(debt, DebtReceiptKind.DEBT) }
                                             }
                                         }.show()
                                 }.onFailure { error ->
@@ -8774,7 +8775,8 @@ class MainActivity : AppCompatActivity() {
             pointsValue = sale.pointsValue,
             pointsEarned = sale.pointsEarned,
             pointsBalance = if (sale.customerId > 0L && loyalty.pointsEnabled) pointBalanceOf(sale.customerId) else -1,
-            method = sale.method
+            method = sale.method,
+            creditPaid = sale.share?.takeIf { !it.installment }?.cashIn
         )
     }
 

@@ -40,7 +40,9 @@ data class ReceiptData(
     val pointsEarned: Int = 0,
     val pointsBalance: Int = -1,
     /** Cara bayar (lihat [PayMethod]); Transfer/QRIS dicetak sebagai baris "Bayar". */
-    val method: String = PayMethod.CASH
+    val method: String = PayMethod.CASH,
+    /** Transaksi cicilan: uang yang dibayar saat belanja (DP, boleh 0). Null = bukan cicilan. */
+    val creditPaid: Long? = null
 ) {
     val subtotal: Long get() = items.sumOf { it.subtotal }
     val total: Long get() = (subtotal - discount - pointsValue).coerceAtLeast(0L)
@@ -96,7 +98,14 @@ object ReceiptFormatter {
         }
         twoCol("TOTAL", "Rp ${rupiah(data.total)}", cols)
             .forEach { lines += PrintLine(it, bold = true, size = TextSize.TALL) }
-        if (!PayMethod.isCash(data.method)) {
+        val creditPaid = data.creditPaid
+        if (creditPaid != null) {
+            // Cicilan: tampilkan DP dan sisa hutang, jangan tulis Lunas.
+            val remaining = (data.total - creditPaid).coerceAtLeast(0L)
+            twoCol("Bayar (DP)", rupiah(creditPaid), cols).forEach { lines += PrintLine(it) }
+            twoCol("Sisa hutang", rupiah(remaining), cols).forEach { lines += PrintLine(it, bold = true) }
+            twoCol("Status", if (remaining == 0L) "Lunas" else "Belum lunas", cols).forEach { lines += PrintLine(it, bold = true) }
+        } else if (!PayMethod.isCash(data.method)) {
             twoCol("Bayar", PayMethod.label(data.method), cols).forEach { lines += PrintLine(it) }
         } else data.paid?.let { paid ->
             twoCol("Bayar", rupiah(paid), cols).forEach { lines += PrintLine(it) }
