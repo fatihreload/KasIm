@@ -700,7 +700,7 @@
                 android:id="@+id/txtLogoInfo"
                 style="@style/HintText"
                 android:layout_marginStart="32dp"
-                android:text="Belum ada logo. Buat di menu Cetak Gambar." />
+                android:text="Belum ada logo. Buat di Lainnya > Dokumen &amp; Cetak > Cetak Gambar." />
 
             <com.google.android.material.checkbox.MaterialCheckBox
                 android:id="@+id/checkPrintQr"

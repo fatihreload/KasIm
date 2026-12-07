@@ -113,6 +113,7 @@
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <TextView
+            android:id="@+id/txtSellUnitHeading"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -121,6 +122,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/txtSellUnitHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Harga dan modal di atas untuk renceng. Centang Pack / Dus bila produk ini juga dijual grosir; saat transaksi kasir tinggal memilih Renceng, Pack, atau Dus."

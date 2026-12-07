@@ -504,11 +504,11 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/tileImage"
+                android:id="@+id/tileStoreType"
                 style="@style/HomeTileCompact">
                 <LinearLayout style="@style/HomeTileBody">
-                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/tile_image" />
-                    <TextView style="@style/HomeTileCompactLabel" android:text="Cetak Gambar" />
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/more3d_store_mode" />
+                    <TextView android:id="@+id/txtStoreTypeValue" style="@style/HomeTileCompactLabel" android:text="Toko Grosir" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView

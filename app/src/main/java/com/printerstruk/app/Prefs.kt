@@ -34,6 +34,11 @@ class Prefs(context: Context) {
         get() = sp.getString("cash_prompt_skip_date", "") ?: ""
         set(value) = sp.edit().putString("cash_prompt_skip_date", value).apply()
 
+    /** Jenis toko: "eceran" atau "grosir" (default grosir). */
+    var storeType: String
+        get() = sp.getString("store_type", "grosir") ?: "grosir"
+        set(value) = sp.edit().putString("store_type", value).apply()
+
     var storeName: String
         get() = sp.getString("store_name", "") ?: ""
         set(value) = sp.edit().putString("store_name", value).apply()

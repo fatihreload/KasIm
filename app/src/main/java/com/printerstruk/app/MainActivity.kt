@@ -169,6 +169,7 @@ import com.printerstruk.app.security.SecuritySettingsStore
 import com.printerstruk.app.security.PinCheck
 import com.printerstruk.app.security.PrefsKeyValueStore
 import com.printerstruk.app.store.StoreLogoStore
+import com.printerstruk.app.store.StoreType
 import com.printerstruk.app.telegram.TelegramApi
 import com.printerstruk.app.telegram.TelegramFormat
 import com.printerstruk.app.telegram.TelegramMode
@@ -514,6 +515,7 @@ class MainActivity : AppCompatActivity() {
         playThemeSwitchFade()
         ensureDebtReminderNotifications()
         prefs = Prefs(this)
+        StoreType.current = prefs.storeType
         productStore = ProductStore(this)
         products = productStore.all()
         customerStore = CustomerStore(this)
@@ -875,6 +877,63 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // ---------- Jenis toko: Eceran / Grosir ----------
+
+    /** Memperbarui label tile "Jenis Toko" di Beranda dengan jenis toko yang aktif. */
+    private fun updateStoreTypeTile() {
+        binding.sectionHome.txtStoreTypeValue.text = "Toko ${StoreType.displayName}"
+        // Hint harga di form nota manual mengikuti jenis toko (Satuan / Renceng).
+        (binding.sectionReceipt.inputItemPrice.parent.parent as? com.google.android.material.textfield.TextInputLayout)
+            ?.hint = "Harga ${StoreType.baseWord} (Rp)"
+    }
+
+    /** Dialog memilih jenis toko. Eceran: hanya satuan. Grosir: renceng, pack, dus. */
+    private fun showStoreTypeDialog() {
+        val names = arrayOf(
+            "Eceran  •  produk dijual per satuan",
+            "Grosir  •  produk dijual per renceng, pack, dan dus"
+        )
+        var selected = if (StoreType.isGrosir) 1 else 0
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Jenis toko")
+            .setSingleChoiceItems(names, selected) { _, which -> selected = which }
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan") { _, _ ->
+                val newType = if (selected == 1) StoreType.GROSIR else StoreType.ECERAN
+                if (newType != StoreType.current) {
+                    prefs.storeType = newType
+                    StoreType.current = newType
+                    updateStoreTypeTile()
+                    refreshAfterStoreTypeChange()
+                }
+                toast("Jenis toko: ${StoreType.displayName}")
+            }
+            .showWithTopClose()
+    }
+
+    /** Dipanggil setelah jenis toko berubah; membuat ulang tampilan yang memuat satuan/pack/dus. */
+    private fun refreshAfterStoreTypeChange() {
+        renderItems()
+        renderProducts()
+        renderProductGrid()
+        updateTotals()
+    }
+
+    /** Menyesuaikan kata renceng/satuan pada seluruh teks & hint di sebuah tampilan (mis. dialog produk). */
+    private fun localizeUnitWords(v: View) {
+        when (v) {
+            is com.google.android.material.textfield.TextInputLayout -> {
+                v.hint?.toString()?.let { v.hint = StoreType.localize(it) }
+            }
+            is EditText -> {}
+            is TextView -> {
+                v.text?.toString()?.let { if (it.contains("enceng")) v.text = StoreType.localize(it) }
+                v.hint?.toString()?.let { if (it.contains("enceng")) v.hint = StoreType.localize(it) }
+            }
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) localizeUnitWords(v.getChildAt(i))
+    }
+
     private fun showStoreNameDialog() {
         val input = EditText(this).apply {
             setText(prefs.storeName)
@@ -1163,7 +1222,8 @@ class MainActivity : AppCompatActivity() {
         h.tileCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
         h.tileHistory.setOnClickListener { openPage(Page.HISTORY) }
         h.tileText.setOnClickListener { openPage(Page.TEXT) }
-        h.tileImage.setOnClickListener { openPage(Page.IMAGE) }
+        h.tileStoreType.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah jenis toko.", "store_profile") { showStoreTypeDialog() } }
+        updateStoreTypeTile()
         h.tileCode.setOnClickListener { openPage(Page.CODE) }
         h.tileReport.setOnClickListener { openPage(Page.REPORT) }
         h.tileDebts.setOnClickListener { openPage(Page.DEBTS) }
@@ -1179,6 +1239,7 @@ class MainActivity : AppCompatActivity() {
         m.rowMoreStoreName.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.", "store_profile") { showStoreNameDialog() } }
         m.rowMoreStoreLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.", "store_profile") { showStoreLogoOptions() } }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
+        m.rowMoreImage.setOnClickListener { openPage(Page.IMAGE) }
         m.rowMoreChrome.setOnClickListener { openPage(Page.CHROME) }
         m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
         m.rowMorePin.setOnClickListener { manageOwnerPin() }
@@ -1248,7 +1309,7 @@ class MainActivity : AppCompatActivity() {
         val tiles = listOf(
             h.tileReceipt, h.tileProducts, h.tileCustomers, h.tileDebts,
             h.tilePurchaseScan, h.tileArchive, h.tileBackup, h.tileReport,
-            h.tileHistory, h.tileText, h.tileImage, h.tileCode
+            h.tileHistory, h.tileText, h.tileStoreType, h.tileCode
         )
         tiles.forEachIndexed { index, tile ->
             val color = palette[index % palette.size]
@@ -5727,7 +5788,7 @@ class MainActivity : AppCompatActivity() {
             val row = ItemReceiptRowBinding.inflate(layoutInflater, r.itemsContainer, false)
             row.txtItemName.text = item.name
             val stockProduct = productOf(item)
-            row.imgItemIcon.setImageResource(unitCubeRes(stockProduct?.unitLabelOf(item.unitQty) ?: SellUnit.RENCENG))
+            row.imgItemIcon.setImageResource(unitCubeRes(stockProduct?.unitLabelOf(item.unitQty) ?: SellUnit.BASE))
             val stockNote = if (stockProduct != null && stockProduct.trackStock && item.qty > availableStock(stockProduct)) {
                 " • ⚠ stok ${availableStock(stockProduct).coerceAtLeast(0)}"
             } else {
@@ -6108,7 +6169,7 @@ class MainActivity : AppCompatActivity() {
                         val sale = p.priceForUnit(unit.unitQty, unit.price)
                         "${unit.label} Rp. ${ReceiptFormatter.rupiah(sale)}"
                     }
-                    stock.text = if (p.trackStock) "Stok: $remaining renceng" else "Stok tidak dibatasi"
+                    stock.text = if (p.trackStock) "Stok: $remaining ${StoreType.baseWord}" else "Stok tidak dibatasi"
                     stock.visibility = View.VISIBLE
                     cart.text = if (inCart > 0) "Di keranjang: ${cartSummaryOf(p)}" else ""
                     cart.visibility = if (inCart > 0) View.VISIBLE else View.GONE
@@ -6129,7 +6190,7 @@ class MainActivity : AppCompatActivity() {
             pkb.txtPickerEmpty.isVisible = shown.isEmpty()
             val count = CartOps.totalQty(items)
             pkb.txtPickerInfo.text = if (count == 0) {
-                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah  •  Produk grosir: pilih Renceng/Pack/Dus"
+                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah" + if (StoreType.isGrosir) "  •  Produk grosir: pilih Renceng/Pack/Dus" else ""
             } else {
                 "Keranjang: $count barang  •  Total Rp ${ReceiptFormatter.rupiah(items.sumOf { it.subtotal })}"
             }
@@ -6623,6 +6684,13 @@ class MainActivity : AppCompatActivity() {
         onSaved: ((Product) -> Unit)? = null
     ) {
         val pdb = DialogProductBinding.inflate(layoutInflater)
+        // Sesuaikan kata renceng/satuan dan tampilan Pack/Dus dengan jenis toko (eceran / grosir).
+        localizeUnitWords(pdb.root)
+        val grosirStore = StoreType.isGrosir
+        pdb.txtSellUnitHeading.isVisible = grosirStore
+        pdb.txtSellUnitHint.isVisible = grosirStore
+        pdb.checkSellPack.isVisible = grosirStore
+        pdb.checkSellDus.isVisible = grosirStore
         // Sumber isian awal: produk yang diubah, atau produk yang diduplikat.
         val src = existing ?: duplicateFrom
         formatRupiahInput(pdb.inputProductPrice)
@@ -6636,7 +6704,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, Typeface.BOLD)
         })
         discountBlock.addView(TextView(this).apply {
-            text = "Diskon hanya berlaku saat pelanggan membeli dalam bentuk dus. Harga renceng dan pack tetap normal. Isi 0 untuk menonaktifkan."
+            text = "Diskon hanya berlaku saat pelanggan membeli dalam bentuk dus. Harga ${StoreType.baseWord} dan pack tetap normal. Isi 0 untuk menonaktifkan."
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
         })
@@ -6658,6 +6726,7 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(-2, dp(48)))
         })
         val formColumn = (pdb.root as? android.widget.ScrollView)?.getChildAt(0) as? LinearLayout
+        discountBlock.isVisible = grosirStore
         formColumn?.addView(discountBlock)
         if (duplicateFrom != null && existing == null) {
             formColumn?.addView(TextView(this).apply {
@@ -6690,8 +6759,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         fun updateUnitBlocks() {
-            pdb.blockPack.isVisible = pdb.checkSellPack.isChecked
-            pdb.blockDus.isVisible = pdb.checkSellDus.isChecked
+            pdb.blockPack.isVisible = grosirStore && pdb.checkSellPack.isChecked
+            pdb.blockDus.isVisible = grosirStore && pdb.checkSellDus.isChecked
         }
         pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
         pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
@@ -6702,8 +6771,8 @@ class MainActivity : AppCompatActivity() {
             val cost = parseNumber(pdb.inputProductCost.text?.toString())
             pdb.txtProductProfit.text = when {
                 price == null || cost == null || cost == 0L -> profitHint
-                price >= cost -> "Untung per renceng: Rp ${ReceiptFormatter.rupiah(price - cost)}"
-                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per renceng)"
+                price >= cost -> "Untung per ${StoreType.baseWord}: Rp ${ReceiptFormatter.rupiah(price - cost)}"
+                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per ${StoreType.baseWord})"
             }
         }
         pdb.inputProductPrice.doAfterTextChanged { updateProfit() }
@@ -6829,7 +6898,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 if (packOn && packQty < 2) {
-                    pdb.inputPackQty.error = "Isi minimal 2 renceng"
+                    pdb.inputPackQty.error = "Isi minimal 2 ${StoreType.baseWord}"
                     pdb.inputPackQty.requestFocus()
                     return@setOnClickListener
                 }
@@ -6839,7 +6908,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 if (dusOn && dusQty < 2) {
-                    pdb.inputDusQty.error = "Isi minimal 2 renceng"
+                    pdb.inputDusQty.error = "Isi minimal 2 ${StoreType.baseWord}"
                     pdb.inputDusQty.requestFocus()
                     return@setOnClickListener
                 }
@@ -6965,7 +7034,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Stok tidak cukup")
             .setMessage(
-                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)} renceng, sedangkan belanja menjadi $cartWanted renceng.\n\n" +
+                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)} ${StoreType.baseWord}, sedangkan belanja menjadi $cartWanted ${StoreType.baseWord}.\n\n" +
                     "Tetap tambahkan? (stok di Produk bisa disetel ulang kapan saja)"
             )
             .setPositiveButton("Tetap tambahkan") { _, _ -> proceed() }
@@ -6993,11 +7062,11 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val isiInfo = listOfNotNull(
-            if (p.hasPack) "1 pack = ${p.packQty}" else null,
-            if (p.hasDus) "1 dus = ${p.dusQty}" else null
+            if (StoreType.isGrosir && p.hasPack) "1 pack = ${p.packQty}" else null,
+            if (StoreType.isGrosir && p.hasDus) "1 dus = ${p.dusQty}" else null
         ).joinToString(", ")
-        val restockMessage = "Stok sekarang: ${p.stock} renceng. Isi jumlah yang baru masuk dalam renceng" +
-            (if (isiInfo.isNotEmpty()) " ($isiInfo renceng)." else ".")
+        val restockMessage = "Stok sekarang: ${p.stock} ${StoreType.baseWord}. Isi jumlah yang baru masuk dalam ${StoreType.baseWord}" +
+            (if (isiInfo.isNotEmpty()) " ($isiInfo ${StoreType.baseWord})." else ".")
         askNumber("Tambah stok ${p.name}", 1, restockMessage) { qty ->
             if (qty <= 0) return@askNumber
             try {
@@ -8210,7 +8279,7 @@ class MainActivity : AppCompatActivity() {
         val r = binding.sectionReceipt
         val current = logo
         r.txtLogoInfo.text = if (current == null) {
-            "Belum ada logo. Buat di menu Cetak Gambar."
+            "Belum ada logo. Buat di Lainnya > Dokumen & Cetak > Cetak Gambar."
         } else {
             "Logo tersimpan (${current.width} x ${current.height} titik)."
         }

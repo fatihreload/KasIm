@@ -1,5 +1,7 @@
 package com.printerstruk.app.product
 
+import com.printerstruk.app.store.StoreType
+
 import com.printerstruk.app.sales.Sale
 import kotlin.math.ceil
 
@@ -67,11 +69,12 @@ object RestockAdvisor {
     fun qtyLabel(s: RestockSuggestion): String {
         val p = s.product
         val extra = when {
+            !StoreType.isGrosir -> ""
             p.dusQty >= 2 && s.qty >= p.dusQty -> " (± ${ceil(s.qty / p.dusQty.toDouble()).toInt()} dus)"
             p.packQty >= 2 && s.qty >= p.packQty -> " (± ${ceil(s.qty / p.packQty.toDouble()).toInt()} pack)"
             else -> ""
         }
-        return "${s.qty} renceng$extra"
+        return "${s.qty} ${StoreType.baseWord}$extra"
     }
 
     fun daysLabel(s: RestockSuggestion): String = when {

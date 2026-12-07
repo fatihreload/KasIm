@@ -1,5 +1,7 @@
 package com.printerstruk.app.product
 
+import com.printerstruk.app.store.StoreType
+
 /**
  * Satu produk toko.
  * [price] = harga jual, [cost] = modal / harga beli (0 = belum diisi). [barcode] boleh kosong.
@@ -40,16 +42,17 @@ data class Product(
     val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
     val hasMultiUnit: Boolean get() = hasPack || hasDus
 
-    /** Pilihan jual: Renceng selalu ada, Pack dan Dus bila diisi. */
+    /** Pilihan jual: satuan dasar selalu ada; Pack dan Dus hanya untuk toko grosir bila diisi. */
     fun sellUnits(): List<SellUnit> = buildList {
-        add(SellUnit(SellUnit.RENCENG, 1, price, cost))
-        if (hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
-        if (hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
+        add(SellUnit(SellUnit.BASE, 1, price, cost))
+        // Toko eceran hanya menampilkan satuan; Pack dan Dus khusus toko grosir.
+        if (StoreType.isGrosir && hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
+        if (StoreType.isGrosir && hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
     }
 
     /** Nama jual untuk baris belanja yang isinya [unitQty] renceng. */
     fun unitLabelOf(unitQty: Int): String = when {
-        unitQty <= 1 -> SellUnit.RENCENG
+        unitQty <= 1 -> SellUnit.BASE
         hasPack && unitQty == packQty -> SellUnit.PACK
         hasDus && unitQty == dusQty -> SellUnit.DUS
         else -> "isi $unitQty"
@@ -242,7 +245,8 @@ data class SellUnit(val label: String, val unitQty: Int, val price: Long, val co
     fun cartName(p: Product): String = if (unitQty <= 1) p.name else "${p.name} ($label)"
 
     companion object {
-        const val RENCENG = "Renceng"
+        /** Satuan dasar: "Satuan" di toko eceran, "Renceng" di toko grosir. */
+        val BASE: String get() = StoreType.baseLabel
         const val PACK = "Pack"
         const val DUS = "Dus"
     }
