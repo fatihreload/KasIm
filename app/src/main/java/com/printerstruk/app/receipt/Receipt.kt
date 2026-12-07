@@ -16,9 +16,18 @@ data class ReceiptItem(
     val cost: Long = 0L,
     val productId: Long = 0L,
     /** Jumlah renceng dalam 1 baris ini: 1 = renceng, isi pack/dus untuk jual grosir. Stok berkurang qty x unitQty. */
-    val unitQty: Int = 1
+    val unitQty: Int = 1,
+    /** Aturan banding saat transaksi: tiap kelipatan [bundleQty] renceng/satuan harganya [bundlePrice] (0 = tidak ada). */
+    val bundleQty: Int = 0,
+    val bundlePrice: Long = 0L
 ) {
-    val subtotal: Long get() = qty * price
+    /** Potongan banding: tiap kelipatan [bundleQty] dihitung [bundlePrice], sisanya harga biasa. Hanya untuk satuan dasar. */
+    val bundleDiscount: Long
+        get() = if (unitQty <= 1 && bundleQty >= 2 && bundlePrice > 0L && bundlePrice < bundleQty * price) {
+            (qty / bundleQty).toLong() * (bundleQty * price - bundlePrice)
+        } else 0L
+
+    val subtotal: Long get() = qty * price - bundleDiscount
 }
 
 data class ReceiptData(
@@ -81,8 +90,13 @@ object ReceiptFormatter {
 
         for (item in data.items) {
             wrap(item.name, cols).forEach { lines += PrintLine(it) }
-            twoCol("  ${item.qty} x ${rupiah(item.price)}", rupiah(item.subtotal), cols)
+            val bundle = item.bundleDiscount
+            twoCol("  ${item.qty} x ${rupiah(item.price)}", rupiah(item.qty * item.price), cols)
                 .forEach { lines += PrintLine(it) }
+            if (bundle > 0L) {
+                twoCol("  Banding ${item.bundleQty} = ${rupiah(item.bundlePrice)}", "-${rupiah(bundle)}", cols)
+                    .forEach { lines += PrintLine(it) }
+            }
         }
         lines += sep
 

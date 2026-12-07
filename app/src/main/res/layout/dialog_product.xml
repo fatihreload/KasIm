@@ -276,6 +276,56 @@
                 android:textAppearance="?attr/textAppearanceBodySmall" />
         </LinearLayout>
 
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/checkBanding"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Aktifkan banding (harga paket per kelipatan)" />
+
+        <LinearLayout
+            android:id="@+id/blockBanding"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/FieldLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Setiap kelipatan (jumlah renceng)">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/inputBandingQty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    android:maxLength="5" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/FieldLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Harga banding (Rp)">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/inputBandingPrice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Contoh: harga 3.500, isi kelipatan 3, harga banding 10.000. Beli 3 renceng jadi Rp 10.000 (bukan 10.500), beli 6 jadi Rp 20.000, beli 4 jadi Rp 10.000 + Rp 3.500. Berlaku untuk kelipatan 3, 6, 9, 12 dan seterusnya."
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+        </LinearLayout>
+
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductBarcode"
             style="@style/FieldLayout"

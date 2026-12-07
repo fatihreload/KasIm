@@ -3727,6 +3727,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Harga transaksi saat ini: subtotal, diskon, poin yang dipakai, total bayar, dan poin yang akan didapat. */
     private fun currentPricing(): Pricing {
+        applyBanding()
         val cu = currentCustomer
         val discount = if (loyalty.discountEnabled) appliedDiscount else null
         val balance = if (cu != null && loyalty.pointsEnabled) pointBalanceOf(cu.id, currentSale?.id ?: 0L) else 0
@@ -5843,6 +5844,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderItems() {
+        applyBanding()
         val r = binding.sectionReceipt
         r.itemsContainer.removeAllViews()
         items.forEachIndexed { index, item ->
@@ -5855,7 +5857,8 @@ class MainActivity : AppCompatActivity() {
             } else {
                 ""
             }
-            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / pcs$stockNote"
+            val bandingNote = if (item.bundleDiscount > 0L) " • banding ${item.bundleQty} = Rp ${ReceiptFormatter.rupiah(item.bundlePrice)}" else ""
+            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / pcs$bandingNote$stockNote"
             row.txtItemSubtotal.text = "Rp ${ReceiptFormatter.rupiah(item.subtotal)}"
             row.txtItemQty.text = item.qty.toString()
             row.btnItemMinus.setOnClickListener {
@@ -6046,6 +6049,21 @@ class MainActivity : AppCompatActivity() {
         )
         updateQuickCash(remaining)
         updateCartBar(count, total)
+    }
+
+    /**
+     * Menerapkan aturan banding produk ke baris keranjang satuan dasar: tiap kelipatan
+     * jumlah banding (mis. 3, 6, 9) harganya menjadi harga banding, sisanya harga biasa.
+     */
+    private fun applyBanding() {
+        for (i in items.indices) {
+            val item = items[i]
+            val product = if (item.productId > 0L && item.unitQty <= 1) products.firstOrNull { it.id == item.productId } else null
+            val rule = product?.takeIf { it.hasBanding }
+            val bq = rule?.bandingQty ?: 0
+            val bp = rule?.bandingPrice ?: 0L
+            if (item.bundleQty != bq || item.bundlePrice != bp) items[i] = item.copy(bundleQty = bq, bundlePrice = bp)
+        }
     }
 
     /** Mengatur jumlah barang di keranjang (0 = dihapus). Barang baru ditambahkan bila belum ada. */
@@ -6648,6 +6666,15 @@ class MainActivity : AppCompatActivity() {
             }
             c.cardUnitsContainer.addView(u.root)
         }
+        if (p.hasBanding) {
+            c.cardUnitsContainer.addView(TextView(this).apply {
+                text = "Banding ${p.bandingQty} = Rp. ${ReceiptFormatter.rupiah(p.bandingPrice)}"
+                textSize = 11f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.status_ok))
+                setPadding(0, dp(2), 0, dp(2))
+            })
+        }
 
         // Barcode
         c.txtCardBarcode.text = if (p.barcode.isEmpty()) "Tanpa Barcode" else p.barcode
@@ -6824,6 +6851,15 @@ class MainActivity : AppCompatActivity() {
                 if (src.dusCost > 0L) pdb.inputDusCost.setText(src.dusCost.toString())
             }
         }
+        // Banding: harga paket untuk tiap kelipatan jumlah (mis. 3 = Rp 10.000).
+        formatRupiahInput(pdb.inputBandingPrice)
+        if (src != null && src.hasBanding) {
+            pdb.checkBanding.isChecked = true
+            pdb.inputBandingQty.setText(src.bandingQty.toString())
+            pdb.inputBandingPrice.setText(src.bandingPrice.toString())
+        }
+        pdb.checkBanding.setOnCheckedChangeListener { _, checked -> pdb.blockBanding.isVisible = checked }
+        pdb.blockBanding.isVisible = pdb.checkBanding.isChecked
         fun updateUnitBlocks() {
             pdb.blockPack.isVisible = grosirStore && pdb.checkSellPack.isChecked
             pdb.blockDus.isVisible = grosirStore && pdb.checkSellDus.isChecked
@@ -6958,6 +6994,24 @@ class MainActivity : AppCompatActivity() {
                 val dusQty = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
                 val dusPrice = parseNumber(pdb.inputDusPrice.text?.toString()) ?: 0L
                 val dusCost = parseNumber(pdb.inputDusCost.text?.toString()) ?: 0L
+                val bandingOn = pdb.checkBanding.isChecked
+                val bandingQty = (parseNumber(pdb.inputBandingQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
+                val bandingPrice = parseNumber(pdb.inputBandingPrice.text?.toString()) ?: 0L
+                if (bandingOn && bandingQty < 2) {
+                    pdb.inputBandingQty.error = "Isi minimal 2"
+                    pdb.inputBandingQty.requestFocus()
+                    return@setOnClickListener
+                }
+                if (bandingOn && bandingPrice <= 0L) {
+                    pdb.inputBandingPrice.error = "Isi harga banding"
+                    pdb.inputBandingPrice.requestFocus()
+                    return@setOnClickListener
+                }
+                if (bandingOn && bandingPrice >= bandingQty * price) {
+                    pdb.inputBandingPrice.error = "Harga banding harus lebih murah dari Rp ${ReceiptFormatter.rupiah(bandingQty * price)} (harga biasa)"
+                    pdb.inputBandingPrice.requestFocus()
+                    return@setOnClickListener
+                }
                 if (discountPercent > 0 && !dusOn) {
                     discountPercentInput.error = "Aktifkan harga dus terlebih dahulu untuk memberi diskon dus"
                     discountPercentInput.requestFocus()
@@ -7000,7 +7054,7 @@ class MainActivity : AppCompatActivity() {
                             existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue,
                             if (packOn) packQty else 0, if (packOn) packPrice else 0L, if (packOn) packCost else 0L,
                             if (dusOn) dusQty else 0, if (dusOn) dusPrice else 0L, if (dusOn) dusCost else 0L,
-                            0, 0L, discountPercent
+                            if (bandingOn) bandingQty else 0, if (bandingOn) bandingPrice else 0L, discountPercent
                         )
                     )
                 } catch (e: Exception) {
@@ -9078,7 +9132,8 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, dp(12), 0, 0)
             })
             list.addView(TextView(this).apply {
-                text = "${item.qty} x Rp ${ReceiptFormatter.rupiah(item.price)} = Rp ${ReceiptFormatter.rupiah(item.subtotal)}"
+                text = "${item.qty} x Rp ${ReceiptFormatter.rupiah(item.price)} = Rp ${ReceiptFormatter.rupiah(item.subtotal)}" +
+                    if (item.bundleDiscount > 0L) "  (banding ${item.bundleQty} = Rp ${ReceiptFormatter.rupiah(item.bundlePrice)})" else ""
                 textSize = 12f; setTextColor(hintColor)
             })
             list.addView(input)

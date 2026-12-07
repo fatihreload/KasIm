@@ -26,9 +26,9 @@ data class Product(
     val dusQty: Int = 0,
     val dusPrice: Long = 0L,
     val dusCost: Long = 0L,
-    /** Harga bertingkat per jumlah renceng (0 = tidak aktif). */
-    val wholesaleMinQty: Int = 0,
-    val wholesalePrice: Long = 0L,
+    /** Banding: setiap kelipatan [bandingQty] satuan dasar harganya menjadi [bandingPrice] (0 = tidak aktif). */
+    val bandingQty: Int = 0,
+    val bandingPrice: Long = 0L,
     /** Persentase diskon khusus harga dus (0 = tidak ada diskon); harga renceng/pack tidak terpengaruh. */
     val discountPercent: Int = 0
 ) {
@@ -41,6 +41,9 @@ data class Product(
     val hasPack: Boolean get() = packQty >= 2 && packPrice > 0L
     val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
     val hasMultiUnit: Boolean get() = hasPack || hasDus
+
+    /** Banding aktif bila isi minimal 2 dan harganya memang lebih murah dari harga biasa. */
+    val hasBanding: Boolean get() = bandingQty >= 2 && bandingPrice > 0L && bandingPrice < bandingQty * price
 
     /** Pilihan jual: satuan dasar selalu ada; Pack dan Dus hanya untuk toko grosir bila diisi. */
     fun sellUnits(): List<SellUnit> = buildList {
@@ -85,8 +88,8 @@ object ProductCodec {
             append(if (ExpiryOps.parse(p.expiry) != null) p.expiry else "").append('\t')
             append(p.packQty).append('\t').append(p.packPrice).append('\t').append(p.packCost).append('\t')
             append(p.dusQty).append('\t').append(p.dusPrice).append('\t').append(p.dusCost).append('\t')
-            // Kolom lama harga bertingkat dipertahankan kosong agar file lama tetap kompatibel.
-            append("0\t0\t")
+            // Kolom 14 dan 15 (dulu harga bertingkat yang tidak terpakai) kini dipakai untuk banding.
+            append(p.bandingQty.coerceAtLeast(0)).append('\t').append(p.bandingPrice.coerceAtLeast(0L)).append('\t')
             append(p.discountPercent.coerceIn(0, 100)).append('\n')
         }
     }
@@ -110,9 +113,11 @@ object ProductCodec {
             var dusQty = num(11).coerceAtMost(99_999L).toInt(); var dusPrice = num(12); var dusCost = num(13)
             if (packQty < 2 || packPrice <= 0L) { packQty = 0; packPrice = 0L; packCost = 0L }
             if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
+            var bandingQty = num(14).coerceAtMost(99_999L).toInt(); var bandingPrice = num(15)
+            if (bandingQty < 2 || bandingPrice <= 0L) { bandingQty = 0; bandingPrice = 0L }
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
-                0, 0L, num(16).coerceIn(0L, 100L).toInt())
+                bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt())
         }
         .toList()
 
