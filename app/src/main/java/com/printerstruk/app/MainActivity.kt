@@ -1168,7 +1168,7 @@ class MainActivity : AppCompatActivity() {
         h.tileCustomers.setOnClickListener { openPage(Page.CUSTOMERS) }
         h.tileHistory.setOnClickListener { openPage(Page.HISTORY) }
         h.tileText.setOnClickListener { openPage(Page.TEXT) }
-        h.tileImage.setOnClickListener { openPage(Page.IMAGE) }
+        h.tileStoreMode.setOnClickListener { showStoreModeDialog() }
         h.tileCode.setOnClickListener { openPage(Page.CODE) }
         h.tileReport.setOnClickListener { openPage(Page.REPORT) }
         h.tileDebts.setOnClickListener { openPage(Page.DEBTS) }
@@ -1184,6 +1184,7 @@ class MainActivity : AppCompatActivity() {
         m.rowMoreStoreName.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.", "store_profile") { showStoreNameDialog() } }
         m.rowMoreStoreLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.", "store_profile") { showStoreLogoOptions() } }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
+        m.rowMoreImage.setOnClickListener { openPage(Page.IMAGE) }
         m.rowMoreChrome.setOnClickListener { openPage(Page.CHROME) }
         m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
         m.rowMorePin.setOnClickListener { manageOwnerPin() }
@@ -1253,7 +1254,7 @@ class MainActivity : AppCompatActivity() {
         val tiles = listOf(
             h.tileReceipt, h.tileProducts, h.tileCustomers, h.tileDebts,
             h.tilePurchaseScan, h.tileArchive, h.tileBackup, h.tileReport,
-            h.tileHistory, h.tileText, h.tileImage, h.tileCode
+            h.tileHistory, h.tileText, h.tileStoreMode, h.tileCode
         )
         tiles.forEachIndexed { index, tile ->
             val color = palette[index % palette.size]
@@ -1401,7 +1402,7 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
-            managementRow(column, "Jenis toko (ECERAN / GROSIR)", "Pilih ECERAN atau GROSIR; hanya yang dipilih yang ditampilkan", "🏬") { showStoreModeDialog() }
+            managementRow(column, "Jenis Toko", "Pilih ECERAN atau GROSIR; hanya yang dipilih yang ditampilkan", "🏬") { showStoreModeDialog() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
@@ -1498,6 +1499,9 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { action() }
         }
         val iconRes = when {
+            title.contains("jenis toko", ignoreCase = true) -> R.drawable.more3d_store_mode
+            title.contains("hutang supplier", ignoreCase = true) -> R.drawable.more3d_supplier_debt
+            title.contains("catatan aktivitas", ignoreCase = true) -> R.drawable.more3d_activity_log
             title.contains("cek stok", ignoreCase = true) -> R.drawable.btn3d_check
             title.contains("stok menipis", ignoreCase = true) -> R.drawable.more3d_stock_alert
             title.contains("pengeluaran", ignoreCase = true) -> R.drawable.more3d_expense

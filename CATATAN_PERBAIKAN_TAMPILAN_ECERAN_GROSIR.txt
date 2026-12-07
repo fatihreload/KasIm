@@ -54,3 +54,13 @@ PERBAIKAN STOK
   saat dibuka, sehingga stok baru terlihat setelah aplikasi ditutup dan dibuka lagi.
   Sekarang setiap halaman Produk dibuka, data produk diambil ulang; grid produk di kasir juga disegarkan
   setelah transaksi tersimpan.
+
+PERUBAHAN POSISI MENU & IKON
+- Menu "Cetak Gambar" dipindah dari Beranda ke Lainnya > Dokumen & Cetak
+  (di antara Upload Dokumen dan Cetak dari Chrome).
+- Posisi lama di Beranda diganti tile "Jenis Toko" (membuka pilihan ECERAN / GROSIR).
+- Judul baris di Manajemen Toko cukup "Jenis Toko".
+- Ikon 3D baru (sebelumnya ketiganya memakai ikon dokumen yang sama):
+  Jenis Toko -> more3d_store_mode.png (keranjang + tumpukan dus + panah tukar)
+  Hutang supplier -> more3d_supplier_debt.png (truk pengiriman + lencana Rp)
+  Catatan aktivitas -> more3d_activity_log.png (buku catatan + kaca pembesar)
