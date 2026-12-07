@@ -5849,7 +5849,7 @@ class MainActivity : AppCompatActivity() {
             val row = ItemReceiptRowBinding.inflate(layoutInflater, r.itemsContainer, false)
             row.txtItemName.text = item.name
             val stockProduct = productOf(item)
-            row.imgItemIcon.setImageResource(unitCubeRes(stockProduct?.unitLabelOf(item.unitQty) ?: SellUnit.BASE))
+            row.imgItemIcon.setImageResource(unitTextRes(stockProduct?.unitLabelOf(item.unitQty) ?: SellUnit.BASE))
             val stockNote = if (stockProduct != null && stockProduct.trackStock && item.qty > availableStock(stockProduct)) {
                 " • ⚠ stok ${availableStock(stockProduct).coerceAtLeast(0)}"
             } else {
@@ -6096,10 +6096,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Ikon kubus 3D sesuai jual: Renceng biru, Pack hijau, Dus oranye. */
-    private fun unitCubeRes(label: String): Int = when (label) {
-        SellUnit.PACK -> R.drawable.cube3d_green
-        SellUnit.DUS -> R.drawable.cube3d_orange
-        else -> R.drawable.cube3d_blue
+    /** Gambar teks 3D sesuai satuan jual: RENCENG / SATUAN (biru), PACK (hijau), DUS (oranye). */
+    private fun unitTextRes(label: String): Int = when (label) {
+        SellUnit.PACK -> R.drawable.unit3d_pack
+        SellUnit.DUS -> R.drawable.unit3d_dus
+        else -> if (StoreType.isGrosir) R.drawable.unit3d_renceng else R.drawable.unit3d_satuan
     }
 
     /** Produk dengan pack/dus: tanya dulu dijual dalam renceng apa. Produk biasa langsung renceng. */
@@ -6120,22 +6121,29 @@ class MainActivity : AppCompatActivity() {
         val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
         val dialog = MaterialAlertDialogBuilder(this).setView(column).setNegativeButton("Batal", null).create()
         units.forEachIndexed { index, unit ->
-            column.addView(TextView(this).apply {
-                text = labels[index]
-                textSize = 16f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                val icon = ContextCompat.getDrawable(this@MainActivity, unitCubeRes(unit.label))?.mutate()
-                icon?.setBounds(0, 0, dp(36), dp(36))
-                setCompoundDrawablesRelative(icon, null, null, null)
-                compoundDrawablePadding = dp(14)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(20), dp(10), dp(20), dp(10))
                 setBackgroundResource(ripple.resourceId)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { dialog.dismiss(); onChosen(unit) }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            // Teks 3D (RENCENG / PACK / DUS) dalam kotak lebar tetap supaya rincian harga lurus.
+            row.addView(ImageView(this).apply {
+                setImageResource(unitTextRes(unit.label))
+                scaleType = ImageView.ScaleType.FIT_START
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(92), dp(30)))
+            row.addView(TextView(this).apply {
+                text = labels[index].removePrefix(unit.label).trimStart(' ', '•')
+                    .let { if (it.isBlank()) labels[index] else it.trim() }
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+            column.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         // Judul cukup nama produk.
         dialog.showWithTopClose(p.name)
@@ -6418,8 +6426,11 @@ class MainActivity : AppCompatActivity() {
                     setOnClickListener {
                         dialog.dismiss()
                         showProductDialog(null, duplicateFrom = p) { saved ->
-                            // Tampilkan produk baru di daftar karena daftar hanya muncul saat dicari.
-                            binding.sectionProducts.inputProductSearch.setText(saved.name)
+                            // Kosongkan pencarian (jangan diisi nama produk) dan tampilkan seluruh daftar,
+                            // supaya produk baru terlihat bersama produk lain.
+                            binding.sectionProducts.inputProductSearch.setText("")
+                            prefs.showProductList = true
+                            renderProducts()
                         }
                     }
                 })
@@ -6616,13 +6627,7 @@ class MainActivity : AppCompatActivity() {
         c.cardUnitsContainer.removeAllViews()
         p.sellUnits().forEach { unit ->
             val u = ItemProductUnitBinding.inflate(layoutInflater, c.cardUnitsContainer, false)
-            u.imgUnitIcon.setImageResource(
-                when (unit.label) {
-                    SellUnit.PACK -> R.drawable.cube3d_green
-                    SellUnit.DUS -> R.drawable.cube3d_orange
-                    else -> R.drawable.cube3d_blue
-                }
-            )
+            u.imgUnitIcon.setImageResource(unitTextRes(unit.label))
             val salePrice = p.priceForUnit(unit.unitQty, unit.price)
             u.txtUnitLabel.text = if (unit.unitQty > 1) "${unit.label} (isi ${unit.unitQty})" else unit.label
             u.txtUnitPrice.text = "Rp. ${ReceiptFormatter.rupiah(salePrice)}"
