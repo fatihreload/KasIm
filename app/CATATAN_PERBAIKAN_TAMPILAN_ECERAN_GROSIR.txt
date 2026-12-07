@@ -1,0 +1,6 @@
+
+IKON SATUAN BEDA BENTUK (BUKAN HANYA BEDA WARNA)
+- Ikon kubus diganti ikon teks 3D: PCS (biru), PACK (hijau), DUS (oranye).
+  File: res/drawable-nodpi/unit3d_pcs.png, unit3d_pack.png, unit3d_dus.png.
+- Dipakai di keranjang transaksi dan kartu produk.
+- Tulisan harga di keranjang kini mengikuti satuan: "/ pcs", "/ pack", atau "/ dus" (sebelumnya selalu "/ pcs").

@@ -16,11 +16,12 @@
 
     <ImageView
         android:id="@+id/imgItemIcon"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
-        android:layout_marginEnd="10dp"
+        android:layout_width="54dp"
+        android:layout_height="28dp"
+        android:layout_marginEnd="8dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/cube3d_blue" />
+        android:scaleType="fitCenter"
+        android:src="@drawable/unit3d_pcs" />
 
     <LinearLayout
         android:layout_width="0dp"

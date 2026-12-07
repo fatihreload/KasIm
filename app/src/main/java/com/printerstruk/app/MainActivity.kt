@@ -5780,7 +5780,12 @@ class MainActivity : AppCompatActivity() {
             } else {
                 ""
             }
-            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / pcs$stockNote"
+            val unitWord = when (stockProduct?.unitLabelOf(item.unitQty)) {
+                SellUnit.PACK -> "pack"
+                SellUnit.DUS -> "dus"
+                else -> "pcs"
+            }
+            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / $unitWord$stockNote"
             row.txtItemSubtotal.text = "Rp ${ReceiptFormatter.rupiah(item.subtotal)}"
             row.txtItemQty.text = item.qty.toString()
             row.btnItemMinus.setOnClickListener {
@@ -6020,11 +6025,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Ikon kubus 3D sesuai satuan jual: Satuan biru, Pack hijau, Dus oranye. */
+    /** Ikon teks 3D sesuai satuan jual: PCS (biru), PACK (hijau), DUS (oranye). Beda tulisan, bukan hanya beda warna. */
     private fun unitCubeRes(label: String): Int = when (label) {
-        SellUnit.PACK -> R.drawable.cube3d_green
-        SellUnit.DUS -> R.drawable.cube3d_orange
-        else -> R.drawable.cube3d_blue
+        SellUnit.PACK -> R.drawable.unit3d_pack
+        SellUnit.DUS -> R.drawable.unit3d_dus
+        else -> R.drawable.unit3d_pcs
     }
 
     /** Produk dengan pack/dus: tanya dulu dijual dalam satuan apa. Produk biasa langsung satuan. */
@@ -6538,13 +6543,7 @@ class MainActivity : AppCompatActivity() {
         c.cardUnitsContainer.removeAllViews()
         p.sellUnits().forEach { unit ->
             val u = ItemProductUnitBinding.inflate(layoutInflater, c.cardUnitsContainer, false)
-            u.imgUnitIcon.setImageResource(
-                when (unit.label) {
-                    SellUnit.PACK -> R.drawable.cube3d_green
-                    SellUnit.DUS -> R.drawable.cube3d_orange
-                    else -> R.drawable.cube3d_blue
-                }
-            )
+            u.imgUnitIcon.setImageResource(unitCubeRes(unit.label))
             val salePrice = p.priceForUnit(unit.unitQty, unit.price)
             u.txtUnitLabel.text = if (unit.unitQty > 1) "${unit.label} (isi ${unit.unitQty})" else unit.label
             u.txtUnitPrice.text = "Rp. ${ReceiptFormatter.rupiah(salePrice)}"
