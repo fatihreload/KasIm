@@ -64,3 +64,15 @@ PERUBAHAN POSISI MENU & IKON
   Jenis Toko -> more3d_store_mode.png (keranjang + tumpukan dus + panah tukar)
   Hutang supplier -> more3d_supplier_debt.png (truk pengiriman + lencana Rp)
   Catatan aktivitas -> more3d_activity_log.png (buku catatan + kaca pembesar)
+
+PRODUK ECERAN DAN GROSIR TERPISAH
+- Tiap Jenis Toko punya daftar produk sendiri:
+    products.tsv         -> produk toko ECERAN
+    products_grosir.tsv  -> produk toko GROSIR
+  Produk, harga, stok, dan pengaturan satu jenis toko tidak muncul di jenis toko lain.
+- Data lama dipisah otomatis sekali saat aplikasi pertama dibuka: produk berbasis pack masuk GROSIR,
+  produk lainnya tetap di ECERAN. Tidak ada produk yang dihapus.
+- Backup otomatis/manual mencakup kedua file. Restore backup lama (tanpa products_grosir.tsv) dipisah ulang otomatis.
+- Ganti Jenis Toko ditolak bila keranjang transaksi masih berisi barang (supaya tidak tercampur).
+- Menghapus/mengubah transaksi lama tetap mengembalikan stok ke produk yang benar walau berada di katalog lain.
+- File: product/ProductStore.kt, management/LocalManagement.kt, MainActivity.kt.

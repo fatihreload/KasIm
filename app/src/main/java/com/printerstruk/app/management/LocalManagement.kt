@@ -138,7 +138,8 @@ object LocalBackup {
         } } ?: error("File backup tidak bisa dibuka")
         require(hasInfo) { "File ini bukan backup KasPin By Fatih" }
         val stagedProducts = File(staging, "files/products.tsv")
-        require(stagedProducts.exists()) { "Data produk tidak ditemukan dalam backup" }
+        val stagedGrosir = File(staging, "files/products_grosir.tsv")
+        require(stagedProducts.exists() || stagedGrosir.exists()) { "Data produk tidak ditemukan dalam backup" }
         // Buat snapshot rollback terlebih dahulu. Jika penyalinan gagal, file lama dipulihkan.
         val liveFiles = context.filesDir
         val rollback = File(context.cacheDir, "restore_rollback").apply { deleteRecursively(); mkdirs() }
@@ -151,6 +152,10 @@ object LocalBackup {
         livePrefs.listFiles()?.filter { it.isFile }?.forEach { src -> src.copyTo(File(rollbackPrefs, src.name), overwrite = true) }
         try {
             val stagedFiles = File(staging, "files")
+            // Backup lama (sebelum produk Eceran/Grosir dipisah) hanya punya products.tsv: buang katalog grosir lama
+            // di HP ini agar data dipisah ulang dari backup, bukan tercampur.
+            if (!stagedGrosir.exists()) File(liveFiles, "products_grosir.tsv").delete()
+            if (!stagedProducts.exists()) File(liveFiles, "products.tsv").delete()
             stagedFiles.walkTopDown().filter { it.isFile }.forEach { src ->
                 val relative = src.relativeTo(stagedFiles)
                 val dst = File(liveFiles, relative.path); dst.parentFile?.mkdirs()

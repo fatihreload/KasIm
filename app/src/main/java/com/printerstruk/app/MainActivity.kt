@@ -220,8 +220,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var productStore: ProductStore
     private var products: List<Product> = emptyList()
 
-    /** Produk yang cocok dengan jenis toko aktif: mode Eceran hanya produk eceran, mode Grosir hanya produk grosir. */
-    private fun modeProducts(): List<Product> = products.filter { it.shownInCurrentMode() }
+    /** Daftar produk jenis toko aktif. Katalog Eceran dan Grosir sudah disimpan terpisah di ProductStore. */
+    private fun modeProducts(): List<Product> = products
     private var scanCallback: ((String) -> Unit)? = null
     private var pendingScanOptions: ScanOptions? = null
 
@@ -1478,12 +1478,19 @@ class MainActivity : AppCompatActivity() {
                 isFocusable = true
                 setOnClickListener {
                     dialog.dismiss()
+                    if (grosir == grosirNow) return@setOnClickListener
+                    if (items.isNotEmpty()) {
+                        // Keranjang berisi produk dari katalog jenis toko lama; selesaikan dulu agar tidak tercampur.
+                        toast("Selesaikan atau kosongkan transaksi dulu sebelum ganti Jenis Toko")
+                        return@setOnClickListener
+                    }
                     prefs.storeMode = if (grosir) "GROSIR" else "ECERAN"
                     StoreMode.grosir = grosir
                     products = productStore.all()
                     renderProducts()
                     renderProductGrid()
-                    toast(if (grosir) "Mode GROSIR aktif" else "Mode ECERAN aktif")
+                    if (binding.scrollHome.isVisible) refreshHome()
+                    toast(if (grosir) "Toko GROSIR: memakai daftar produk grosir" else "Toko ECERAN: memakai daftar produk eceran")
                 }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
