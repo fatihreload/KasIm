@@ -1,12 +1,20 @@
 package com.printerstruk.app.product
 
 import android.content.Context
+import com.printerstruk.app.store.StoreType
 import java.io.File
 
-/** Menyimpan daftar produk di memori HP (file products.tsv di folder aplikasi). */
+/**
+ * Menyimpan daftar produk di memori HP. Toko grosir memakai products.tsv (data lama),
+ * toko eceran memakai products_eceran.tsv, jadi daftar produk kedua jenis toko terpisah.
+ */
 class ProductStore(context: Context) {
 
-    private val file = File(context.filesDir, "products.tsv")
+    private val dir = context.filesDir
+
+    /** File produk sesuai jenis toko yang sedang aktif. */
+    private val file: File
+        get() = File(dir, if (StoreType.isGrosir) FILE_GROSIR else FILE_ECERAN)
 
     @Synchronized
     fun all(): List<Product> = try {
@@ -17,7 +25,13 @@ class ProductStore(context: Context) {
 
     @Synchronized
     fun save(product: Product): Product {
-        val (list, saved) = ProductList.upsert(all(), product)
+        val current = all()
+        // Id produk eceran dimulai dari angka besar agar tidak bentrok dengan id produk grosir
+        // (foto produk dan riwayat memakai id produk).
+        val toSave = if (product.id <= 0L && !StoreType.isGrosir) {
+            product.copy(id = maxOf(current.maxOfOrNull { it.id } ?: 0L, ECERAN_ID_BASE) + 1)
+        } else product
+        val (list, saved) = ProductList.upsert(current, toSave)
         write(list)
         return saved
     }
@@ -49,5 +63,11 @@ class ProductStore(context: Context) {
             file.writeText(ProductCodec.encode(products))
             tmp.delete()
         }
+    }
+
+    companion object {
+        const val FILE_GROSIR = "products.tsv"
+        const val FILE_ECERAN = "products_eceran.tsv"
+        private const val ECERAN_ID_BASE = 1_000_000L
     }
 }

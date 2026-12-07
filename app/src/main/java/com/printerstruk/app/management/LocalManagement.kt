@@ -138,7 +138,8 @@ object LocalBackup {
         } } ?: error("File backup tidak bisa dibuka")
         require(hasInfo) { "File ini bukan backup KasPin By Fatih" }
         val stagedProducts = File(staging, "files/products.tsv")
-        require(stagedProducts.exists()) { "Data produk tidak ditemukan dalam backup" }
+        val stagedProductsEceran = File(staging, "files/products_eceran.tsv")
+        require(stagedProducts.exists() || stagedProductsEceran.exists()) { "Data produk tidak ditemukan dalam backup" }
         // Buat snapshot rollback terlebih dahulu. Jika penyalinan gagal, file lama dipulihkan.
         val liveFiles = context.filesDir
         val rollback = File(context.cacheDir, "restore_rollback").apply { deleteRecursively(); mkdirs() }

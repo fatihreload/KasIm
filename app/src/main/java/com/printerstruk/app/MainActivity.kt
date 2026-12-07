@@ -889,18 +889,74 @@ class MainActivity : AppCompatActivity() {
 
     /** Dialog memilih jenis toko. Eceran: hanya satuan. Grosir: renceng, pack, dus. */
     private fun showStoreTypeDialog() {
-        val names = arrayOf(
-            "Eceran  •  produk dijual per satuan",
-            "Grosir  •  produk dijual per renceng, pack, dan dus"
+        var selected = StoreType.current
+        // Dua pilihan dengan ikon 3D: Eceran (toko) dan Grosir (kardus besar).
+        val options = listOf(
+            arrayOf(StoreType.ECERAN, "Eceran", "Produk dijual per satuan"),
+            arrayOf(StoreType.GROSIR, "Grosir", "Produk dijual per renceng, pack, dan dus")
         )
-        var selected = if (StoreType.isGrosir) 1 else 0
+        val icons = mapOf(StoreType.ECERAN to R.drawable.more3d_store, StoreType.GROSIR to R.drawable.home3d_product)
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        val cards = HashMap<String, com.google.android.material.card.MaterialCardView>()
+        fun paint() {
+            cards.forEach { (type, card) ->
+                val on = type == selected
+                card.strokeWidth = dp(if (on) 2 else 1)
+                card.strokeColor = ContextCompat.getColor(this, if (on) R.color.brand_light else R.color.outline)
+            }
+        }
+        options.forEach { opt ->
+            val type = opt[0]
+            val card = com.google.android.material.card.MaterialCardView(this).apply {
+                radius = dp(16).toFloat()
+                cardElevation = 0f
+                setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { selected = type; paint() }
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+            row.addView(ImageView(this).apply {
+                setImageResource(icons.getValue(type))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(52), dp(52)))
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(TextView(this).apply {
+                text = opt[1]
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            })
+            texts.addView(TextView(this).apply {
+                text = opt[2]
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            })
+            row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(14) })
+            card.addView(row)
+            cards[type] = card
+            column.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+        paint()
         MaterialAlertDialogBuilder(this)
             .setTitle("Jenis toko")
-            .setSingleChoiceItems(names, selected) { _, which -> selected = which }
+            .setView(column)
             .setNegativeButton("Batal", null)
             .setPositiveButton("Simpan") { _, _ ->
-                val newType = if (selected == 1) StoreType.GROSIR else StoreType.ECERAN
+                val newType = selected
                 if (newType != StoreType.current) {
+                    if (items.isNotEmpty()) {
+                        showError("Keranjang transaksi masih berisi barang. Selesaikan atau kosongkan dulu sebelum mengganti jenis toko, karena daftar produk eceran dan grosir terpisah.")
+                        return@setPositiveButton
+                    }
                     prefs.storeType = newType
                     StoreType.current = newType
                     updateStoreTypeTile()
@@ -913,6 +969,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Dipanggil setelah jenis toko berubah; membuat ulang tampilan yang memuat satuan/pack/dus. */
     private fun refreshAfterStoreTypeChange() {
+        // Daftar produk eceran dan grosir terpisah: muat daftar milik jenis toko yang baru.
+        products = productStore.all()
+        refreshHome()
         renderItems()
         renderProducts()
         renderProductGrid()
@@ -1512,6 +1571,8 @@ class MainActivity : AppCompatActivity() {
             title.contains("cek stok", ignoreCase = true) -> R.drawable.btn3d_check
             title.contains("stok menipis", ignoreCase = true) -> R.drawable.more3d_stock_alert
             title.contains("pengeluaran", ignoreCase = true) -> R.drawable.more3d_expense
+            title.contains("hutang supplier", ignoreCase = true) -> R.drawable.more3d_supplier_debt
+            title.contains("catatan aktivitas", ignoreCase = true) -> R.drawable.more3d_activity_log
             title.contains("riwayat stok", ignoreCase = true) -> R.drawable.more3d_stock_history
             title.contains("kasir", ignoreCase = true) -> R.drawable.more3d_pin
             title.contains("barcode", ignoreCase = true) -> R.drawable.home3d_scan
