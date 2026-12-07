@@ -164,4 +164,8 @@
         android:layout_marginTop="8dp"
         android:orientation="vertical" />
 
+    <TextView
+        style="@style/HintText"
+        android:layout_marginTop="14dp"
+        android:text="Produk bisa disembunyikan atau ditampilkan dengan tombol di atas; saat disembunyikan, produk tetap tampil kalau dicari lewat kolom pencarian. Ketuk produk untuk membuka rincian (harga, barcode, expired). Tombol Ubah produk ada di dalamnya, tempat mengubah atau menghapus. Untuk membuat produk serupa, tekan Duplikat di atas. Tekan lama produk yang stoknya dihitung untuk menambah stok masuk. Saat ada pembeli, buka menu Transaksi lalu tekan &quot;Pilih produk&quot; atau &quot;Scan barcode&quot;." />
 </LinearLayout>

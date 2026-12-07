@@ -37,80 +37,19 @@ data class Product(
         return if (percent == 0) basePrice else (((basePrice / 100L) * (100 - percent)) + ((basePrice % 100L) * (100 - percent)) / 100L).coerceAtLeast(0L)
     }
     val hasPack: Boolean get() = packQty >= 2 && packPrice > 0L
-
-    /**
-     * Produk grosir yang satuan terkecilnya adalah PACK (tanpa pcs): disimpan dengan penanda packQty = 1.
-     * Harga/modal dasar ([price]/[cost]) adalah harga/modal per pack, dan isi dus dihitung dalam pack.
-     */
-    val isPackBase: Boolean get() = packQty == 1 && packPrice > 0L
     val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
     val hasMultiUnit: Boolean get() = hasPack || hasDus
 
-    /** Semua satuan yang tersimpan di produk, tanpa memperhatikan mode toko (dipakai untuk menghitung baris lama). */
-    fun allSellUnits(): List<SellUnit> = buildList {
-        add(SellUnit(if (isPackBase) SellUnit.PACK else SellUnit.SATUAN, 1, price, cost))
-        if (hasPack && !isPackBase) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
+    /** Pilihan satuan jual: Satuan (eceran) selalu ada, Pack dan Dus bila diisi. */
+    fun sellUnits(): List<SellUnit> = buildList {
+        add(SellUnit(SellUnit.SATUAN, 1, price, cost))
+        if (hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
         if (hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
-    }
-
-    /** Produk dianggap produk grosir bila satuannya pack/dus (satuan dasar pack, atau punya isi pack/dus). */
-    val isGrosirProduct: Boolean get() = isPackBase || hasPack || hasDus
-
-    /** Produk eceran = produk yang dijual per satuan (pcs); produk grosir murni (satuan dasar pack) bukan eceran. */
-    val isEceranProduct: Boolean get() = !isPackBase
-
-    /** Apakah produk ini ditampilkan pada jenis toko yang sedang aktif. */
-    fun shownInCurrentMode(): Boolean = if (StoreMode.grosir) isGrosirProduct else isEceranProduct
-
-    /**
-     * Pilihan satuan jual menurut jenis toko yang aktif:
-     * - Eceran: hanya satuan (pcs). Pack/dus tidak ditampilkan.
-     * - Grosir: hanya pack/dus. Satuan (pcs) tidak ditampilkan.
-     * Bila hasil penyaringan kosong (produk milik mode lain), dipakai semua satuan agar tidak error.
-     */
-    fun sellUnits(): List<SellUnit> {
-        val all = allSellUnits()
-        val shown = if (StoreMode.grosir) all.filter { it.label != SellUnit.SATUAN } else all.filter { it.label == SellUnit.SATUAN }
-        return shown.ifEmpty { all }
-    }
-
-    /** Satuan jual untuk [unitQty]; baris lama tetap bisa dihitung walau toko kini berganti mode. */
-    fun unitFor(unitQty: Int): SellUnit {
-        val units = allSellUnits()
-        return units.firstOrNull { it.unitQty == unitQty }
-            ?: units[0]
-    }
-
-    /**
-     * Teks stok sesuai jenis toko, supaya eceran dan grosir tampil berbeda:
-     * - Eceran: "16 pcs"
-     * - Grosir: "17 Pack / 4 Dus + 1 Pack" (tambahan di belakang hanya bila dus tidak habis dibagi)
-     * [stock] dalam satuan dasar produk (pcs; untuk produk grosir berbasis pack = pack).
-     */
-    fun stockText(stock: Int = this.stock): String {
-        val s = stock.coerceAtLeast(0)
-        if (!StoreMode.grosir && !isPackBase) return "$s pcs"
-        val packSize = when {
-            isPackBase -> 1
-            hasPack -> packQty
-            else -> 0
-        }
-        val parts = mutableListOf<String>()
-        if (packSize > 0) parts += "${s / packSize} Pack"
-        if (hasDus) parts += "${s / dusQty} Dus"
-        if (parts.isEmpty()) return "$s pcs"
-        var text = parts.joinToString(" / ")
-        if (hasDus) {
-            val rem = s % dusQty
-            val remCount = if (packSize > 0) rem / packSize else rem
-            if (remCount > 0) text += " + $remCount ${if (packSize > 0) "Pack" else "pcs"}"
-        }
-        return text
     }
 
     /** Nama satuan untuk baris belanja yang isinya [unitQty] satuan. */
     fun unitLabelOf(unitQty: Int): String = when {
-        unitQty <= 1 -> if (isPackBase) SellUnit.PACK else SellUnit.SATUAN
+        unitQty <= 1 -> SellUnit.SATUAN
         hasPack && unitQty == packQty -> SellUnit.PACK
         hasDus && unitQty == dusQty -> SellUnit.DUS
         else -> "isi $unitQty"
@@ -166,8 +105,7 @@ object ProductCodec {
             fun num(i: Int) = parts.getOrElse(i) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
             var packQty = num(8).coerceAtMost(99_999L).toInt(); var packPrice = num(9); var packCost = num(10)
             var dusQty = num(11).coerceAtMost(99_999L).toInt(); var dusPrice = num(12); var dusCost = num(13)
-            // packQty = 1 adalah penanda produk grosir yang satuan dasarnya pack (lihat Product.isPackBase).
-            if (!(packQty == 1 && packPrice > 0L) && (packQty < 2 || packPrice <= 0L)) { packQty = 0; packPrice = 0L; packCost = 0L }
+            if (packQty < 2 || packPrice <= 0L) { packQty = 0; packPrice = 0L; packCost = 0L }
             if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
@@ -308,9 +246,4 @@ data class SellUnit(val label: String, val unitQty: Int, val price: Long, val co
         const val PACK = "Pack"
         const val DUS = "Dus"
     }
-}
-
-/** Jenis toko yang sedang dipakai (diatur di Manajemen Toko). Grosir = satuan eceran disembunyikan. */
-object StoreMode {
-    @Volatile var grosir: Boolean = false
 }

@@ -68,7 +68,6 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <LinearLayout
-            android:id="@+id/rowUnitPrice"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
@@ -114,19 +113,17 @@
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <TextView
-            android:id="@+id/txtUnitTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Satuan jual"
+            android:text="Satuan jual (eceran / grosir)"
             android:textAppearance="?attr/textAppearanceTitleSmall"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/txtUnitDesc"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Harga dan modal di atas untuk satuan. Centang Pack / Dus bila produk ini dijual per pack atau dus; saat transaksi kasir tinggal memilih satuannya."
+            android:text="Harga dan modal di atas untuk satuan (eceran). Centang Pack / Dus bila produk ini juga dijual grosir; saat transaksi kasir tinggal memilih satuannya."
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -143,7 +140,6 @@
             android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/layoutPackQty"
                 style="@style/FieldLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -218,7 +214,6 @@
             android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/layoutDusQty"
                 style="@style/FieldLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
