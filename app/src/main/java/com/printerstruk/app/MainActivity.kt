@@ -1631,7 +1631,7 @@ class MainActivity : AppCompatActivity() {
                 return@forEachIndexed
             }
             // Struk supplier dapat menulis nama produk pada satu baris, lalu "6 x 2.000" pada baris berikutnya.
-            // Angka setelah x adalah harga satuan; kolom review menyimpan total beli (qty x harga satuan).
+            // Angka setelah x adalah harga renceng; kolom review menyimpan total beli (qty x harga renceng).
             val nextLine = lines.getOrNull(index + 1)
             val qtyUnitPrice = nextLine?.let {
                 Regex("(?i)^\\s*(\\d{1,5})\\s*[xX×]\\s*(?:rp\\.?\\s*)?([0-9][0-9.,]*)\\s*$").find(it)
@@ -5727,7 +5727,7 @@ class MainActivity : AppCompatActivity() {
             val row = ItemReceiptRowBinding.inflate(layoutInflater, r.itemsContainer, false)
             row.txtItemName.text = item.name
             val stockProduct = productOf(item)
-            row.imgItemIcon.setImageResource(unitCubeRes(stockProduct?.unitLabelOf(item.unitQty) ?: SellUnit.SATUAN))
+            row.imgItemIcon.setImageResource(unitCubeRes(stockProduct?.unitLabelOf(item.unitQty) ?: SellUnit.RENCENG))
             val stockNote = if (stockProduct != null && stockProduct.trackStock && item.qty > availableStock(stockProduct)) {
                 " • ⚠ stok ${availableStock(stockProduct).coerceAtLeast(0)}"
             } else {
@@ -5943,18 +5943,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Total satuan produk [productId] di keranjang (semua baris: satuan, pack, dus). */
-    private fun cartSatuanOf(productId: Long): Int =
+    /** Total renceng produk [productId] di keranjang (semua baris: renceng, pack, dus). */
+    private fun cartRencengOf(productId: Long): Int =
         items.filter { it.productId == productId }
             .sumOf { it.qty.toLong() * it.unitQty.coerceAtLeast(1) }
             .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
-    /** Ringkasan isi keranjang untuk satu produk, mis. "2 satuan, 1 pack". */
+    /** Ringkasan isi keranjang untuk satu produk, mis. "2 renceng, 1 pack". */
     private fun cartSummaryOf(p: Product): String =
         items.filter { it.productId == p.id }
             .joinToString(", ") { "${it.qty} ${p.unitLabelOf(it.unitQty).lowercase()}" }
 
-    /** Menambah [qty] ke keranjang dalam satuan jual [unit], dengan pengecekan stok & kedaluwarsa. */
+    /** Menambah [qty] ke keranjang dalam renceng jual [unit], dengan pengecekan stok & kedaluwarsa. */
     private fun addUnitToCart(p: Product, unit: SellUnit, qty: Int = 1, after: (Int) -> Unit = {}) {
         val name = unit.cartName(p)
         val existingItem = items.firstOrNull { it.name == name && it.productId == p.id && it.unitQty == unit.unitQty }
@@ -5973,14 +5973,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Ikon kubus 3D sesuai satuan jual: Satuan biru, Pack hijau, Dus oranye. */
+    /** Ikon kubus 3D sesuai jual: Renceng biru, Pack hijau, Dus oranye. */
     private fun unitCubeRes(label: String): Int = when (label) {
         SellUnit.PACK -> R.drawable.cube3d_green
         SellUnit.DUS -> R.drawable.cube3d_orange
         else -> R.drawable.cube3d_blue
     }
 
-    /** Produk dengan pack/dus: tanya dulu dijual dalam satuan apa. Produk biasa langsung satuan. */
+    /** Produk dengan pack/dus: tanya dulu dijual dalam renceng apa. Produk biasa langsung renceng. */
     private fun chooseSellUnit(p: Product, onChosen: (SellUnit) -> Unit) {
         val units = p.sellUnits()
         if (units.size == 1) { onChosen(units[0]); return }
@@ -5990,7 +5990,7 @@ class MainActivity : AppCompatActivity() {
             val inCart = CartOps.qtyOf(items, u.cartName(p), salePrice, p.id, u.unitQty)
             "${u.label}$isi  •  Rp ${ReceiptFormatter.rupiah(salePrice)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
         }
-        // Baris biasa (bukan ListView) agar semua pilihan satuan terlihat tanpa perlu digulir.
+        // Baris biasa (bukan ListView) agar semua pilihan renceng terlihat tanpa perlu digulir.
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(4), dp(4), dp(8))
@@ -6089,7 +6089,7 @@ class MainActivity : AppCompatActivity() {
                 val view = convertView ?: layoutInflater.inflate(R.layout.row_product_picker, parent, false)
                 val p = getItem(position)
                 if (p != null) {
-                    val inCart = cartSatuanOf(p.id)
+                    val inCart = cartRencengOf(p.id)
                     val remaining = (availableStock(p) - inCart).coerceAtLeast(0)
                     val name = view.findViewById<TextView>(R.id.txtPickerProductName)
                     val price = view.findViewById<TextView>(R.id.txtPickerProductPrice)
@@ -6103,12 +6103,12 @@ class MainActivity : AppCompatActivity() {
                         photo.clipToOutline = false
                     }
                     name.text = p.name
-                    // Harga tiap satuan ditampilkan per baris agar daftar pilih produk tidak melebar.
+                    // Harga tiap renceng ditampilkan per baris agar daftar pilih produk tidak melebar.
                     price.text = p.sellUnits().joinToString("\n") { unit ->
                         val sale = p.priceForUnit(unit.unitQty, unit.price)
                         "${unit.label} Rp. ${ReceiptFormatter.rupiah(sale)}"
                     }
-                    stock.text = if (p.trackStock) "Stok: $remaining satuan" else "Stok tidak dibatasi"
+                    stock.text = if (p.trackStock) "Stok: $remaining renceng" else "Stok tidak dibatasi"
                     stock.visibility = View.VISIBLE
                     cart.text = if (inCart > 0) "Di keranjang: ${cartSummaryOf(p)}" else ""
                     cart.visibility = if (inCart > 0) View.VISIBLE else View.GONE
@@ -6129,7 +6129,7 @@ class MainActivity : AppCompatActivity() {
             pkb.txtPickerEmpty.isVisible = shown.isEmpty()
             val count = CartOps.totalQty(items)
             pkb.txtPickerInfo.text = if (count == 0) {
-                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah  •  Produk grosir: pilih satuannya"
+                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah  •  Produk grosir: pilih Renceng/Pack/Dus"
             } else {
                 "Keranjang: $count barang  •  Total Rp ${ReceiptFormatter.rupiah(items.sumOf { it.subtotal })}"
             }
@@ -6187,7 +6187,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addScannedToCart(product: Product) {
-        // Barcode/QR yang sama dipakai semua satuan, jadi produk grosir ditanya dulu satuannya.
+        // Barcode/QR yang sama dipakai semua renceng, jadi produk grosir ditanya dulu pilihannya.
         chooseSellUnit(product) { unit ->
             addUnitToCart(product, unit) { qty ->
                 Snackbar.make(binding.root, "${unit.cartName(product)} ditambahkan (jumlah: $qty)", Snackbar.LENGTH_LONG)
@@ -6410,7 +6410,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Tutup", null).show()
     }
 
-    /** Membuat satu kartu produk (foto, nama, stok, harga per satuan jual, barcode, kedaluwarsa). */
+    /** Membuat satu kartu produk (foto, nama, stok, harga per renceng jual, barcode, kedaluwarsa). */
     /** Produk yang kartunya sedang terbuka; disimpan agar tetap terbuka saat daftar digambar ulang. */
     private val expandedProductIds = mutableSetOf<Long>()
 
@@ -6490,7 +6490,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Harga per satuan jual
+        // Harga per renceng jual
         c.cardUnitsContainer.removeAllViews()
         p.sellUnits().forEach { unit ->
             val u = ItemProductUnitBinding.inflate(layoutInflater, c.cardUnitsContainer, false)
@@ -6636,7 +6636,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, Typeface.BOLD)
         })
         discountBlock.addView(TextView(this).apply {
-            text = "Diskon hanya berlaku saat pelanggan membeli dalam bentuk dus. Harga satuan dan pack tetap normal. Isi 0 untuk menonaktifkan."
+            text = "Diskon hanya berlaku saat pelanggan membeli dalam bentuk dus. Harga renceng dan pack tetap normal. Isi 0 untuk menonaktifkan."
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
         })
@@ -6674,7 +6674,7 @@ class MainActivity : AppCompatActivity() {
             // Barcode tidak disalin ke duplikat: tiap produk harus punya barcode sendiri.
             if (existing != null) pdb.inputProductBarcode.setText(existing.barcode)
         }
-        // Satuan grosir: Pack dan Dus (opsional). Stok tetap dihitung dalam satuan.
+        // Renceng grosir: Pack dan Dus (opsional). Stok tetap dihitung dalam renceng.
         if (src != null) {
             if (src.hasPack) {
                 pdb.checkSellPack.isChecked = true
@@ -6702,8 +6702,8 @@ class MainActivity : AppCompatActivity() {
             val cost = parseNumber(pdb.inputProductCost.text?.toString())
             pdb.txtProductProfit.text = when {
                 price == null || cost == null || cost == 0L -> profitHint
-                price >= cost -> "Untung per satuan: Rp ${ReceiptFormatter.rupiah(price - cost)}"
-                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per satuan)"
+                price >= cost -> "Untung per renceng: Rp ${ReceiptFormatter.rupiah(price - cost)}"
+                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per renceng)"
             }
         }
         pdb.inputProductPrice.doAfterTextChanged { updateProfit() }
@@ -6829,7 +6829,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 if (packOn && packQty < 2) {
-                    pdb.inputPackQty.error = "Isi minimal 2 satuan"
+                    pdb.inputPackQty.error = "Isi minimal 2 renceng"
                     pdb.inputPackQty.requestFocus()
                     return@setOnClickListener
                 }
@@ -6839,7 +6839,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 if (dusOn && dusQty < 2) {
-                    pdb.inputDusQty.error = "Isi minimal 2 satuan"
+                    pdb.inputDusQty.error = "Isi minimal 2 renceng"
                     pdb.inputDusQty.requestFocus()
                     return@setOnClickListener
                 }
@@ -6951,10 +6951,10 @@ class MainActivity : AppCompatActivity() {
         checkStockThen(fresh, currentQty, wantedQty, unitQty, proceed)
     }
 
-    /** Pengecekan stok dalam satuan: [currentQty]/[wantedQty] dalam satuan jual baris ini, dikali [unitQty]. */
+    /** Pengecekan stok dalam renceng: [currentQty]/[wantedQty] dalam renceng jual baris ini, dikali [unitQty]. */
     private fun checkStockThen(fresh: Product, currentQty: Int, wantedQty: Int, unitQty: Int, proceed: () -> Unit) {
         val available = availableStock(fresh)
-        val cartNow = cartSatuanOf(fresh.id)
+        val cartNow = cartRencengOf(fresh.id)
         val cartWanted = (cartNow - currentQty.toLong() * unitQty + wantedQty.toLong() * unitQty)
             .coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
         val exceeds = fresh.trackStock && cartWanted > available && cartWanted > cartNow && cartNow <= available
@@ -6965,7 +6965,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Stok tidak cukup")
             .setMessage(
-                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)} satuan, sedangkan belanja menjadi $cartWanted satuan.\n\n" +
+                "Stok ${fresh.name} tinggal ${available.coerceAtLeast(0)} renceng, sedangkan belanja menjadi $cartWanted renceng.\n\n" +
                     "Tetap tambahkan? (stok di Produk bisa disetel ulang kapan saja)"
             )
             .setPositiveButton("Tetap tambahkan") { _, _ -> proceed() }
@@ -6996,8 +6996,8 @@ class MainActivity : AppCompatActivity() {
             if (p.hasPack) "1 pack = ${p.packQty}" else null,
             if (p.hasDus) "1 dus = ${p.dusQty}" else null
         ).joinToString(", ")
-        val restockMessage = "Stok sekarang: ${p.stock} satuan. Isi jumlah yang baru masuk dalam satuan" +
-            (if (isiInfo.isNotEmpty()) " ($isiInfo satuan)." else ".")
+        val restockMessage = "Stok sekarang: ${p.stock} renceng. Isi jumlah yang baru masuk dalam renceng" +
+            (if (isiInfo.isNotEmpty()) " ($isiInfo renceng)." else ".")
         askNumber("Tambah stok ${p.name}", 1, restockMessage) { qty ->
             if (qty <= 0) return@askNumber
             try {

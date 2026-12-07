@@ -81,7 +81,7 @@
         android:layout_marginBottom="6dp"
         android:background="@color/divider" />
 
-    <!-- Baris satuan / pack / dus diisi lewat kode -->
+    <!-- Baris renceng / pack / dus diisi lewat kode -->
     <LinearLayout
         android:id="@+id/cardUnitsContainer"
         android:layout_width="match_parent"

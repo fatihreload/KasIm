@@ -5,8 +5,8 @@ import kotlin.math.ceil
 
 /**
  * Saran belanja ulang untuk satu produk.
- * [perDay] = rata-rata satuan terjual per hari, [daysLeft] = perkiraan stok habis dalam berapa hari,
- * [qty] = jumlah satuan yang disarankan dibeli.
+ * [perDay] = rata-rata renceng terjual per hari, [daysLeft] = perkiraan stok habis dalam berapa hari,
+ * [qty] = jumlah renceng yang disarankan dibeli.
  */
 data class RestockSuggestion(
     val product: Product,
@@ -63,7 +63,7 @@ object RestockAdvisor {
         }.sortedWith(compareBy<RestockSuggestion> { it.daysLeft }.thenBy { it.product.name })
     }
 
-    /** Teks jumlah: satuan, dan setara dus/pack bila produk dijual per dus/pack. */
+    /** Teks jumlah: renceng, dan setara dus/pack bila produk dijual per dus/pack. */
     fun qtyLabel(s: RestockSuggestion): String {
         val p = s.product
         val extra = when {
@@ -71,7 +71,7 @@ object RestockAdvisor {
             p.packQty >= 2 && s.qty >= p.packQty -> " (± ${ceil(s.qty / p.packQty.toDouble()).toInt()} pack)"
             else -> ""
         }
-        return "${s.qty} satuan$extra"
+        return "${s.qty} renceng$extra"
     }
 
     fun daysLabel(s: RestockSuggestion): String = when {

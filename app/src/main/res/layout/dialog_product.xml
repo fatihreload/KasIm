@@ -78,7 +78,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:hint="Modal satuan (Rp)">
+                android:hint="Modal renceng (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductCost"
@@ -93,7 +93,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Harga jual satuan (Rp)">
+                android:hint="Harga jual renceng (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductPrice"
@@ -109,21 +109,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Modal = harga beli per satuan. Boleh dikosongkan, tapi keuntungannya tidak bisa dihitung."
+            android:text="Modal = harga beli per renceng. Boleh dikosongkan, tapi keuntungannya tidak bisa dihitung."
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Satuan jual (eceran / grosir)"
+            android:text="Jual per Renceng / Pack / Dus"
             android:textAppearance="?attr/textAppearanceTitleSmall"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Harga dan modal di atas untuk satuan (eceran). Centang Pack / Dus bila produk ini juga dijual grosir; saat transaksi kasir tinggal memilih satuannya."
+            android:text="Harga dan modal di atas untuk renceng. Centang Pack / Dus bila produk ini juga dijual grosir; saat transaksi kasir tinggal memilih Renceng, Pack, atau Dus."
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -143,7 +143,7 @@
                 style="@style/FieldLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Isi 1 pack (jumlah satuan)">
+                android:hint="Isi 1 pack (jumlah renceng)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputPackQty"
@@ -196,7 +196,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:text="Contoh: 1 pack isi 12 satuan. Saat 1 pack terjual, stok berkurang sebanyak isinya."
+                android:text="Contoh: 1 pack isi 12 renceng. Saat 1 pack terjual, stok berkurang sebanyak isinya."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
         </LinearLayout>
 
@@ -217,7 +217,7 @@
                 style="@style/FieldLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Isi 1 dus (jumlah satuan)">
+                android:hint="Isi 1 dus (jumlah renceng)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputDusQty"
@@ -270,7 +270,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:text="Hitung dalam satuan, bukan dalam pack. Contoh: 1 dus = 10 pack x 12 = 120 satuan. Saat 1 dus terjual, stok berkurang sebanyak isinya."
+                android:text="Hitung dalam renceng, bukan dalam pack. Contoh: 1 dus = 10 pack x 12 = 120 renceng. Saat 1 dus terjual, stok berkurang sebanyak isinya."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
         </LinearLayout>
 
@@ -279,7 +279,7 @@
             style="@style/FieldLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Barcode (opsional, dipakai bersama semua satuan)"
+            android:hint="Barcode (opsional, dipakai bersama semua renceng)"
             app:endIconContentDescription="Scan barcode"
             app:endIconDrawable="@drawable/ic_scan"
             app:endIconMode="custom">
@@ -309,7 +309,7 @@
             style="@style/FieldLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Stok saat ini (dalam satuan)"
+            android:hint="Stok saat ini (dalam renceng)"
             android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputEditText

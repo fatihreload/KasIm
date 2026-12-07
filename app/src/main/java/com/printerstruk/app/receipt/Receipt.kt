@@ -15,7 +15,7 @@ data class ReceiptItem(
     val price: Long,
     val cost: Long = 0L,
     val productId: Long = 0L,
-    /** Jumlah satuan dalam 1 baris ini: 1 = satuan/eceran, isi pack/dus untuk jual grosir. Stok berkurang qty x unitQty. */
+    /** Jumlah renceng dalam 1 baris ini: 1 = renceng, isi pack/dus untuk jual grosir. Stok berkurang qty x unitQty. */
     val unitQty: Int = 1
 ) {
     val subtotal: Long get() = qty * price

@@ -16,21 +16,21 @@ data class Product(
     val stock: Int = 0,
     /** Tanggal kedaluwarsa format yyyy-MM-dd. Kosong = produk tidak punya tanggal kedaluwarsa. */
     val expiry: String = "",
-    /** Isi 1 pack dalam satuan (0 = tidak dijual per pack). Stok selalu dihitung dalam satuan. */
+    /** Isi 1 pack dalam renceng (0 = tidak dijual per pack). Stok selalu dihitung dalam renceng. */
     val packQty: Int = 0,
     val packPrice: Long = 0L,
     val packCost: Long = 0L,
-    /** Isi 1 dus dalam satuan (0 = tidak dijual per dus). */
+    /** Isi 1 dus dalam renceng (0 = tidak dijual per dus). */
     val dusQty: Int = 0,
     val dusPrice: Long = 0L,
     val dusCost: Long = 0L,
-    /** Harga bertingkat per jumlah satuan (0 = tidak aktif). */
+    /** Harga bertingkat per jumlah renceng (0 = tidak aktif). */
     val wholesaleMinQty: Int = 0,
     val wholesalePrice: Long = 0L,
-    /** Persentase diskon khusus harga dus (0 = tidak ada diskon); harga satuan/pack tidak terpengaruh. */
+    /** Persentase diskon khusus harga dus (0 = tidak ada diskon); harga renceng/pack tidak terpengaruh. */
     val discountPercent: Int = 0
 ) {
-    /** Diskon hanya berlaku untuk harga dus; satuan dan pack selalu memakai harga normal. */
+    /** Diskon hanya berlaku untuk harga dus; renceng dan pack selalu memakai harga normal. */
     fun priceForUnit(unitQty: Int, basePrice: Long): Long {
         if (!hasDus || unitQty != dusQty) return basePrice
         val percent = discountPercent.coerceIn(0, 100)
@@ -40,16 +40,16 @@ data class Product(
     val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
     val hasMultiUnit: Boolean get() = hasPack || hasDus
 
-    /** Pilihan satuan jual: Satuan (eceran) selalu ada, Pack dan Dus bila diisi. */
+    /** Pilihan jual: Renceng selalu ada, Pack dan Dus bila diisi. */
     fun sellUnits(): List<SellUnit> = buildList {
-        add(SellUnit(SellUnit.SATUAN, 1, price, cost))
+        add(SellUnit(SellUnit.RENCENG, 1, price, cost))
         if (hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
         if (hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
     }
 
-    /** Nama satuan untuk baris belanja yang isinya [unitQty] satuan. */
+    /** Nama jual untuk baris belanja yang isinya [unitQty] renceng. */
     fun unitLabelOf(unitQty: Int): String = when {
-        unitQty <= 1 -> SellUnit.SATUAN
+        unitQty <= 1 -> SellUnit.RENCENG
         hasPack && unitQty == packQty -> SellUnit.PACK
         hasDus && unitQty == dusQty -> SellUnit.DUS
         else -> "isi $unitQty"
@@ -233,8 +233,8 @@ object ExpiryOps {
 }
 
 /**
- * Satu pilihan satuan jual sebuah produk. [unitQty] = jumlah satuan di dalamnya (Satuan 1, Pack/Dus = isi),
- * dipakai untuk mengurangi stok. [price]/[cost] = harga jual / modal per satuan jual ini.
+ * Satu pilihan jual sebuah produk. [unitQty] = jumlah renceng di dalamnya (Renceng 1, Pack/Dus = isi),
+ * dipakai untuk mengurangi stok. [price]/[cost] = harga jual / modal per renceng jual ini.
  */
 data class SellUnit(val label: String, val unitQty: Int, val price: Long, val cost: Long) {
 
@@ -242,7 +242,7 @@ data class SellUnit(val label: String, val unitQty: Int, val price: Long, val co
     fun cartName(p: Product): String = if (unitQty <= 1) p.name else "${p.name} ($label)"
 
     companion object {
-        const val SATUAN = "Satuan"
+        const val RENCENG = "Renceng"
         const val PACK = "Pack"
         const val DUS = "Dus"
     }

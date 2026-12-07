@@ -13,7 +13,7 @@ object StockOps {
         items.filter { it.productId > 0L }
             .groupBy { it.productId }
             .mapValues { (_, list) ->
-                // Stok dihitung dalam satuan: 1 pack/dus mengurangi sebanyak isinya.
+                // Stok dihitung dalam renceng: 1 pack/dus mengurangi sebanyak isinya.
                 list.sumOf { it.qty.toLong() * it.unitQty.coerceAtLeast(1) }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             }
 
