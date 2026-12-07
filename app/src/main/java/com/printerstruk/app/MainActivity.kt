@@ -5349,6 +5349,11 @@ class MainActivity : AppCompatActivity() {
                 applyReceiptStep()
                 renderProductGrid()
             }
+            Page.PRODUCTS -> {
+                // Selalu ambil stok terbaru (mis. setelah transaksi) setiap halaman Produk dibuka.
+                products = productStore.all()
+                renderProducts()
+            }
             Page.TELEGRAM -> updateTelegramUi()
             Page.STOCKCHECK -> openStockCheckPage()
             Page.LOSTITEMS -> openLostItemsPage()
@@ -8617,6 +8622,7 @@ class MainActivity : AppCompatActivity() {
                 invalidatePointBalances()
                 products = productStore.all()
                 if (binding.sectionProducts.root.isVisible) renderProducts()
+                renderProductGrid()
                 if (items.isNotEmpty()) {  // daftar belum dikosongkan selama menyimpan
                     currentSale = saved
                     currentSaleKey = key

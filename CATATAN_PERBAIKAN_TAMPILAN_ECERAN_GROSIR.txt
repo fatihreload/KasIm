@@ -41,3 +41,16 @@ TAMPILAN STOK HARUS BEDA ANTARA ECERAN DAN GROSIR
 - Eceran: "Stok: 16 pcs".  Grosir: "Stok: 16 Pack / 4 Dus" (bila dus tak habis dibagi: "(sisa 2 Pack)").
 - Berlaku di pilih produk transaksi, kartu produk, tile produk, dialog stok tidak cukup, dan tambah stok.
 - Fungsi: Product.stockText() di product/Product.kt.
+
+IKON SATUAN BEDA BENTUK (BUKAN HANYA BEDA WARNA)
+- Ikon kubus diganti ikon teks 3D: PCS (biru), PACK (hijau), DUS (oranye).
+  File: res/drawable-nodpi/unit3d_pcs.png, unit3d_pack.png, unit3d_dus.png.
+- Dipakai di keranjang transaksi dan kartu produk.
+- Tulisan harga di keranjang kini mengikuti satuan: "/ pcs", "/ pack", atau "/ dus" (sebelumnya selalu "/ pcs").
+
+PERBAIKAN STOK
+- Teks stok grosir tanpa kata "sisa": "Stok : 17 Pack / 4 Dus + 1 Pack".
+- Stok di halaman Produk kini otomatis terbarui. Penyebab: halaman Produk tidak memuat ulang data
+  saat dibuka, sehingga stok baru terlihat setelah aplikasi ditutup dan dibuka lagi.
+  Sekarang setiap halaman Produk dibuka, data produk diambil ulang; grid produk di kasir juga disegarkan
+  setelah transaksi tersimpan.

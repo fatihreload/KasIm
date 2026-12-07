@@ -84,7 +84,7 @@ data class Product(
     /**
      * Teks stok sesuai jenis toko, supaya eceran dan grosir tampil berbeda:
      * - Eceran: "16 pcs"
-     * - Grosir: "16 Pack / 4 Dus" (plus sisa bila dus tidak habis dibagi)
+     * - Grosir: "17 Pack / 4 Dus + 1 Pack" (tambahan di belakang hanya bila dus tidak habis dibagi)
      * [stock] dalam satuan dasar produk (pcs; untuk produk grosir berbasis pack = pack).
      */
     fun stockText(stock: Int = this.stock): String {
@@ -103,7 +103,7 @@ data class Product(
         if (hasDus) {
             val rem = s % dusQty
             val remCount = if (packSize > 0) rem / packSize else rem
-            if (remCount > 0) text += " (sisa $remCount ${if (packSize > 0) "Pack" else "pcs"})"
+            if (remCount > 0) text += " + $remCount ${if (packSize > 0) "Pack" else "pcs"}"
         }
         return text
     }
