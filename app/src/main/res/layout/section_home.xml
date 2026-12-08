@@ -6,6 +6,7 @@
 
     <!-- Latar biru bergradasi di bagian atas -->
     <ImageView
+        android:id="@+id/imgHomeHeaderBg"
         android:layout_width="match_parent"
         android:layout_height="380dp"
         android:importantForAccessibility="no"

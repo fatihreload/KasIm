@@ -1,0 +1,20 @@
+FITUR MODE KACA (GLASS)
+
+Tombol tema di kanan atas Beranda sekarang punya 3 posisi, urutan ketukan:
+Siang -> Malam -> Kaca -> Siang. Pilihan tersimpan.
+
+Mode Kaca:
+- Dasar warna mode malam (teks terang, mudah dibaca).
+- Latar gradien biru tua - ungu - biru laut pada seluruh halaman.
+- Kartu setengah transparan (putih 12%) dengan garis tepi tipis terang, tanpa bayangan.
+- Bilah judul halaman dan menu bawah juga transparan dengan garis tepi tipis.
+- Latar header Beranda dibuat bening agar gradien terlihat.
+- Tanpa blur asli, jadi ringan di semua HP (minSdk 24).
+
+Batasan versi pertama:
+- Hanya varian kaca gelap. Kaca terang belum ada.
+- Dialog (jendela popup) dan elemen yang memakai latar gambar/drawable sendiri tetap bergaya malam biasa.
+
+File baru  : GlassTheme.kt
+File diubah: MainActivity.kt (toggle 3 posisi, pemasangan tema), res/values/ids.xml, res/layout/section_home.xml
+Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.

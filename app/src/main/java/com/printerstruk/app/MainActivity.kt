@@ -499,7 +499,7 @@ class MainActivity : AppCompatActivity() {
             .getString("theme_mode", "system") ?: "system"
         AppCompatDelegate.setDefaultNightMode(when (savedTheme) {
             "light" -> AppCompatDelegate.MODE_NIGHT_NO
-            "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+            "dark", GlassTheme.MODE -> AppCompatDelegate.MODE_NIGHT_YES
             else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         })
         super.onCreate(savedInstanceState)
@@ -1293,6 +1293,7 @@ class MainActivity : AppCompatActivity() {
         setupDayNightToggle()
         applyNeonHomeTiles()
         removeNightModeShadows()
+        if (prefs.themeMode == GlassTheme.MODE) GlassTheme.install(this, binding.root as ViewGroup)
         // Lainnya
         val m = binding.sectionMore
         m.rowMoreStoreName.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.", "store_profile") { showStoreNameDialog() } }
@@ -1436,7 +1437,7 @@ class MainActivity : AppCompatActivity() {
 
     /** True bila tampilan sedang mode malam (mengikuti sistem HP bila belum pernah dipilih). */
     private fun isNightModeActive(): Boolean = when (prefs.themeMode) {
-        "dark" -> true
+        "dark", GlassTheme.MODE -> true
         "light" -> false
         else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
@@ -1451,7 +1452,8 @@ class MainActivity : AppCompatActivity() {
         // Jarak geser bulatan: lebar jalur 72dp - 2 x 3dp margin - bulatan 30dp = 36dp.
         val travel = 36f * resources.displayMetrics.density
 
-        fun render(night: Boolean, animate: Boolean = false) {
+        fun render(mode: String, animate: Boolean = false) {
+            val night = mode != "light"
             val thumbX = if (night) travel else 0f
             val sunAlpha = if (night) 0.55f else 1f
             val moonAlpha = if (night) 1f else 0.55f
@@ -1469,19 +1471,37 @@ class MainActivity : AppCompatActivity() {
                 h.imgToggleSun.alpha = sunAlpha
                 h.imgToggleMoon.alpha = moonAlpha
             }
-            h.txtThemeLabel.text = if (night) "Mode Malam" else "Mode Siang"
-            h.toggleDayNight.contentDescription =
-                if (night) "Mode malam aktif. Ketuk untuk mode siang"
-                else "Mode siang aktif. Ketuk untuk mode malam"
+            h.txtThemeLabel.text = when (mode) {
+                GlassTheme.MODE -> "Mode Kaca"
+                "dark" -> "Mode Malam"
+                else -> "Mode Siang"
+            }
+            h.toggleDayNight.contentDescription = when (mode) {
+                GlassTheme.MODE -> "Mode kaca aktif. Ketuk untuk mode siang"
+                "dark" -> "Mode malam aktif. Ketuk untuk mode kaca"
+                else -> "Mode siang aktif. Ketuk untuk mode malam"
+            }
         }
 
-        render(isNightModeActive())
+        fun currentMode(): String = when {
+            prefs.themeMode == GlassTheme.MODE -> GlassTheme.MODE
+            isNightModeActive() -> "dark"
+            else -> "light"
+        }
+
+        render(currentMode())
         h.toggleDayNight.setOnClickListener {
             if (themeSwitching) return@setOnClickListener
             themeSwitching = true
-            val goNight = !isNightModeActive()
-            prefs.themeMode = if (goNight) "dark" else "light"
-            render(goNight, animate = true)
+            // Urutan ketukan: Siang -> Malam -> Kaca -> Siang.
+            val next = when (currentMode()) {
+                "light" -> "dark"
+                "dark" -> GlassTheme.MODE
+                else -> "light"
+            }
+            val goNight = next != "light"
+            prefs.themeMode = next
+            render(next, animate = true)
             // Tunggu bulatan selesai bergeser, lalu foto layar dipakai sebagai penutup selama
             // Activity dibuat ulang dan dipudarkan perlahan (transisi warna lembut).
             h.toggleDayNight.postDelayed({
@@ -1491,6 +1511,8 @@ class MainActivity : AppCompatActivity() {
                 AppCompatDelegate.setDefaultNightMode(
                     if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                 )
+                // Malam <-> Kaca memakai warna malam yang sama, jadi Activity dibuat ulang manual.
+                if (next == GlassTheme.MODE) recreate()
                 // Bila Activity ternyata tidak dibuat ulang (tema sudah sama dengan sistem),
                 // buang foto layar lama agar tidak dipakai di pembuatan Activity berikutnya.
                 h.toggleDayNight.postDelayed({

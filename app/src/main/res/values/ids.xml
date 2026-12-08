@@ -5,4 +5,5 @@
     <item name="tag_count_anim" type="id" />
     <item name="tag_menu_anim" type="id" />
     <item name="kasim_top_banner" type="id" />
+    <item name="tag_glass_applied" type="id" />
 </resources>
