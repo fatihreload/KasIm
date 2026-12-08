@@ -18,3 +18,7 @@ Batasan versi pertama:
 File baru  : GlassTheme.kt
 File diubah: MainActivity.kt (toggle 3 posisi, pemasangan tema), res/values/ids.xml, res/layout/section_home.xml
 Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.
+
+PEMBARUAN: pergantian mode lebih cepat
+- Malam -> Kaca diterapkan langsung saat diketuk (tanpa menunggu, tanpa buat ulang layar).
+- Jeda sebelum pergantian lain (Siang <-> Malam, Kaca -> Siang) dipersingkat dari 220 ms menjadi 90 ms.

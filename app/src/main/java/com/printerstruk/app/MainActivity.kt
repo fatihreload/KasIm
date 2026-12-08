@@ -1502,6 +1502,13 @@ class MainActivity : AppCompatActivity() {
             val goNight = next != "light"
             prefs.themeMode = next
             render(next, animate = true)
+            if (next == GlassTheme.MODE) {
+                // Malam -> Kaca memakai warna yang sama: terapkan langsung, tanpa menunggu dan tanpa buat ulang layar.
+                themeSwitching = false
+                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+                GlassTheme.install(this, binding.root as ViewGroup)
+                return@setOnClickListener
+            }
             // Tunggu bulatan selesai bergeser, lalu foto layar dipakai sebagai penutup selama
             // Activity dibuat ulang dan dipudarkan perlahan (transisi warna lembut).
             h.toggleDayNight.postDelayed({
@@ -1511,15 +1518,13 @@ class MainActivity : AppCompatActivity() {
                 AppCompatDelegate.setDefaultNightMode(
                     if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                 )
-                // Malam <-> Kaca memakai warna malam yang sama, jadi Activity dibuat ulang manual.
-                if (next == GlassTheme.MODE) recreate()
                 // Bila Activity ternyata tidak dibuat ulang (tema sudah sama dengan sistem),
                 // buang foto layar lama agar tidak dipakai di pembuatan Activity berikutnya.
                 h.toggleDayNight.postDelayed({
                     themeSwitching = false
                     if (themeSwitchSnapshot === mine) themeSwitchSnapshot = null
                 }, 800L)
-            }, 220L)
+            }, 90L)
         }
     }
 
