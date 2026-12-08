@@ -1,5 +1,7 @@
 package com.printerstruk.app.management
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import android.net.Uri
 import java.io.File
@@ -12,7 +14,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 data class Expense(val id: Long, val time: Long, val category: String, val note: String, val amount: Long)
 
 class ExpenseStore(context: Context) {
-    private val file = File(context.filesDir, "expenses.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "expenses.tsv")
     @Synchronized fun all(): List<Expense> = runCatching {
         if (!file.exists()) emptyList() else file.readLines().mapNotNull { line ->
             val p = line.split('\t'); if (p.size < 5) return@mapNotNull null
@@ -38,7 +41,8 @@ class ExpenseStore(context: Context) {
 data class StockMovement(val id: Long, val time: Long, val productId: Long, val productName: String, val type: String, val quantity: Int, val before: Int, val after: Int, val note: String)
 
 class StockMovementStore(context: Context) {
-    private val file = File(context.filesDir, "stock_history.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "stock_history.tsv")
     @Synchronized fun all(): List<StockMovement> = runCatching {
         if (!file.exists()) emptyList() else file.readLines().mapNotNull { line ->
             val p=line.split('\t'); if(p.size<9) return@mapNotNull null
@@ -176,7 +180,8 @@ object LocalBackup {
 
 /** Penanda struk pembelian yang sudah diimpor untuk mencegah stok/pengeluaran tercatat ganda. */
 class PurchaseImportStore(context: Context) {
-    private val file = File(context.filesDir, "purchase_imports.txt")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "purchase_imports.txt")
     @Synchronized fun contains(fingerprint: String): Boolean = runCatching {
         file.exists() && file.readLines().any { it.trim() == fingerprint }
     }.getOrDefault(false)

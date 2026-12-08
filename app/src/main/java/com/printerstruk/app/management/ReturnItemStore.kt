@@ -1,5 +1,7 @@
 package com.printerstruk.app.management
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import java.io.File
 
@@ -24,7 +26,8 @@ data class ReturnItem(
 /** Disimpan di folder aplikasi (return_items.tsv) sehingga ikut Backup & Restore. */
 class ReturnItemStore(context: Context) {
 
-    private val file = File(context.filesDir, "return_items.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "return_items.tsv")
 
     @Synchronized
     fun all(): List<ReturnItem> = runCatching {

@@ -1,5 +1,7 @@
 package com.printerstruk.app.debt
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import java.io.File
 import java.util.Base64
@@ -16,8 +18,9 @@ data class Debt(val id: Long, val customerId: Long, val customerName: String, va
     val isPaid: Boolean get() = remaining == 0L
 }
 
-class DebtStore(context: Context) {
-    private val file = File(context.filesDir, "debts.tsv")
+class DebtStore(context: Context, private val fixedType: String? = null) {
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "debts.tsv", fixedType ?: StoreType.current)
     private val lock = Any()
     private fun enc(s: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(s.toByteArray(Charsets.UTF_8))
     private fun dec(s: String) = runCatching { String(Base64.getUrlDecoder().decode(s), Charsets.UTF_8) }.getOrDefault("")

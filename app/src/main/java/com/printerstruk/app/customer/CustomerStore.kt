@@ -1,12 +1,15 @@
 package com.printerstruk.app.customer
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import java.io.File
 
 /** Menyimpan daftar pelanggan di memori HP (file customers.tsv di folder aplikasi). */
 class CustomerStore(context: Context) {
 
-    private val file = File(context.filesDir, "customers.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "customers.tsv")
 
     @Synchronized
     fun all(): List<Customer> = try {

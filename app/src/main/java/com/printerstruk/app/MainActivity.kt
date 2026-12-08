@@ -975,11 +975,19 @@ class MainActivity : AppCompatActivity() {
     private fun refreshAfterStoreTypeChange() {
         // Daftar produk eceran dan grosir terpisah: muat daftar milik jenis toko yang baru.
         products = productStore.all()
+        customers = customerStore.all()
+        debts = debtStore.all()
+        loyalty = loyaltyStore.load()
+        customerStats = emptyMap()
         refreshHome()
         renderItems()
         renderProducts()
         renderProductGrid()
         updateTotals()
+        // Pelanggan, hutang, dan riwayat juga terpisah per jenis toko.
+        refreshCustomers()
+        refreshDebts()
+        refreshHistory()
     }
 
     /** Menyesuaikan kata renceng/satuan pada seluruh teks & hint di sebuah tampilan (mis. dialog produk). */

@@ -1,5 +1,7 @@
 package com.printerstruk.app.management
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import java.io.File
 import java.util.Base64
@@ -13,7 +15,8 @@ data class ActivityEntry(val time: Long, val who: String, val action: String, va
  */
 class ActivityLogStore(context: Context) {
 
-    private val file = File(context.filesDir, "activity_log.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "activity_log.tsv")
     private val lock = Any()
 
     private fun enc(s: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(s.toByteArray(Charsets.UTF_8))

@@ -1,5 +1,7 @@
 package com.printerstruk.app.management
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import com.printerstruk.app.debt.Debt
 import com.printerstruk.app.sales.PayMethod
@@ -27,7 +29,8 @@ data class CashFloatDay(
 /** Penyimpanan di folder aplikasi (cash_float.tsv), jadi ikut Backup & Restore. */
 class CashFloatStore(context: Context) {
 
-    private val file = File(context.filesDir, "cash_float.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "cash_float.tsv")
 
     @Synchronized
     fun all(): List<CashFloatDay> = runCatching {
@@ -140,7 +143,8 @@ object CashCalc {
 /** Penerimaan tunai DP pesanan nanti; disimpan terpisah agar masuk hitungan laci harian. */
 data class CashInMovement(val id: Long, val time: Long, val amount: Long, val note: String)
 class CashInMovementStore(context: Context) {
-    private val file = File(context.filesDir, "cash_in_movements.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "cash_in_movements.tsv")
     @Synchronized fun all(): List<CashInMovement> = runCatching {
         if (!file.exists()) emptyList() else file.readLines().mapNotNull { line ->
             val p = line.split('\t'); if (p.size < 4) return@mapNotNull null

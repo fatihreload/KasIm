@@ -1,5 +1,7 @@
 package com.printerstruk.app.loyalty
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import com.printerstruk.app.sales.Sale
 import java.io.File
@@ -126,8 +128,9 @@ object LoyaltyCalc {
  */
 class LoyaltyStore(context: Context) {
 
-    private val settingsFile = File(context.filesDir, "loyalty_settings.tsv")
-    private val adjustFile = File(context.filesDir, "point_adjust.tsv")
+    private val dir: File = context.filesDir
+    private val settingsFile: File get() = StoreType.dataFile(dir, "loyalty_settings.tsv")
+    private val adjustFile: File get() = StoreType.dataFile(dir, "point_adjust.tsv")
 
     @Synchronized
     fun load(): LoyaltySettings = runCatching {

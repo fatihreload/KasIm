@@ -1,5 +1,7 @@
 package com.printerstruk.app.management
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import com.printerstruk.app.product.Product
 import com.printerstruk.app.product.ProductSearch
@@ -44,7 +46,8 @@ data class PendingOrderPayment(val amount: Long, val time: Long, val note: Strin
  */
 class PendingOrderStore(context: Context) {
 
-    private val file = File(context.filesDir, "pending_orders.tsv")
+    private val dir: File = context.filesDir
+    private val file: File get() = StoreType.dataFile(dir, "pending_orders.tsv")
 
     @Synchronized
     fun all(): List<PendingOrder> = runCatching {

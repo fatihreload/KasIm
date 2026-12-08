@@ -1,5 +1,7 @@
 package com.printerstruk.app.sales
 
+import com.printerstruk.app.store.StoreType
+
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
@@ -10,11 +12,16 @@ import java.io.RandomAccessFile
  * Transaksi baru ditambahkan di akhir file, jadi menyimpan tetap cepat walaupun riwayat sudah banyak.
  * Panggil dari thread latar (Dispatchers.IO).
  */
-class SaleStore(private val file: File) {
+class SaleStore(private val fileProvider: () -> File) {
 
-    constructor(context: Context) : this(File(context.filesDir, "sales.txt"))
+    constructor(file: File) : this({ file })
+
+    constructor(context: Context) : this({ StoreType.dataFile(context.filesDir, "sales.txt") })
+
+    private val file: File get() = fileProvider()
 
     private var cache: MutableList<Sale>? = null
+    private var cachePath: String? = null
 
     @Synchronized
     fun all(): List<Sale> = loaded().toList()
@@ -77,6 +84,7 @@ class SaleStore(private val file: File) {
     }
 
     private fun loaded(): MutableList<Sale> {
+        if (cachePath != file.path) { cache = null; cachePath = file.path }
         cache?.let { return it }
         val list = if (file.exists()) SaleCodec.decode(file.readText(Charsets.UTF_8)).toMutableList() else mutableListOf()
         cache = list
