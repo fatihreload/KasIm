@@ -1,0 +1,13 @@
+FITUR GESER KIRI/KANAN DI RINGKASAN RIWAYAT PENJUALAN
+
+Kartu ringkasan Riwayat (Hari ini / Kemarin / 7 hari / dst) sekarang bisa digeser kiri-kanan:
+1. Halaman utama : Keuntungan, Penjualan, Modal, Transaksi, Barang (TIDAK diubah).
+2. Transfer      : Total Transfer, jumlah transaksi, barang, modal, keuntungan.
+3. QRIS          : Total QRIS, jumlah transaksi, barang, modal, keuntungan.
+4. Cicilan       : Sisa hutang saat ini, jumlah transaksi cicilan, total belanja cicilan,
+                   DP diterima, angsuran diterima, keuntungan sesuai uang masuk.
+Titik di bawah kartu menunjukkan halaman aktif. Data mengikuti periode yang dipilih.
+
+File baru : SnapScrollView.kt, res/layout/item_summary_page.xml
+File diubah: res/layout/section_history.xml, MainActivity.kt (renderSummaryPages)
+Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.

@@ -8870,6 +8870,114 @@ class MainActivity : AppCompatActivity() {
     private fun rupiahSigned(value: Long): String =
         if (value < 0) "-Rp ${ReceiptFormatter.rupiah(-value)}" else "Rp ${ReceiptFormatter.rupiah(value)}"
 
+    private var summaryPagerReady = false
+
+    /**
+     * Halaman tambahan di kartu ringkasan Riwayat (geser kiri/kanan): Transfer, QRIS, dan Cicilan.
+     * Hanya menampilkan data; angka kartu utama (halaman pertama) tidak diubah.
+     */
+    private fun renderSummaryPages(period: Period, list: List<Sale>, all: List<Sale>) {
+        val h = binding.sectionHistory
+        val pager = h.pagerSummary
+        val scroll = h.scrollSummary
+        val keepPage = scroll.currentPage()
+        while (pager.childCount > 1) pager.removeViewAt(pager.childCount - 1)
+        val label = periodLabel(period)
+
+        fun statCell(title: String, value: String): View = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@MainActivity, null, 0, R.style.StatLabel).apply { text = title })
+            addView(TextView(this@MainActivity, null, 0, R.style.StatValue).apply { text = value })
+        }
+
+        fun addPage(title: String, mainLabel: String, mainValue: String, rows: List<List<Pair<String, String>>>) {
+            val page = com.printerstruk.app.databinding.ItemSummaryPageBinding.inflate(layoutInflater, pager, false)
+            page.txtPageTitle.text = title
+            page.txtPageMainLabel.text = mainLabel
+            page.txtPageMainValue.text = mainValue
+            rows.forEachIndexed { index, cells ->
+                page.pageRows.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(if (index == 0) 14 else 10) }
+                    cells.forEach { (t, v) -> addView(statCell(t, v)) }
+                })
+            }
+            pager.addView(page.root)
+        }
+
+        fun methodPage(method: String) {
+            val rows = list.filter { it.isNonCash && PayMethod.normalize(it.method) == method }
+            val name = PayMethod.label(method)
+            addPage(
+                "$name · $label", "Total $name (tidak masuk laci)", money(rows.sumOf { it.total }),
+                listOf(
+                    listOf("Jumlah transaksi" to rows.size.toString(), "Barang terjual" to "${rows.sumOf { it.qty }} pcs"),
+                    listOf("Modal" to money(rows.sumOf { it.cost }), "Keuntungan" to rupiahSigned(rows.sumOf { it.profit }))
+                )
+            )
+        }
+        methodPage(PayMethod.TRANSFER)
+        methodPage(PayMethod.QRIS)
+
+        val credit = list.filter { it.isCredit && !it.isInstallment }
+        val installments = list.filter { it.isInstallment }
+        val debtIds = (credit + installments).mapNotNull { it.share?.debtId }.toSet()
+        val remaining = debtIds.sumOf { id ->
+            all.filter { it.share?.debtId == id }.minOfOrNull { it.share?.remainingAfter ?: 0L } ?: 0L
+        }
+        addPage(
+            "Cicilan · $label", "Sisa hutang saat ini", money(remaining),
+            listOf(
+                listOf("Jumlah transaksi" to credit.size.toString(), "Total belanja cicilan" to money(credit.sumOf { it.share?.creditTotal ?: 0L })),
+                listOf("DP diterima" to money(credit.sumOf { it.cashIn }), "Angsuran diterima" to money(installments.sumOf { it.cashIn })),
+                listOf("Keuntungan (sesuai uang masuk)" to rupiahSigned((credit + installments).sumOf { it.recognizedProfit }))
+            )
+        )
+
+        fun updateDots(selected: Int) {
+            val dots = h.dotsSummary
+            if (dots.childCount != pager.childCount) {
+                dots.removeAllViews()
+                repeat(pager.childCount) {
+                    dots.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginStart = dp(4); marginEnd = dp(4) }
+                    })
+                }
+            }
+            for (i in 0 until dots.childCount) {
+                val on = i == selected
+                dots.getChildAt(i).background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(ContextCompat.getColor(this@MainActivity, if (on) R.color.brand else R.color.text_secondary))
+                    alpha = if (on) 255 else 90
+                }
+            }
+        }
+
+        fun applyWidths() {
+            val w = scroll.width
+            if (w <= 0) return
+            var changed = false
+            for (i in 0 until pager.childCount) {
+                val lp = pager.getChildAt(i).layoutParams
+                if (lp.width != w) { lp.width = w; changed = true }
+            }
+            if (changed) pager.requestLayout()
+        }
+
+        if (!summaryPagerReady) {
+            summaryPagerReady = true
+            scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyWidths() }
+        }
+        scroll.onPageChanged = { updateDots(it) }
+        applyWidths()
+        updateDots(keepPage.coerceIn(0, pager.childCount - 1))
+        scroll.post { scroll.goToPage(keepPage, false) }
+    }
+
     private fun renderHistory(all: List<Sale>) {
         val h = binding.sectionHistory
         val period = currentPeriod()
@@ -8892,6 +9000,7 @@ class MainActivity : AppCompatActivity() {
             "agar penjualan berikutnya terhitung."
         h.btnPrintRecap.isEnabled = list.isNotEmpty() && !busy
         h.btnDeletePeriod.isEnabled = list.isNotEmpty()
+        renderSummaryPages(period, list, all)
 
         // Produk terlaris
         val top = SalesRecap.topProducts(list, 5)

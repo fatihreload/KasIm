@@ -80,7 +80,25 @@
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
 
-    <!-- Ringkasan periode -->
+    <!-- Ringkasan periode: geser kiri/kanan untuk Transfer, QRIS, dan Cicilan -->
+    <com.printerstruk.app.SnapScrollView
+        android:id="@+id/scrollSummary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/pagerSummary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/pageSummaryMain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
     <com.google.android.material.card.MaterialCardView
         style="@style/KasirCard"
         app:cardBackgroundColor="@color/brand"
@@ -210,6 +228,17 @@
                 android:visibility="gone" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+            </FrameLayout>
+        </LinearLayout>
+    </com.printerstruk.app.SnapScrollView>
+
+    <LinearLayout
+        android:id="@+id/dotsSummary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:orientation="horizontal" />
 
     <TextView
         android:id="@+id/txtHistoryEmpty"
