@@ -69,7 +69,7 @@ data class Sale(
     val cost: Long get() = items.filter { it.cost > 0L }.sumOf { it.cost * it.qty }
 
     /** Keuntungan dari barang yang modalnya diketahui, sudah dikurangi diskon & poin yang ditukar. */
-    val profit: Long get() = items.filter { it.cost > 0L }.sumOf { (it.price - it.cost) * it.qty } - discount - pointsValue
+    val profit: Long get() = items.filter { it.cost > 0L }.sumOf { (it.price - it.cost) * it.qty - it.bundleDiscount } - discount - pointsValue
 
     val hasUnknownCost: Boolean get() = items.any { it.cost <= 0L }
 }
@@ -383,7 +383,7 @@ object SalesRecap {
                     name = name,
                     qty = list.sumOf { it.qty },
                     revenue = list.sumOf { it.subtotal },
-                    profit = list.filter { it.cost > 0L }.sumOf { (it.price - it.cost) * it.qty },
+                    profit = list.filter { it.cost > 0L }.sumOf { (it.price - it.cost) * it.qty - it.bundleDiscount },
                     unknownCostQty = list.filter { it.cost <= 0L }.sumOf { it.qty }
                 )
             }

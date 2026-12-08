@@ -1,0 +1,10 @@
+PERBAIKAN SELISIH Rp 1.000 ANTARA MODAL, UNTUNG, DAN PENJUALAN
+
+Penyebab
+Harga banding (mis. "tiap 3 pcs harganya Rp X") mengurangi nilai belanja (subtotal), tetapi
+potongan itu tidak ikut dikurangkan pada hitungan keuntungan. Akibatnya untung terlalu besar
+sebesar potongan banding, sehingga modal + untung lebih besar dari penjualan.
+
+Perbaikan
+- Sale.profit sekarang mengurangi bundleDiscount per barang (sales/Sales.kt).
+- Untung dihitung dari data barang, jadi transaksi lama otomatis ikut benar tanpa migrasi.
