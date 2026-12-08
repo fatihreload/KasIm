@@ -42,7 +42,13 @@ data class Sale(
     val share: CashShare? = null
 ) {
     /** Uang yang benar-benar masuk dari transaksi ini (cicilan: hanya DP / angsuran yang sudah dibayar). */
-    val cashIn: Long get() = share?.cashIn ?: total
+    val cashIn: Long get() = share?.cashIn ?: if (isNonCash) 0L else total
+
+    /**
+     * True bila dibayar lewat Transfer/QRIS (bukan cicilan). Uangnya masuk rekening, bukan laci, sehingga
+     * nominalnya TIDAK dihitung di Riwayat/rekap; yang dicatat hanya produk, keuntungan, dan nama metodenya.
+     */
+    val isNonCash: Boolean get() = share == null && !PayMethod.isCash(method)
 
     /** Bagian modal dan keuntungan yang ikut terhitung sesuai uang yang sudah masuk. */
     val recognizedCost: Long get() = share?.cost ?: cost
@@ -362,7 +368,7 @@ object SalesRecap {
             if (!s.isInstallment) unknownQty += unknown.sumOf { it.qty }
             val unknownSubtotal = unknown.sumOf { it.subtotal }
             val share = s.share
-            unknownRevenue += if (share == null || share.creditTotal <= 0L) unknownSubtotal
+            unknownRevenue += if (s.isNonCash) 0L else if (share == null || share.creditTotal <= 0L) unknownSubtotal
             else unknownSubtotal * share.cashIn / share.creditTotal
         }
         return Recap(transactions, qty, revenue, cost, profit, unknownQty, unknownRevenue)

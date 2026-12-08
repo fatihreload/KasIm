@@ -1,0 +1,19 @@
+PERBAIKAN RIWAYAT UNTUK PEMBAYARAN TRANSFER / QRIS
+
+Masalah
+Penjualan Transfer/QRIS ikut dihitung sebagai uang masuk di Riwayat, Beranda, dan rekap,
+padahal uangnya tidak masuk laci, sehingga angka aplikasi beda dengan uang di laci.
+
+Perbaikan
+- Nominal transaksi Transfer/QRIS tidak dihitung di Riwayat, ringkasan Beranda, rekap
+  cetak/Telegram, dan total per hari.
+- Di daftar Riwayat dan Beranda, kolom nominal diganti tulisan "Transfer" atau "QRIS".
+- Produk, jumlah barang, dan keuntungan tetap tercatat (untung tetap ikut terhitung).
+- Detail transaksi menulis "Pembayaran: Transfer/QRIS" sebagai pengganti nominal penjualan.
+- Hitungan uang laci / modal awal (CashCalc) TIDAK diubah.
+- Transaksi tunai dan cicilan tidak berubah.
+
+File: sales/Sales.kt (Sale.cashIn, isNonCash, rekap), MainActivity.kt (tampilan Riwayat/Beranda/detail)
+
+Catatan: rincian "Masuk lewat" di laporan tutup toko tidak lagi menampilkan baris Transfer/QRIS
+karena nominalnya 0. Belum dikompilasi di lingkungan ini; mohon build dan uji.

@@ -5553,7 +5553,7 @@ class MainActivity : AppCompatActivity() {
                     sale.isCredit -> "${timeFormat.format(Date(sale.time))} · ${sale.qty} barang · cicilan"
                     else -> "${timeFormat.format(Date(sale.time))} · ${sale.qty} barang"
                 }
-                row.txtRecentTotal.text = "Rp ${ReceiptFormatter.rupiah(sale.cashIn)}"
+                row.txtRecentTotal.text = if (sale.isNonCash) PayMethod.label(sale.method) else "Rp ${ReceiptFormatter.rupiah(sale.cashIn)}"
                 row.root.setOnClickListener { showSaleDetail(sale) }
                 h.recentContainer.addView(row.root)
             }
@@ -8940,7 +8940,7 @@ class MainActivity : AppCompatActivity() {
                 else -> "$who${sale.qty} barang • untung ${rupiahSigned(sale.profit)}$unknown"
             }
             row.txtProductName.text = (if (sale.isInstallment) "Angsuran • " else "") + row.txtProductName.text
-            row.txtProductPrice.text = "Rp ${ReceiptFormatter.rupiah(sale.cashIn)}"
+            row.txtProductPrice.text = if (sale.isNonCash) PayMethod.label(sale.method) else "Rp ${ReceiptFormatter.rupiah(sale.cashIn)}"
             row.imgRowIcon.setImageResource(R.drawable.ic_row_receipt)
             row.root.setOnClickListener { showSaleDetail(sale) }
             h.salesContainer.addView(row.root)
@@ -8995,7 +8995,8 @@ class MainActivity : AppCompatActivity() {
                 if (sale.discount > 0L) append("Diskon: -Rp ${ReceiptFormatter.rupiah(sale.discount)}" + (if (sale.discountLabel.isNotBlank()) " (${sale.discountLabel})" else "") + "\n")
                 if (sale.pointsUsed > 0) append("Poin dipakai: ${sale.pointsUsed} (-Rp ${ReceiptFormatter.rupiah(sale.pointsValue)})\n")
                 if (sale.pointsEarned > 0) append("Poin didapat: ${sale.pointsEarned}\n")
-                append("Penjualan: Rp ${ReceiptFormatter.rupiah(sale.total)}\n")
+                if (sale.isNonCash) append("Pembayaran: ${PayMethod.label(sale.method)} (nominal tidak dihitung di Riwayat, tidak masuk laci)\n")
+                else append("Penjualan: Rp ${ReceiptFormatter.rupiah(sale.total)}\n")
                 sale.share?.let { sh ->
                     append("Uang masuk (DP): Rp ${ReceiptFormatter.rupiah(sh.cashIn)}\n")
                     append("Sisa hutang saat transaksi: Rp ${ReceiptFormatter.rupiah(sh.remainingAfter)}\n")
