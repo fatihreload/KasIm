@@ -127,7 +127,7 @@
         android:maxLines="1"
         android:text="Tampilkan semua produk"
         android:textSize="14sp"
-        app:icon="@drawable/btn3d_eye"
+        app:icon="@drawable/btn3d_box"
         app:iconGravity="textStart"
         app:iconPadding="8dp"
         app:iconSize="24dp"

@@ -6728,7 +6728,11 @@ class MainActivity : AppCompatActivity() {
         // Daftar bisa disembunyikan (pilihan pemilik); produk tetap tampil bila dicari.
         val showAll = prefs.showProductList
         pr.btnToggleProducts.text = if (showAll) "Sembunyikan produk" else "Tampilkan semua produk"
-        ButtonIcons.setIcon(pr.btnToggleProducts, R.drawable.btn3d_eye, 24, 8)
+        ButtonIcons.setIcon(
+            pr.btnToggleProducts,
+            if (showAll) R.drawable.btn3d_minus else R.drawable.btn3d_box,
+            24, 8
+        )
         val shown = if (query.isBlank() && !showAll) emptyList() else found
         // Kartu produk disusun 2 kolom: produk A di kiri, produk B di kanan, lalu ke bawah.
         shown.take(MAX_PRODUCT_ROWS).chunked(2).forEach { pair ->
@@ -9962,7 +9966,11 @@ class MainActivity : AppCompatActivity() {
         val choose = com.google.android.material.button.MaterialButton(this).apply {
             text = "Pilih menu yang dikunci ($selectedCount)"
             isAllCaps = false
-            setOnClickListener { showLockedMenuPicker() }
+            setOnClickListener {
+                showLockedMenuPicker {
+                    text = "Pilih menu yang dikunci (${lockedItemCount()})"
+                }
+            }
         }
         panel.addView(choose, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         biometricSwitch.setOnCheckedChangeListener { _, checked ->
@@ -10037,7 +10045,7 @@ class MainActivity : AppCompatActivity() {
 
     private class LockChoice(val box: CheckBox, val isPage: Boolean, val id: String)
 
-    private fun showLockedMenuPicker() {
+    private fun showLockedMenuPicker(onSaved: () -> Unit = {}) {
         val pages = lockablePages()
         val lockedPages = securitySettings.lockedPages()
         val choices = mutableListOf<LockChoice>()
@@ -10112,6 +10120,7 @@ class MainActivity : AppCompatActivity() {
                 securitySettings.setLockedPages(choices.filter { it.isPage && it.box.isChecked }.map { it.id }.toSet())
                 securitySettings.setUnlockedFeatures(choices.filter { !it.isPage && !it.box.isChecked }.map { it.id }.toSet())
                 updateSecurityStatus()
+                onSaved()
                 toast("Pilihan kunci menu disimpan.")
             }
             .showWithTopClose()
