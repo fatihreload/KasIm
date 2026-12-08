@@ -1,0 +1,21 @@
+PERBAIKAN NOTIF TELEGRAM TRANSAKSI CICILAN
+
+Masalah
+Notif kedua (laporan "Transaksi") untuk transaksi cicilan menulis "Bayar: Rp total - Status: Lunas",
+padahal belum lunas. Penyebab: laporan dikirim saat penjualan disimpan, sebelum catatan hutang
+dibuat, dan hanya membaca data penjualan biasa.
+
+Perbaikan
+- Laporan transaksi cicilan sekarang dikirim SETELAH hutang tercatat, dengan format:
+    Total: Rp 200.000 (4 barang)
+    Bayar (DP): Rp 0 · Status: Belum lunas
+    Sisa hutang: Rp 200.000
+- Baris "Hari ini" ikut dihitung dari uang yang benar-benar masuk (sama dengan Riwayat).
+- Notif pertama "HUTANG BARU DARI TRANSAKSI CICILAN" tidak diubah.
+- Transaksi biasa (tunai/transfer/QRIS) tidak berubah.
+
+File: MainActivity.kt (recordSale, showInstallmentSaleDialog, reportSaleToTelegram),
+      telegram/TelegramFormat.kt (sale)
+
+Catatan: belum dikompilasi di lingkungan ini. Mohon build lewat GitHub Actions dan uji:
+transaksi cicilan DP 0 dan DP sebagian -> notif kedua harus "Belum lunas" + "Sisa hutang".

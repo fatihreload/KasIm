@@ -78,7 +78,15 @@ object TelegramFormat {
         if (sale.pointsUsed > 0) sb.append("\nPoin dipakai: ").append(sale.pointsUsed).append(" (-").append(rp(sale.pointsValue)).append(")")
         sb.append("\n<b>Total: ").append(rp(sale.total)).append("</b> (").append(sale.qty).append(" barang)")
         if (!PayMethod.isCash(sale.method)) sb.append("\nBayar lewat: ").append(PayMethod.label(sale.method))
-        sale.paid?.let { paid ->
+        val credit = sale.share?.takeIf { !it.installment }
+        if (credit != null) {
+            // Transaksi cicilan: yang dibayar hanya DP, sisanya hutang. Jangan ditulis Lunas.
+            sb.append("\nBayar (DP): ").append(rp(credit.cashIn))
+            if (credit.remainingAfter > 0L) {
+                sb.append(" · Status: Belum lunas")
+                sb.append("\nSisa hutang: ").append(rp(credit.remainingAfter))
+            } else sb.append(" · Status: Lunas")
+        } else sale.paid?.let { paid ->
             if (sale.prepaid > 0L) {
                 // Pembayaran akhir dan DP awal adalah dua bagian dari total yang sama.
                 sb.append("\nBayar: ").append(rp(paid))

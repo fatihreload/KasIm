@@ -7765,7 +7765,7 @@ class MainActivity : AppCompatActivity() {
                         currentCustomer = customer
                         updateCustomerUi()
                         guardSavedSaleChange {
-                            recordSale(data, printed = false) {
+                            recordSale(data, printed = false, deferTelegram = true) { savedSale ->
                                 runCatching {
                                     val debtTitle = "Pembelian ${data.receiptNo}"
                                     val savedDebt = debtStore.add(Debt(
@@ -7780,6 +7780,8 @@ class MainActivity : AppCompatActivity() {
                                 }.onSuccess { debt ->
                                     reportDebtTelegram("🧾 HUTANG BARU DARI TRANSAKSI CICILAN", debt,
                                         "Transaksi ${data.receiptNo} berhasil dicatat. Pembayaran awal: ${money(firstPayment)}. Sisa hutang: ${money(debt.remaining)}.")
+                                    // Laporan transaksi dikirim setelah hutang tercatat, dengan status cicilan (bukan Lunas).
+                                    reportSaleToTelegram(savedSale, previous = null, creditPaid = firstPayment)
                                     if (debt.dueDate.isNotBlank()) DebtReminderScheduler.schedule(this@MainActivity, debt)
                                     refreshDebts()
                                     if (binding.sectionHistory.root.isVisible) refreshHistory()
@@ -7798,6 +7800,7 @@ class MainActivity : AppCompatActivity() {
                                             }
                                         }.show()
                                 }.onFailure { error ->
+                                    reportSaleToTelegram(savedSale, previous = null, creditPaid = firstPayment)
                                     toast("Penjualan tersimpan, tetapi catatan hutang gagal dibuat: ${error.message}. Segera catat hutang secara manual.")
                                 }
                             }
@@ -8630,7 +8633,13 @@ class MainActivity : AppCompatActivity() {
      */
     private class SaleResult(val sale: Sale, val lowStock: List<Product>, val stockFailed: Boolean)
 
-    private fun recordSale(data: ReceiptData, printed: Boolean, onSaved: (() -> Unit)? = null) {
+    private fun recordSale(
+        data: ReceiptData,
+        printed: Boolean,
+        /** True = laporan Telegram transaksi dikirim nanti oleh pemanggil (transaksi cicilan, setelah hutang dicatat). */
+        deferTelegram: Boolean = false,
+        onSaved: ((Sale) -> Unit)? = null
+    ) {
         val customer = currentCustomer
         val key = cartKey(data.items, data.paid, customer?.id ?: 0L, data.discount, data.pointsUsed) + "#DP" + pendingSalePrepaid
         val existing = currentSale
@@ -8689,7 +8698,7 @@ class MainActivity : AppCompatActivity() {
                     currentSaleKey = key
                 }
                 updateSaleStatus()
-                reportSaleToTelegram(saved, previous = existing)
+                if (!deferTelegram) reportSaleToTelegram(saved, previous = existing)
                 if (res.lowStock.isNotEmpty()) telegramNotice("📦", "Stok menipis", res.lowStock.joinToString("\n") { "${it.name}: ${it.stock}" })
                 LocalBackup.autoBackup(this@MainActivity)
                 if (binding.sectionHistory.root.isVisible) refreshHistory()
@@ -8703,7 +8712,7 @@ class MainActivity : AppCompatActivity() {
                 // Pesan stok menipis bisa lebih dari dua baris.
                 bar.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.maxLines = 4
                 bar.show()
-                onSaved?.invoke()
+                onSaved?.invoke(saved)
             }.onFailure { e ->
                 showError("Penjualan gagal disimpan ke Riwayat: ${e.message}")
             }
@@ -9282,9 +9291,20 @@ class MainActivity : AppCompatActivity() {
         TelegramReporter.report(body)
     }
 
-    private fun reportSaleToTelegram(sale: Sale, previous: Sale?) {
+    private fun reportSaleToTelegram(sale: Sale, previous: Sale?, creditPaid: Long? = null) {
         val tg = TelegramReporter.settings()
         if (!tg.enabled) return
+        // Transaksi cicilan: uang masuk hanya pembayaran awal (DP), sisanya menjadi hutang.
+        val reported = if (creditPaid == null) sale else {
+            val principal = sale.total
+            val dp = creditPaid.coerceIn(0L, principal)
+            fun part(v: Long) = if (principal <= 0L) 0L else v * dp / principal
+            sale.copy(share = com.printerstruk.app.sales.CashShare(
+                cashIn = dp, cost = part(sale.cost), profit = part(sale.profit),
+                installment = false, debtId = 0L, creditTotal = principal,
+                remainingAfter = (principal - dp).coerceAtLeast(0L)
+            ))
+        }
         val store = prefs.storeName
         val showProfit = tg.showProfit
         val dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US).format(Date(sale.time))
@@ -9297,7 +9317,7 @@ class MainActivity : AppCompatActivity() {
             }
             // Transaksi yang diubah dengan PIN langsung dilaporkan, walaupun mode Offline.
             TelegramReporter.report(
-                TelegramFormat.sale(store, sale, dateTime, today, showProfit, previous),
+                TelegramFormat.sale(store, reported, dateTime, today, showProfit, previous),
                 sendNow = previous != null
             )
             val stockProducts = withContext(Dispatchers.IO) { productStore.all() }
