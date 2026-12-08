@@ -1,0 +1,8 @@
+FITUR ASISTEN SUARA KASIR
+
+- Text-to-Speech bahasa Indonesia membacakan nama produk, jumlah (jika lebih dari satu), harga subtotal barang, dan total belanja terbaru.
+- Aktif secara default.
+- Pengaturan tersedia melalui Lainnya > Manajemen Toko > Asisten suara kasir.
+- Tersedia tombol Tes suara dan pilihan aktif/nonaktif.
+- Menggunakan mesin Text-to-Speech Android; pastikan suara/data bahasa Indonesia tersedia di pengaturan Text-to-Speech perangkat.
+- Tidak memerlukan izin mikrofon atau koneksi internet.

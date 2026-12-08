@@ -16,6 +16,11 @@ class Prefs(context: Context) {
         get() = if (sp.getBoolean("paper_80", false)) Paper.MM80 else Paper.MM58
         set(value) = sp.edit().putBoolean("paper_80", value == Paper.MM80).apply()
 
+    /** Asisten suara kasir untuk pembacaan produk dan total transaksi. */
+    var voiceAssistantEnabled: Boolean
+        get() = sp.getBoolean("voice_assistant_enabled", true)
+        set(value) = sp.edit().putBoolean("voice_assistant_enabled", value).apply()
+
     var themeMode: String
         get() = sp.getString("theme_mode", "system") ?: "system"
         set(value) = sp.edit().putString("theme_mode", value).apply()

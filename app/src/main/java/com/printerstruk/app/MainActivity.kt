@@ -154,6 +154,7 @@ import com.printerstruk.app.receipt.PrintLine
 import com.printerstruk.app.receipt.ReceiptItem
 import com.printerstruk.app.sales.CreditSales
 import com.printerstruk.app.sales.PayMethod
+import com.printerstruk.app.sales.CashierVoice
 import com.printerstruk.app.sales.Period
 import com.printerstruk.app.sales.PeriodKind
 import com.printerstruk.app.sales.Periods
@@ -205,6 +206,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Prefs
+    private lateinit var cashierVoice: CashierVoice
 
     private var bluetoothAdapter: BluetoothAdapter? = null
     private var pairedDevices: List<BluetoothDevice> = emptyList()
@@ -515,6 +517,7 @@ class MainActivity : AppCompatActivity() {
         playThemeSwitchFade()
         ensureDebtReminderNotifications()
         prefs = Prefs(this)
+        cashierVoice = CashierVoice(this)
         StoreType.current = prefs.storeType
         productStore = ProductStore(this)
         products = productStore.all()
@@ -627,6 +630,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         trialExpiryHandler.removeCallbacks(trialExpiryCheck)
+        if (::cashierVoice.isInitialized) cashierVoice.shutdown()
         super.onDestroy()
         if (TelegramReporter.onChanged === telegramListener) TelegramReporter.onChanged = null
         if (isFinishing) PrinterConnection.disconnect()
@@ -1543,6 +1547,7 @@ class MainActivity : AppCompatActivity() {
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
+            managementRow(column, "Asisten suara kasir", "Bacakan nama produk, harga, dan total saat barang ditambahkan", "🔊") { showCashierVoiceSettings() }
             managementRow(column, "Poin & diskon", "Atur poin pelanggan dan pilihan diskon (PIN pemilik)", "🎁") {
                 requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.", "loyalty") { openPage(Page.LOYALTY) }
             }
@@ -1563,6 +1568,27 @@ class MainActivity : AppCompatActivity() {
         heading.setOnClickListener {
             Motion.toggleMenu(card)
         }
+    }
+
+    private fun showCashierVoiceSettings() {
+        val enabled = CheckBox(this).apply {
+            text = "Aktifkan suara otomatis saat produk masuk ke transaksi"
+            isChecked = prefs.voiceAssistantEnabled
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Asisten suara kasir")
+            .setMessage("Saat produk dipindai atau ditambahkan, aplikasi membacakan nama produk, harga/jumlah, dan total belanja terbaru. Suara menggunakan mesin Text-to-Speech di HP.")
+            .setView(enabled)
+            .setNeutralButton("Tes suara") { _, _ ->
+                if (::cashierVoice.isInitialized) cashierVoice.speakTest()
+            }
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan") { _, _ ->
+                prefs.voiceAssistantEnabled = enabled.isChecked
+                toast(if (enabled.isChecked) "Asisten suara diaktifkan" else "Asisten suara dinonaktifkan")
+            }
+            .showWithTopClose()
     }
 
     private fun setupMoreGroupCollapse() {
@@ -3381,7 +3407,9 @@ class MainActivity : AppCompatActivity() {
             val inCart = items.filter { it.productId == product.id && it.unitQty == unit.unitQty }.sumOf { it.qty }
             val need = pending.qty - inCart
             if (need > 0) {
-                CartOps.add(items, unit.cartName(product), product.priceForUnit(unit.unitQty, unit.price), need, unit.cost, product.id, unit.unitQty)
+                val unitPrice = product.priceForUnit(unit.unitQty, unit.price)
+                CartOps.add(items, unit.cartName(product), unitPrice, need, unit.cost, product.id, unit.unitQty)
+                announceCartAddition(unit.cartName(product), need, unitPrice)
                 added++
             }
         }
@@ -3408,7 +3436,9 @@ class MainActivity : AppCompatActivity() {
             }
             val units = product.sellUnits()
             val unit = units.firstOrNull { it.unitQty == pending.unitQty } ?: units[0]
-            CartOps.add(items, unit.cartName(product), product.priceForUnit(unit.unitQty, unit.price), pending.qty, unit.cost, product.id, unit.unitQty)
+            val unitPrice = product.priceForUnit(unit.unitQty, unit.price)
+            CartOps.add(items, unit.cartName(product), unitPrice, pending.qty, unit.cost, product.id, unit.unitQty)
+            announceCartAddition(unit.cartName(product), pending.qty, unitPrice)
             moved += pending
         }
         if (moved.isEmpty()) {
@@ -5838,6 +5868,14 @@ class MainActivity : AppCompatActivity() {
         renderItems()
     }
 
+    /** Membacakan produk yang baru masuk dan total keranjang setelah penambahan. */
+    private fun announceCartAddition(name: String, qty: Int, unitPrice: Long) {
+        if (!::cashierVoice.isInitialized || !::prefs.isInitialized) return
+        val lineTotal = (unitPrice.coerceAtLeast(0L) * qty.coerceAtLeast(0)).coerceAtLeast(0L)
+        val cartTotal = items.sumOf { it.subtotal.coerceAtLeast(0L) }
+        cashierVoice.announce(prefs.voiceAssistantEnabled, name, qty, lineTotal, cartTotal)
+    }
+
     private fun addItemFromInputs() {
         val r = binding.sectionReceipt
         val name = r.inputItemName.text?.toString()?.trim().orEmpty()
@@ -5860,6 +5898,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         CartOps.add(items, name, price, qty)
+        announceCartAddition(name, qty, price)
         r.inputItemName.setText("")
         r.inputItemQty.setText("1")
         r.inputItemPrice.setText("")
@@ -6133,6 +6172,7 @@ class MainActivity : AppCompatActivity() {
                 CartOps.add(items, name, finalPrice, qty, unit.cost, p.id, unit.unitQty)
             }
             renderItems()
+            announceCartAddition(name, qty, finalPrice)
             after(combined)
         }
     }
