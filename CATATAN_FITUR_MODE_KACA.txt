@@ -22,3 +22,9 @@ Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.
 PEMBARUAN: pergantian mode lebih cepat
 - Malam -> Kaca diterapkan langsung saat diketuk (tanpa menunggu, tanpa buat ulang layar).
 - Jeda sebelum pergantian lain (Siang <-> Malam, Kaca -> Siang) dipersingkat dari 220 ms menjadi 90 ms.
+
+PEMBARUAN 2: Siang <-> Malam dan Kaca -> Siang langsung ganti
+- Tidak ada lagi jeda menunggu bulatan toggle: tema langsung diganti saat diketuk.
+- Pemudaran transisi dipercepat dari 420 ms menjadi 180 ms.
+- Catatan: pergantian yang mengubah warna dasar (siang <-> malam) tetap membuat ulang layar, jadi
+  masih ada waktu muat singkat yang tergantung kecepatan HP.

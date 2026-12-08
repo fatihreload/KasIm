@@ -1425,7 +1425,7 @@ class MainActivity : AppCompatActivity() {
         binding.root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 binding.root.viewTreeObserver.removeOnPreDrawListener(this)
-                overlay.animate().alpha(0f).setDuration(420L)
+                overlay.animate().alpha(0f).setDuration(180L)
                     .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f)).withEndAction {
                     decor.removeView(overlay)
                     snapshot.recycle()
@@ -1509,22 +1509,19 @@ class MainActivity : AppCompatActivity() {
                 GlassTheme.install(this, binding.root as ViewGroup)
                 return@setOnClickListener
             }
-            // Tunggu bulatan selesai bergeser, lalu foto layar dipakai sebagai penutup selama
-            // Activity dibuat ulang dan dipudarkan perlahan (transisi warna lembut).
+            // Langsung ganti tanpa menunggu: foto layar saat ini dipakai sebagai penutup selama
+            // Activity dibuat ulang, lalu dipudarkan cepat. Bulatan toggle sudah tampil di posisi baru.
+            captureThemeSnapshot()
+            val mine = themeSwitchSnapshot
+            AppCompatDelegate.setDefaultNightMode(
+                if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
+            // Bila Activity ternyata tidak dibuat ulang (tema sudah sama dengan sistem),
+            // buang foto layar lama agar tidak dipakai di pembuatan Activity berikutnya.
             h.toggleDayNight.postDelayed({
-                captureThemeSnapshot()
-                val mine = themeSwitchSnapshot
-                // Terapkan tema; AppCompat akan membuat ulang Activity bila diperlukan.
-                AppCompatDelegate.setDefaultNightMode(
-                    if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-                )
-                // Bila Activity ternyata tidak dibuat ulang (tema sudah sama dengan sistem),
-                // buang foto layar lama agar tidak dipakai di pembuatan Activity berikutnya.
-                h.toggleDayNight.postDelayed({
-                    themeSwitching = false
-                    if (themeSwitchSnapshot === mine) themeSwitchSnapshot = null
-                }, 800L)
-            }, 90L)
+                themeSwitching = false
+                if (themeSwitchSnapshot === mine) themeSwitchSnapshot = null
+            }, 800L)
         }
     }
 
