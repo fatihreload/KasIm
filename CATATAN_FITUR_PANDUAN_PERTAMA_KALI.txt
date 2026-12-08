@@ -1,0 +1,19 @@
+FITUR PANDUAN PENGGUNAAN (TAMPIL SAAT PERTAMA KALI DIBUKA)
+
+- Layar panduan: GuideActivity.kt. Isinya 21 halaman, satu halaman per menu (Beranda, printer,
+  nama/jenis toko, PIN, Produk, Transaksi, Diskon & poin, Pelanggan, Hutang, Riwayat, Laporan,
+  Cek stok, Stok menipis, Telegram, Cetak, Scan struk pembelian, Manajemen Toko,
+  Arsip/Backup, masalah umum, penutup).
+- Tampil otomatis SATU KALI saat MainActivity pertama dibuka setelah pemasangan baru
+  (yaitu setelah pengguna menekan Coba Gratis 3 Hari atau berhasil aktivasi).
+- Pengguna lama yang hanya memperbarui APK tidak dipaksa melihatnya (Prefs.shouldShowGuide()
+  menganggap pengaturan yang sudah ada sebagai "sudah pernah"). Mereka bisa membukanya sendiri.
+- Bisa dibuka lagi kapan saja: Lainnya > Panduan Penggunaan (kartu paling atas).
+- Tombol: Kembali / Lanjut, Daftar isi (loncat ke menu tertentu), Lewati / Tutup.
+- Jika teks di aplikasi berubah (nama menu, tombol), perbarui isi buildPages() di GuideActivity.kt.
+
+File baru   : GuideActivity.kt
+File diubah : Prefs.kt (guideSeen, shouldShowGuide), MainActivity.kt (pemicu pertama kali + baris menu),
+              res/layout/section_more.xml (kartu Panduan Penggunaan), AndroidManifest.xml (GuideActivity)
+Catatan     : belum dikompilasi di lingkungan ini (tanpa Gradle/internet). Mohon build lewat GitHub Actions
+              dan uji.

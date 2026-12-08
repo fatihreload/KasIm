@@ -575,6 +575,11 @@ class MainActivity : AppCompatActivity() {
 
         refreshDevices(requestIfNeeded = true)
         updateConnectionUi()
+
+        // Pemasangan baru: tampilkan panduan penggunaan satu kali saat aplikasi pertama dibuka.
+        if (savedInstanceState == null && prefs.shouldShowGuide()) {
+            startActivity(Intent(this, GuideActivity::class.java).putExtra(GuideActivity.EXTRA_FIRST_RUN, true))
+        }
     }
 
     override fun onResume() {
@@ -1316,6 +1321,7 @@ class MainActivity : AppCompatActivity() {
         m.rowMorePrinter.setOnClickListener { openPage(Page.PRINTER) }
         m.rowMorePin.setOnClickListener { manageOwnerPin() }
         m.rowMoreSecurity.setOnClickListener { showSecuritySettings() }
+        m.rowMoreGuide.setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
         updateSecurityStatus()
         addManagementMenuRows()
         setupMoreGroupCollapse()

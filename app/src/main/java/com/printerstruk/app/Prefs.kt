@@ -82,6 +82,23 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("chrome_dither", false)
         set(value) = sp.edit().putBoolean("chrome_dither", value).apply()
 
+    /** Panduan penggunaan sudah dilihat/ditutup (tampil otomatis hanya sekali). */
+    var guideSeen: Boolean
+        get() = sp.getBoolean("guide_seen", true)
+        set(value) = sp.edit().putBoolean("guide_seen", value).apply()
+
+    /**
+     * True hanya untuk pemasangan baru yang belum pernah melihat panduan.
+     * Pengguna lama yang memperbarui aplikasi (sudah punya pengaturan tersimpan) tidak dipaksa melihatnya;
+     * mereka tetap bisa membukanya di Lainnya > Panduan Penggunaan.
+     */
+    fun shouldShowGuide(): Boolean {
+        if (!sp.contains("guide_seen")) {
+            sp.edit().putBoolean("guide_seen", sp.all.isNotEmpty()).apply()
+        }
+        return !guideSeen
+    }
+
     companion object {
         const val DEFAULT_FOOTER = "Terima kasih atas kunjungan Anda"
     }
