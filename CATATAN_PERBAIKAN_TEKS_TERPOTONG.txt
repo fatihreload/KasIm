@@ -1,0 +1,7 @@
+PERBAIKAN TEKS TERPOTONG PADA TOMBOL PILIHAN
+
+Tombol pilihan 3 kolom memakai ikon di samping teks sehingga teks terpotong ("Te...", "Ka...", "No...", "QR...").
+Perbaikan: ikon dipindah ke atas teks, padding dikecilkan, teks 13sp satu baris, sehingga nama tampil penuh.
+- Cetak Teks  : Posisi (Kiri/Tengah/Kanan) dan Ukuran huruf (Normal/Tinggi/Besar)
+- QR & Barcode: Jenis kode (QR Code/Barcode/EAN)
+File: res/layout/section_text.xml, res/layout/section_code.xml

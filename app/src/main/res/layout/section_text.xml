@@ -59,7 +59,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Kiri" app:icon="@drawable/btn3d_align_l" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Kiri" app:icon="@drawable/btn3d_align_l" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="top" app:iconPadding="2dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:maxLines="1" android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAlignCenter"
@@ -67,7 +67,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Tengah" app:icon="@drawable/btn3d_align_c" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Tengah" app:icon="@drawable/btn3d_align_c" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="top" app:iconPadding="2dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:maxLines="1" android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAlignRight"
@@ -75,7 +75,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Kanan" app:icon="@drawable/btn3d_align_r" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Kanan" app:icon="@drawable/btn3d_align_r" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="top" app:iconPadding="2dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:maxLines="1" android:textSize="13sp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <TextView
@@ -98,7 +98,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Normal" app:icon="@drawable/btn3d_size_n" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Normal" app:icon="@drawable/btn3d_size_n" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="top" app:iconPadding="2dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:maxLines="1" android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSizeTall"
@@ -106,7 +106,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Tinggi" app:icon="@drawable/btn3d_size_t" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Tinggi" app:icon="@drawable/btn3d_size_t" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="top" app:iconPadding="2dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:maxLines="1" android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSizeLarge"
@@ -114,7 +114,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Besar" app:icon="@drawable/btn3d_size_l" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="textStart" app:iconPadding="8dp" />
+                    android:text="Besar" app:icon="@drawable/btn3d_size_l" app:iconTint="@null" app:iconSize="24dp" app:iconGravity="top" app:iconPadding="2dp" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:maxLines="1" android:textSize="13sp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <com.google.android.material.checkbox.MaterialCheckBox
