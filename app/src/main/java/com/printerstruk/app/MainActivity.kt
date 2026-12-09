@@ -7027,7 +7027,7 @@ class MainActivity : AppCompatActivity() {
             R.id.rowBasePrice, R.id.txtProductProfit, R.id.txtSellUnitHeading,
             R.id.checkSellBase, R.id.layoutBaseUnitName, R.id.checkSellPack,
             R.id.blockPack, R.id.checkSellDus, R.id.blockDus -> 1
-            R.id.checkTrackStock, R.id.layoutInitialUnitStock, R.id.layoutProductStock, R.id.layoutProductExpiry -> 2
+            R.id.checkTrackStock, R.id.layoutProductStock, R.id.layoutProductExpiry -> 2
             R.id.checkBanding, R.id.blockBanding -> 3
             else -> 0
         }
@@ -7163,9 +7163,12 @@ class MainActivity : AppCompatActivity() {
             val on = pdb.checkTrackStock.isChecked || autoUnitStock
             val baseOn = !grosirStore || pdb.checkSellBase.isChecked
             val mixedUnitStock = grosirStore && baseOn && (pdb.checkSellPack.isChecked || pdb.checkSellDus.isChecked)
-            pdb.layoutInitialUnitStock.isVisible = on && mixedUnitStock
             pdb.layoutInitialDusStock.isVisible = mixedUnitStock && pdb.checkSellDus.isChecked
             pdb.layoutInitialPackStock.isVisible = mixedUnitStock && pdb.checkSellPack.isChecked
+            // Total Pack dihitung otomatis bila Dus aktif; bila hanya Pack, pengguna mengisi total Pack.
+            pdb.inputInitialPackStock.isFocusable = !pdb.checkSellDus.isChecked
+            pdb.inputInitialPackStock.isFocusableInTouchMode = !pdb.checkSellDus.isChecked
+            pdb.inputInitialPackStock.isClickable = !pdb.checkSellDus.isChecked
             pdb.layoutProductStock.isVisible = on && !autoUnitStock
             val baseWord = if (autoUnitStock) if (pdb.checkSellPack.isChecked) "Pack" else "Dus" else pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
             pdb.layoutProductStock.hint = if (mixedUnitStock) "Jumlah sisa ${baseWord} (di luar Dus/Pack)" else "Stok saat ini (dalam $baseWord)"
@@ -7192,6 +7195,8 @@ class MainActivity : AppCompatActivity() {
             val totalBase = if (hasPack && pdb.checkSellBase.isChecked) totalPacks * rencengPerPack else totalPacks
             pdb.txtDusPackCalculation.text = if (hasDus && hasPack) "$dusCount Dus × $packsPerDus Pack = $totalPacks Pack" else "Isi 1 Dus = $packsPerDus Pack"
             pdb.txtPackBaseCalculation.text = if (hasPack && pdb.checkSellBase.isChecked) "$totalPacks Pack × $rencengPerPack Renceng = $totalBase Renceng" else "Total stok Pack: $totalPacks Pack"
+            pdb.txtTotalBaseStock.text = "Total Renceng: $totalBase Renceng (otomatis)"
+            pdb.txtTotalBaseStock.isVisible = pdb.checkSellBase.isChecked
         }
         pdb.inputInitialDusStock.doAfterTextChanged { updateAutomaticStockPreview() }
         pdb.inputInitialPackStock.doAfterTextChanged { if (!updatingPackStockFromDus) updateAutomaticStockPreview() }
@@ -7366,7 +7371,7 @@ class MainActivity : AppCompatActivity() {
                 val stockLong = when {
                     autoPackStock -> parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L
                     autoDusStock -> parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L
-                    mixedUnitStock -> initialDusCount * (if (pdb.checkSellPack.isChecked) (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L) * (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L) else (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L)) + initialPackCount * (if (pdb.checkSellPack.isChecked) (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L) else 0L) + baseStockInput
+                    mixedUnitStock -> (if (pdb.checkSellPack.isChecked) initialPackCount * (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L) else initialDusCount * (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L)) + baseStockInput
                     track -> baseStockInput
                     else -> 0L
                 }
