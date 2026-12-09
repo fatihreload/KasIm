@@ -28,3 +28,14 @@ PEMBARUAN 2: Siang <-> Malam dan Kaca -> Siang langsung ganti
 - Pemudaran transisi dipercepat dari 420 ms menjadi 180 ms.
 - Catatan: pergantian yang mengubah warna dasar (siang <-> malam) tetap membuat ulang layar, jadi
   masih ada waktu muat singkat yang tergantung kecepatan HP.
+
+PEMBARUAN 3: Siang <-> Malam dan Kaca -> Siang tidak lagi tertunda
+Penyebab jeda: pergantian yang mengubah warna dasar membuat ulang Activity, dan saat itu
+onCreate membaca ulang produk, pelanggan, hutang, dan poin dari berkas (urai JSON) serta
+menjadwalkan ulang alarm hutang, semuanya di thread utama.
+Perbaikan (MainActivity.kt):
+- Data produk, pelanggan, hutang, dan poin dibawa dari Activity lama ke yang baru (tanpa baca berkas ulang).
+- Penjadwalan alarm hutang dipindah ke thread latar dan dilewati saat ganti tema.
+- Izin notifikasi / permintaan Bluetooth tidak diulang saat ganti tema.
+- Bulatan toggle langsung di posisi akhir sebelum foto layar diambil (tidak lompat saat transisi).
+Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji di HP.

@@ -514,20 +514,28 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         // Setelah ganti tema / putar layar, jangan memutar animasi masuk di bawah penutup transisi.
         skipFirstPageAnim = themeSwitchSnapshot != null || savedInstanceState != null
+        // Recreate karena ganti tema: pakai ulang data lama & lewati pekerjaan awal yang tidak perlu.
+        val carry = themeCarry
+        themeCarry = null
+        val fromThemeSwitch = carry != null && themeSwitchSnapshot != null
         playThemeSwitchFade()
-        ensureDebtReminderNotifications()
+        if (!fromThemeSwitch) ensureDebtReminderNotifications()
         prefs = Prefs(this)
         cashierVoice = CashierVoice(this)
         StoreType.current = prefs.storeType
         productStore = ProductStore(this)
-        products = productStore.all()
+        products = if (fromThemeSwitch) carry!!.products else productStore.all()
         customerStore = CustomerStore(this)
-        customers = customerStore.all()
+        customers = if (fromThemeSwitch) carry!!.customers else customerStore.all()
         saleStore = SaleStore(this)
         debtStore = DebtStore(this)
         supplierDebtStore = SupplierDebtStore(this)
-        debts = debtStore.all()
-        DebtReminderScheduler.scheduleAll(this)
+        debts = if (fromThemeSwitch) carry!!.debts else debtStore.all()
+        if (!fromThemeSwitch) {
+            // Penjadwalan alarm membaca berkas hutang: jangan di thread utama.
+            val appCtx = applicationContext
+            Thread { runCatching { DebtReminderScheduler.scheduleAll(appCtx) } }.start()
+        }
         expenseStore = ExpenseStore(this)
         activityLog = ActivityLogStore(this)
         cashFloatStore = CashFloatStore(this)
@@ -537,7 +545,7 @@ class MainActivity : AppCompatActivity() {
         returnItemStore = ReturnItemStore(this)
         pendingOrderStore = PendingOrderStore(this)
         loyaltyStore = LoyaltyStore(this)
-        loyalty = loyaltyStore.load()
+        loyalty = if (fromThemeSwitch) carry!!.loyalty else loyaltyStore.load()
         purchaseImportStore = PurchaseImportStore(this)
         ownerPin = OwnerPinManager(PrefsKeyValueStore(this))
         securitySettings = SecuritySettingsStore(this)
@@ -573,7 +581,7 @@ class MainActivity : AppCompatActivity() {
             openPage(Page.CHROME)
         }
 
-        refreshDevices(requestIfNeeded = true)
+        refreshDevices(requestIfNeeded = !fromThemeSwitch)
         updateConnectionUi()
 
         // Pemasangan baru: tampilkan panduan penggunaan satu kali saat aplikasi pertama dibuka.
@@ -1519,7 +1527,9 @@ class MainActivity : AppCompatActivity() {
             }
             val goNight = next != "light"
             prefs.themeMode = next
-            render(next, animate = true)
+            // Bulatan hanya dianimasikan untuk Kaca (tanpa buat ulang layar). Untuk siang/malam,
+            // Activity dibuat ulang, jadi bulatan langsung di posisi akhir agar foto layar sudah benar.
+            render(next, animate = next == GlassTheme.MODE)
             if (next == GlassTheme.MODE) {
                 // Malam -> Kaca memakai warna yang sama: terapkan langsung, tanpa menunggu dan tanpa buat ulang layar.
                 themeSwitching = false
@@ -1531,6 +1541,7 @@ class MainActivity : AppCompatActivity() {
             // Activity dibuat ulang, lalu dipudarkan cepat. Bulatan toggle sudah tampil di posisi baru.
             captureThemeSnapshot()
             val mine = themeSwitchSnapshot
+            themeCarry = ThemeCarry(products, customers, debts, loyalty)
             AppCompatDelegate.setDefaultNightMode(
                 if (goNight) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
             )
@@ -1538,7 +1549,7 @@ class MainActivity : AppCompatActivity() {
             // buang foto layar lama agar tidak dipakai di pembuatan Activity berikutnya.
             h.toggleDayNight.postDelayed({
                 themeSwitching = false
-                if (themeSwitchSnapshot === mine) themeSwitchSnapshot = null
+                if (themeSwitchSnapshot === mine) { themeSwitchSnapshot = null; themeCarry = null }
             }, 800L)
         }
     }
@@ -10783,6 +10794,18 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** Tangkapan layar sementara untuk transisi halus saat berganti mode siang/malam. */
         private var themeSwitchSnapshot: Bitmap? = null
+
+        /**
+         * Data yang sudah dimuat Activity lama, dibawa ke Activity baru saat berganti siang/malam
+         * agar tidak membaca ulang berkas dan mengurai JSON di thread utama (penyebab jeda).
+         */
+        private class ThemeCarry(
+            val products: List<Product>,
+            val customers: List<Customer>,
+            val debts: List<Debt>,
+            val loyalty: LoyaltySettings,
+        )
+        private var themeCarry: ThemeCarry? = null
 
         private const val STATE_PAGES = "pages"
         private const val RECENT_ROWS = 3
