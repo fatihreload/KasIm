@@ -6745,7 +6745,11 @@ class MainActivity : AppCompatActivity() {
                 c.txtCardStockLabel.text = "Stok ${stockUnit.label}"
                 val whole = p.stock / perUnit
                 val rest = p.stock % perUnit
-                c.txtCardStock.text = if (perUnit > 1 && rest != 0) "$whole (+$rest)" else whole.toString()
+                c.txtCardStock.text = whole.toString()
+                if (perUnit > 1 && rest != 0) {
+                    c.txtCardStockRest.text = "+ $rest ${StoreType.baseWord}"
+                    c.txtCardStockRest.isVisible = true
+                }
                 c.txtCardStock.setTextColor(if (StockOps.isLow(p)) alertRed else okGreen)
             }
         }

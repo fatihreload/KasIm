@@ -51,6 +51,17 @@
                 android:textColor="@color/status_ok"
                 android:textSize="20sp"
                 android:textStyle="bold" />
+
+            <!-- Sisa renceng bila stok Pack/Dus tidak habis dibagi, mis. "+ 6 renceng" -->
+            <TextView
+                android:id="@+id/txtCardStockRest"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <ImageButton
