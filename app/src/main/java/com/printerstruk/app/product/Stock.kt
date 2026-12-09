@@ -55,6 +55,18 @@ object StockOps {
     /** Tampilkan stok gabungan sebagai Dus + Pack + satuan dasar bila hierarki tersedia. */
     fun formatQuantity(p: Product, quantity: Int): String {
         var remaining = quantity.coerceAtLeast(0)
+        // Produk grosir tanpa Renceng menyimpan stok langsung dalam Pack atau Dus.
+        if (!p.sellsBase) {
+            if (p.hasPack && p.hasDus && p.dusPackQty > 0) {
+                val dus = remaining / p.dusPackQty
+                return if (dus > 0) "$remaining Pack (setara $dus Dus)" else "$remaining Pack"
+            }
+            return when {
+                p.hasPack -> "$remaining Pack"
+                p.hasDus -> "$remaining Dus"
+                else -> "$remaining ${p.baseUnitWord}"
+            }
+        }
         if (p.hasDus && p.dusPackQty > 0 && p.packQty > 0) {
             val dus = remaining / p.dusQty
             remaining %= p.dusQty

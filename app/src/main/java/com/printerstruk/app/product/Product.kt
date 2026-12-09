@@ -47,9 +47,9 @@ data class Product(
     /** Harga per renceng (dasar). Bila renceng tidak dijual, dihitung dari harga dus/pack dibagi isinya. */
     val pricePerBase: Long
         get() = when {
-            sellsBase || price > 0L -> price
-            hasDus -> dusPrice / dusQty
-            hasPack -> packPrice / packQty
+            sellsBase -> price
+            !sellsBase && hasPack -> packPrice
+            !sellsBase && hasDus -> dusPrice
             else -> price
         }
 
@@ -62,8 +62,8 @@ data class Product(
         val percent = discountPercent.coerceIn(0, 100)
         return if (percent == 0) basePrice else (((basePrice / 100L) * (100 - percent)) + ((basePrice % 100L) * (100 - percent)) / 100L).coerceAtLeast(0L)
     }
-    val hasPack: Boolean get() = packQty >= 2 && packPrice > 0L
-    val hasDus: Boolean get() = dusQty >= 2 && dusPrice > 0L
+    val hasPack: Boolean get() = (if (!sellBase && StoreType.isGrosir) packQty >= 1 else packQty >= 2) && packPrice > 0L
+    val hasDus: Boolean get() = (if (!sellBase && StoreType.isGrosir && !hasPack) dusQty >= 1 else dusQty >= 2) && dusPrice > 0L
     val hasMultiUnit: Boolean get() = hasPack || hasDus
 
     /** Banding aktif bila isi minimal 2 dan harganya memang lebih murah dari harga biasa. */
@@ -72,13 +72,20 @@ data class Product(
     /** Pilihan jual: setiap unit memakai jumlah satuan dasar yang benar untuk mengurangi stok gabungan. */
     fun sellUnits(): List<SellUnit> = buildList {
         if (sellsBase) add(SellUnit(baseUnitLabel, 1, price, cost))
-        // Toko eceran hanya menampilkan satuan; Pack dan Dus khusus toko grosir.
-        if (StoreType.isGrosir && hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
-        if (StoreType.isGrosir && hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
+        // Bila Renceng dimatikan, stok memakai Pack sebagai satuan dasar.
+        // Satu Pack mengurangi 1 stok Pack; satu Dus mengurangi sejumlah Pack di dalamnya.
+        if (StoreType.isGrosir && hasPack) add(SellUnit(SellUnit.PACK, if (!sellsBase) 1 else packQty, packPrice, packCost))
+        if (StoreType.isGrosir && hasDus) {
+            val dusStockQty = if (!sellsBase && hasPack) dusPackQty.coerceAtLeast(1) else if (!sellsBase) 1 else dusQty
+            add(SellUnit(SellUnit.DUS, dusStockQty, dusPrice, dusCost))
+        }
     }
 
     /** Nama jual untuk baris belanja yang isinya [unitQty] renceng. */
     fun unitLabelOf(unitQty: Int): String = when {
+        !sellsBase && hasPack && unitQty == 1 -> SellUnit.PACK
+        !sellsBase && hasDus && hasPack && unitQty == dusPackQty -> SellUnit.DUS
+        !sellsBase && hasDus && !hasPack && unitQty == 1 -> SellUnit.DUS
         unitQty <= 1 -> baseUnitLabel
         hasPack && unitQty == packQty -> SellUnit.PACK
         hasDus && unitQty == dusQty -> SellUnit.DUS

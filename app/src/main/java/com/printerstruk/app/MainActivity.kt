@@ -6989,24 +6989,38 @@ class MainActivity : AppCompatActivity() {
             val legacyDus = existing?.takeIf { it.hasDus && it.hasPack && it.dusPackQty <= 0 }
             val baseWord = pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
             val packInputLayout = pdb.inputPackQty.parent as? com.google.android.material.textfield.TextInputLayout
-            packInputLayout?.hint = "Isi 1 pack (jumlah $baseWord)"
-            pdb.txtPackHint.text = "Contoh: 1 pack isi 45 $baseWord. Saat 1 pack terjual, stok berkurang 45 $baseWord."
+            val baseOff = !pdb.checkSellBase.isChecked
+            packInputLayout?.hint = if (baseOff) "Jumlah stok awal Pack" else "Isi 1 pack (jumlah $baseWord)"
+            pdb.txtPackHint.text = if (baseOff) "Masukkan jumlah Pack yang tersedia. Angka ini otomatis menjadi stok awal Pack; tidak perlu mengisi stok lagi." else "Contoh: 1 pack isi 45 $baseWord. Saat 1 pack terjual, stok berkurang 45 $baseWord."
             if (pdb.checkSellPack.isChecked) {
-                dusInputLayout?.hint = "Isi 1 dus (jumlah pack)"
-                pdb.txtDusHint.text = if (legacyDus != null) {
+                dusInputLayout?.hint = if (baseOff) "Isi 1 Dus (jumlah Pack)" else "Isi 1 dus (jumlah pack)"
+                pdb.txtDusHint.text = if (baseOff) {
+                    "Contoh: stok awal 150 Pack dan 1 Dus berisi 150 Pack. Penjualan 1 Dus otomatis mengurangi 150 Pack."
+                } else if (legacyDus != null) {
                     "Produk lama: isi Dus masih tersimpan langsung dalam satuan dasar (${legacyDus.dusQty}). Biarkan angka ini jika tidak ingin mengubah konversi. Ubah angka menjadi jumlah Pack untuk memakai konversi baru."
                 } else {
                     "Contoh: 1 dus berisi 80 pack. Dengan isi 1 pack 45 $baseWord, stok 1 dus otomatis berkurang 3.600 $baseWord."
                 }
             } else {
-                dusInputLayout?.hint = "Isi 1 dus (jumlah ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord})"
+                dusInputLayout?.hint = if (baseOff) "Jumlah stok awal Dus" else "Isi 1 dus (jumlah ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord})"
                 val baseWord = pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
-                pdb.txtDusHint.text = "Isi dus dihitung langsung dalam $baseWord karena produk ini tidak menggunakan satuan Pack."
+                pdb.txtDusHint.text = if (baseOff) "Jumlah yang dimasukkan otomatis menjadi stok awal dalam satuan Dus." else "Isi dus dihitung langsung dalam $baseWord karena produk ini tidak menggunakan satuan Pack."
             }
         }
-        pdb.checkSellBase.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
-        pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint() }
-        pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint() }
+        fun updateStockUi() {
+            val autoUnitStock = grosirStore && !pdb.checkSellBase.isChecked && (pdb.checkSellPack.isChecked || pdb.checkSellDus.isChecked)
+            if (autoUnitStock) pdb.checkTrackStock.isChecked = true
+            pdb.checkTrackStock.isEnabled = !autoUnitStock
+            pdb.checkTrackStock.isVisible = !autoUnitStock
+            val on = pdb.checkTrackStock.isChecked || autoUnitStock
+            pdb.layoutProductStock.isVisible = on && !autoUnitStock
+            pdb.txtProductStockHint.isVisible = on && !autoUnitStock
+            val baseWord = if (autoUnitStock) if (pdb.checkSellPack.isChecked) "Pack" else "Dus" else pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
+            pdb.layoutProductStock.hint = "Stok saat ini (dalam $baseWord)"
+        }
+        pdb.checkSellBase.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi() }
+        pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi() }
+        pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi() }
         updateUnitBlocks()
         updateDusUnitHint()
         val profitHint = pdb.txtProductProfit.text
@@ -7070,13 +7084,6 @@ class MainActivity : AppCompatActivity() {
         if (existing != null && existing.trackStock) {
             pdb.inputProductStock.setText(existing.stock.coerceAtLeast(0).toString())
         }
-        fun updateStockUi() {
-            val on = pdb.checkTrackStock.isChecked
-            pdb.layoutProductStock.isVisible = on
-            pdb.txtProductStockHint.isVisible = on
-            val baseWord = pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
-            pdb.layoutProductStock.hint = "Stok saat ini (dalam $baseWord)"
-        }
         pdb.checkTrackStock.setOnCheckedChangeListener { _, _ -> updateStockUi() }
         pdb.inputBaseUnitName.doAfterTextChanged { updateStockUi(); updateDusUnitHint() }
         updateStockUi()
@@ -7115,11 +7122,16 @@ class MainActivity : AppCompatActivity() {
                 val price = if (baseOn) parseNumber(pdb.inputProductPrice.text?.toString()) else 0L
                 val cost = if (baseOn) (parseNumber(pdb.inputProductCost.text?.toString()) ?: 0L) else 0L
                 val barcode = pdb.inputProductBarcode.text?.toString()?.trim().orEmpty()
-                val track = pdb.checkTrackStock.isChecked
-                val stock = if (track) {
-                    (parseNumber(pdb.inputProductStock.text?.toString()) ?: 0L).coerceIn(0L, 999_999L).toInt()
-                } else {
-                    0
+                // Pada mode tanpa Renceng, stok awal otomatis diambil dari jumlah Pack.
+                // Pengguna tidak perlu mengaktifkan/mengisi stok secara terpisah.
+                val autoPackStock = grosirStore && !pdb.checkSellBase.isChecked && pdb.checkSellPack.isChecked
+                val autoDusStock = grosirStore && !pdb.checkSellBase.isChecked && !pdb.checkSellPack.isChecked && pdb.checkSellDus.isChecked
+                val track = autoPackStock || autoDusStock || pdb.checkTrackStock.isChecked
+                val stock = when {
+                    autoPackStock -> (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L).coerceIn(0L, 999_999L).toInt()
+                    autoDusStock -> (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 999_999L).toInt()
+                    track -> (parseNumber(pdb.inputProductStock.text?.toString()) ?: 0L).coerceIn(0L, 999_999L).toInt()
+                    else -> 0
                 }
                 val discountPercent = discountPercentInput.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0
                 if (discountPercent !in 0..100) {
@@ -7150,6 +7162,8 @@ class MainActivity : AppCompatActivity() {
                 val keepLegacyDusValue = packOn && dusOn && legacyDusBaseQty != null && dusInputQty == legacyDusBaseQty
                 val dusPackQty = if (packOn && dusOn && !keepLegacyDusValue) dusInputQty else 0
                 val dusBaseQtyLong = when {
+                    !baseOn && packOn && dusOn -> dusInputQty.toLong() // stok Pack; isi Dus dihitung dalam Pack
+                    !baseOn && dusOn && !packOn -> dusInputQty.toLong() // jumlah stok Dus
                     keepLegacyDusValue -> legacyDusBaseQty!!.toLong()
                     packOn && dusOn -> packQty.toLong() * dusInputQty.toLong()
                     else -> dusInputQty.toLong()
@@ -7185,8 +7199,8 @@ class MainActivity : AppCompatActivity() {
                     discountPercentInput.requestFocus()
                     return@setOnClickListener
                 }
-                if (packOn && packQty < 2) {
-                    pdb.inputPackQty.error = "Isi minimal 2 ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord}"
+                if (packOn && packQty < if (!baseOn) 1 else 2) {
+                    pdb.inputPackQty.error = if (!baseOn) "Masukkan minimal 1 Pack sebagai stok awal" else "Isi minimal 2 ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord}"
                     pdb.inputPackQty.requestFocus()
                     return@setOnClickListener
                 }
@@ -7195,8 +7209,8 @@ class MainActivity : AppCompatActivity() {
                     pdb.inputPackPrice.requestFocus()
                     return@setOnClickListener
                 }
-                if (dusOn && dusInputQty < 2) {
-                    pdb.inputDusQty.error = if (packOn) "Isi minimal 2 pack" else "Isi minimal 2 ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord}"
+                if (dusOn && dusInputQty < if (!baseOn && !packOn) 1 else 2) {
+                    pdb.inputDusQty.error = if (!baseOn && !packOn) "Isi minimal 1 Dus" else if (packOn) "Isi minimal 2 pack" else "Isi minimal 2 ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord}"
                     pdb.inputDusQty.requestFocus()
                     return@setOnClickListener
                 }
