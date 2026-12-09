@@ -56,7 +56,6 @@
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/FieldLayout"
-                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Nama produk">
@@ -77,10 +76,9 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Modal renceng (Rp)">
+                android:hint="Modal / Renceng (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductCost"
@@ -92,10 +90,9 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Harga jual renceng (Rp)">
+                android:hint="Harga jual / Renceng (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductPrice"
@@ -138,16 +135,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="Jual per Renceng" android:maxLines="2"
+            android:text="Jual per Renceng"
             />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutBaseUnitName"
             style="@style/FieldLayout"
-                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Nama satuan dasar (contoh: Pcs)">
+            android:hint="Nama satuan dasar">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/inputBaseUnitName"
@@ -162,7 +158,7 @@
             android:id="@+id/checkSellPack"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Jual per Pack" android:maxLines="2"
+            android:text="Jual per Pack"
             />
 
         <LinearLayout
@@ -174,10 +170,9 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Isi 1 pack (jumlah satuan dasar)">
+                android:hint="Isi 1 Pack (satuan dasar)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputPackQty"
@@ -195,7 +190,6 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                app:hintMaxLines="2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="Modal pack (Rp)">
@@ -210,7 +204,6 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                app:hintMaxLines="2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="Harga jual pack (Rp)">
@@ -238,7 +231,7 @@
             android:id="@+id/checkSellDus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Jual per Dus" android:maxLines="2"
+            android:text="Jual per Dus"
             />
 
         <LinearLayout
@@ -250,10 +243,9 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Isi 1 dus (jumlah pack jika Pack aktif)">
+                android:hint="Isi 1 Dus (jumlah Pack)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputDusQty"
@@ -271,7 +263,6 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                app:hintMaxLines="2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="Modal dus (Rp)">
@@ -286,7 +277,6 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                app:hintMaxLines="2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="Harga jual dus (Rp)">
@@ -314,7 +304,7 @@
             android:id="@+id/checkBanding"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Aktifkan banding (harga paket per kelipatan)" android:maxLines="2"
+            android:text="Aktifkan banding (harga paket per kelipatan)"
             />
 
         <LinearLayout
@@ -326,10 +316,9 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Setiap kelipatan (jumlah renceng)">
+                android:hint="Kelipatan (jumlah Renceng)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputBandingQty"
@@ -342,7 +331,6 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Harga banding (Rp)">
@@ -367,10 +355,9 @@
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductBarcode"
             style="@style/FieldLayout"
-                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Barcode (opsional, dipakai bersama semua renceng)"
+            android:hint="Barcode (opsional)"
             app:endIconContentDescription="Scan barcode"
             app:endIconDrawable="@drawable/ic_scan"
             app:endIconMode="custom">
@@ -394,16 +381,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Hitung stok produk ini" android:maxLines="2"
+            android:text="Hitung stok produk ini"
             />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductStock"
             style="@style/FieldLayout"
-                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Stok saat ini (dalam satuan dasar)"
+            android:hint="Stok saat ini (satuan dasar)"
             android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -427,7 +413,6 @@
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductExpiry"
             style="@style/FieldLayout"
-                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Tanggal kedaluwarsa (opsional)"
