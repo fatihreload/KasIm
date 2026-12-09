@@ -3723,7 +3723,7 @@ class MainActivity : AppCompatActivity() {
             if (counts.isNotEmpty()) {
                 openCard.addView(TextView(this).apply {
                     text = counts.entries.sortedBy { it.key }.joinToString("  •  ") { "${ReceiptFormatter.rupiah(it.key)} × ${it.value}" }
-                    textSize = 12f; setTextColor(soft); setPadding(0, dp(2), 0, dp(4))
+                    textSize = 12f; setTextColor(soft); setPadding(0, dp(10), 0, dp(4))
                 })
             }
             if (day.note.isNotBlank()) openCard.addView(TextView(this).apply { text = "Catatan: ${day.note}"; textSize = 12f; setTextColor(soft) })
@@ -7020,7 +7020,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 visibility = if (index == 0) View.VISIBLE else View.GONE
                 alpha = if (index == 0) 1f else 0f
-                setPadding(0, dp(2), 0, dp(4))
+                setPadding(0, dp(10), 0, dp(4))
             }
         }
         fun pageFor(view: View): Int = when (view.id) {

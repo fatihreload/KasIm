@@ -1,462 +1,86 @@
-<?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:fillViewport="true">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="24dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:id="@+id/imgProductPhoto"
-                android:layout_width="96dp"
-                android:layout_height="96dp"
-                android:background="@drawable/bg_cart_row"
-                android:contentDescription="Gambar produk"
-                android:padding="4dp"
-                android:scaleType="centerCrop"
-                android:src="@drawable/ic_row_box" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnProductPhotoPick"
-                    style="@style/Widget.Kasir.Button.Tonal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Pilih gambar" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnProductPhotoClear"
-                    style="@style/Widget.Kasir.Button.Tonal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Hapus gambar" />
+<?xml version='1.0' encoding='utf-8'?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="24dp" android:paddingTop="8dp" android:paddingEnd="24dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/imgProductPhoto" android:layout_width="96dp" android:layout_height="96dp" android:background="@drawable/bg_cart_row" android:contentDescription="Gambar produk" android:padding="4dp" android:scaleType="centerCrop" android:src="@drawable/ic_row_box" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+                <com.google.android.material.button.MaterialButton android:id="@+id/btnProductPhotoPick" style="@style/Widget.Kasir.Button.Tonal" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Pilih gambar" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/btnProductPhotoClear" style="@style/Widget.Kasir.Button.Tonal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Hapus gambar" />
             </LinearLayout>
         </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnProductHelp"
-            style="@style/Widget.Kasir.Button.Tonal"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_gravity="end"
-            android:layout_marginBottom="6dp"
-            android:minWidth="0dp"
-            android:text="ⓘ Petunjuk"
-            android:textSize="12sp" />
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/FieldLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Nama produk">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/inputProductName"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionNext"
-                android:inputType="textCapSentences" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/btnProductHelp" style="@style/Widget.Kasir.Button.Tonal" android:layout_width="wrap_content" android:layout_height="40dp" android:layout_gravity="end" android:layout_marginBottom="6dp" android:minWidth="0dp" android:text="ⓘ Petunjuk" android:textSize="12sp" />
+        <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Nama produk">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductName" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="textCapSentences" />
         </com.google.android.material.textfield.TextInputLayout>
-
-        <LinearLayout
-            android:id="@+id/rowBasePrice"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:hint="Modal">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputProductCost"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="number" />
+        <LinearLayout android:id="@+id/rowBasePrice" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="12dp" android:clipChildren="false" android:clipToPadding="false">
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp" android:hint="Modal">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductCost" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
             </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:hint="Harga jual">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputProductPrice"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="number" />
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:hint="Harga jual">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductPrice" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/txtProductProfit"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text=""
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/txtSellUnitHeading"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Jual per Renceng / Pack / Dus"
-            android:textAppearance="?attr/textAppearanceTitleSmall"
-            android:textStyle="bold" />
-
-
-
-        <!-- Matikan bila produk tidak dijual per renceng (mis. hanya per dus). -->
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkSellBase"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="Jual per Renceng"
-            />
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layoutBaseUnitName"
-            style="@style/FieldLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Nama satuan dasar">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/inputBaseUnitName"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionNext"
-                android:inputType="textCapWords"
-                android:maxLength="16" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkSellPack"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Jual per Pack"
-            />
-
-        <LinearLayout
-            android:id="@+id/blockPack"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="Isi 1 Pack (satuan dasar)">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputPackQty"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="number"
-                    android:maxLength="5" />
+        <TextView android:id="@+id/txtProductProfit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:text="" android:textAppearance="?attr/textAppearanceBodySmall" android:visibility="gone" />
+        <TextView android:id="@+id/txtSellUnitHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jual per Renceng / Pack / Dus" android:textAppearance="?attr/textAppearanceTitleSmall" android:textStyle="bold" />
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkSellDus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Jual per Dus" />
+        <LinearLayout android:id="@+id/blockDus" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Isi 1 Dus (jumlah Pack)">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputDusQty" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" android:maxLength="5" />
             </com.google.android.material.textfield.TextInputLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/FieldLayout"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:layout_height="wrap_content"
-                    android:hint="Modal">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/inputPackCost"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionNext"
-                        android:inputType="number" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:layout_height="wrap_content" android:hint="Modal">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputDusCost" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
                 </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/FieldLayout"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:hint="Harga jual">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/inputPackPrice"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionNext"
-                        android:inputType="number" />
+                <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:hint="Harga jual">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputDusPrice" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
-
-
         </LinearLayout>
-
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkSellDus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Jual per Dus"
-            />
-
-        <LinearLayout
-            android:id="@+id/blockDus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="Isi 1 Dus (jumlah Pack)">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputDusQty"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="number"
-                    android:maxLength="5" />
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkSellPack" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Jual per Pack" />
+        <LinearLayout android:id="@+id/blockPack" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Isi 1 Pack (satuan dasar)">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputPackQty" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" android:maxLength="5" />
             </com.google.android.material.textfield.TextInputLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/FieldLayout"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:layout_height="wrap_content"
-                    android:hint="Modal">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/inputDusCost"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionNext"
-                        android:inputType="number" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:layout_height="wrap_content" android:hint="Modal">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputPackCost" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
                 </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/FieldLayout"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:hint="Harga jual">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/inputDusPrice"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionNext"
-                        android:inputType="number" />
+                <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:hint="Harga jual">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputPackPrice" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
-
-
         </LinearLayout>
-
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkBanding"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Aktifkan banding (harga paket per kelipatan)"
-            />
-
-        <LinearLayout
-            android:id="@+id/blockBanding"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="Kelipatan (jumlah Renceng)">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputBandingQty"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="number"
-                    android:maxLength="5" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="Harga banding (Rp)">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputBandingPrice"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionNext"
-                    android:inputType="number" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-        </LinearLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layoutProductBarcode"
-            style="@style/FieldLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Barcode (opsional)"
-            app:endIconContentDescription="Scan barcode"
-            app:endIconDrawable="@drawable/ic_scan"
-            app:endIconMode="custom">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/inputProductBarcode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text" />
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkSellBase" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Jual per Renceng" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/layoutBaseUnitName" style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Nama satuan dasar">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputBaseUnitName" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="textCapWords" android:maxLength="16" />
         </com.google.android.material.textfield.TextInputLayout>
-
-
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/checkTrackStock"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Hitung stok produk ini"
-            />
-
-        <LinearLayout
-            android:id="@+id/layoutInitialUnitStock"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Stok awal (isi dari kemasan terbesar ke terkecil)"
-                android:textStyle="bold"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:id="@+id/layoutInitialDusStock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="Jumlah Dus">
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputInitialDusStock"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="number"
-                    android:maxLength="6" />
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkBanding" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aktifkan banding (harga paket per kelipatan)" />
+        <LinearLayout android:id="@+id/blockBanding" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Kelipatan (jumlah Renceng)">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputBandingQty" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" android:maxLength="5" />
             </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="@style/FieldLayout"
-                android:id="@+id/layoutInitialPackStock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="Jumlah Pack">
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/inputInitialPackStock"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="number"
-                    android:maxLength="6" />
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Harga banding (Rp)">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputBandingPrice" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layoutProductStock"
-            style="@style/FieldLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Stok saat ini (satuan dasar)"
-            android:visibility="gone">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/inputProductStock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionDone"
-                android:inputType="number"
-                android:maxLength="6" />
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/layoutProductBarcode" style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Barcode (opsional)" app:endIconContentDescription="Scan barcode" app:endIconDrawable="@drawable/ic_scan" app:endIconMode="custom">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductBarcode" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" />
         </com.google.android.material.textfield.TextInputLayout>
-
-
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layoutProductExpiry"
-            style="@style/FieldLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Tanggal kedaluwarsa"
-            app:endIconContentDescription="Hapus tanggal"
-            app:endIconDrawable="@android:drawable/ic_menu_close_clear_cancel"
-            app:endIconMode="custom">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/inputProductExpiry"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:clickable="true"
-                android:cursorVisible="false"
-                android:focusable="false"
-                android:inputType="none" />
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkTrackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Hitung stok produk ini" />
+        <LinearLayout android:id="@+id/layoutInitialUnitStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Stok awal (isi dari kemasan terbesar ke terkecil)" android:textStyle="bold" android:paddingTop="6dp" android:paddingBottom="4dp" />
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:id="@+id/layoutInitialDusStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Jumlah Dus">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputInitialDusStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:maxLength="6" />
+            </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:id="@+id/layoutInitialPackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Jumlah Pack">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputInitialPackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:maxLength="6" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/layoutProductStock" style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Stok saat ini (satuan dasar)" android:visibility="gone">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionDone" android:inputType="number" android:maxLength="6" />
         </com.google.android.material.textfield.TextInputLayout>
-
-
+        <com.google.android.material.textfield.TextInputLayout android:id="@+id/layoutProductExpiry" style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Tanggal kedaluwarsa" app:endIconContentDescription="Hapus tanggal" app:endIconDrawable="@android:drawable/ic_menu_close_clear_cancel" app:endIconMode="custom">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductExpiry" android:layout_width="match_parent" android:layout_height="wrap_content" android:clickable="true" android:cursorVisible="false" android:focusable="false" android:inputType="none" />
+        </com.google.android.material.textfield.TextInputLayout>
     </LinearLayout>
 </ScrollView>
