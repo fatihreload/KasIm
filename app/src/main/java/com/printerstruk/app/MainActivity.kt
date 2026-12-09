@@ -6980,128 +6980,12 @@ class MainActivity : AppCompatActivity() {
             }, 0)
         }
 
-        // Form produk dibagi menjadi empat halaman horizontal agar dialog lebih ringkas.
-        // View asli dipindahkan (bukan dibuat ulang), sehingga seluruh binding dan listener lama tetap berlaku.
-        val productPages = mutableListOf<LinearLayout>()
-        val pageTitles = listOf("Informasi Produk", "Harga & Satuan", "Stok Produk", "Banding, Diskon & Kedaluwarsa")
-        val pageDescriptions = listOf(
-            "Masukkan identitas dan barcode produk.",
-            "Atur harga jual, modal, serta satuan yang digunakan.",
-            "Atur jumlah persediaan produk.",
-            "Atur harga banding, diskon, dan tanggal kedaluwarsa."
-        )
-        val originalViews = (0 until (formColumn?.childCount ?: 0)).mapNotNull { formColumn?.getChildAt(it) }
-        val pageHeader = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, dp(10)) }
-        val pageTitle = TextView(this).apply {
-            text = pageTitles[0]; textSize = 18f; setTypeface(typeface, Typeface.BOLD)
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-        }
-        val pageDescription = TextView(this).apply {
-            text = pageDescriptions[0]; textSize = 12f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-        }
-        val progressRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(4)) }
-        val progressBars = (0..3).map { index ->
-            View(this).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(4).toFloat()
-                    setColor(ContextCompat.getColor(this@MainActivity, if (index == 0) R.color.brand else R.color.divider))
-                }
-                layoutParams = LinearLayout.LayoutParams(0, dp(4), 1f).apply { marginEnd = if (index == 3) 0 else dp(6) }
-            }
-        }
-        progressBars.forEach { progressRow.addView(it) }
-        pageHeader.addView(pageTitle)
-        pageHeader.addView(pageDescription)
-        pageHeader.addView(progressRow)
-        val pageHost = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
-        repeat(4) { index ->
-            productPages += LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                visibility = if (index == 0) View.VISIBLE else View.GONE
-                alpha = if (index == 0) 1f else 0f
-                setPadding(0, dp(14), 0, dp(8))
-                clipChildren = false
-                clipToPadding = false
-            }
-        }
-        fun pageFor(view: View): Int = when (view.id) {
-            R.id.rowBasePrice, R.id.txtProductProfit, R.id.txtSellUnitHeading, R.id.txtTotalBaseStock,
-            R.id.checkSellBase, R.id.layoutBaseUnitName, R.id.checkSellPack,
-            R.id.blockPack, R.id.checkSellDus, R.id.blockDus -> 1
-            R.id.checkTrackStock -> 1
-            R.id.layoutProductStock -> 2
-            R.id.layoutProductExpiry, R.id.checkBanding, R.id.blockBanding -> 3
-            else -> 0
-        }
-        originalViews.forEach { child ->
-            (child.parent as? ViewGroup)?.removeView(child)
-            val targetPage = if (child === discountBlock) 3 else pageFor(child)
-            productPages[targetPage].addView(child)
-        }
-        productPages.forEach { page -> pageHost.addView(page, FrameLayout.LayoutParams(-1, -2)) }
-        val navRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(2))
-        }
-        val backStep = com.google.android.material.button.MaterialButton(this).apply {
-            text = "Kembali"; isEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) }
-        }
-        val nextStep = com.google.android.material.button.MaterialButton(this).apply {
-            text = "Lanjut"; layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
-        }
-        navRow.addView(backStep); navRow.addView(nextStep)
-        formColumn?.removeAllViews()
-        formColumn?.addView(pageHeader)
-        formColumn?.addView(pageHost)
-        formColumn?.addView(navRow)
-        var currentProductPage = 0
-        fun showProductPage(target: Int, animate: Boolean = true) {
-            val next = target.coerceIn(0, 3)
-            if (next == currentProductPage) return
-            val oldPage = productPages[currentProductPage]
-            val newPage = productPages[next]
-            val direction = if (next > currentProductPage) 1f else -1f
-            currentProductPage = next
-            newPage.visibility = View.VISIBLE
-            newPage.translationX = if (animate) direction * dp(42).toFloat() else 0f
-            newPage.alpha = if (animate) 0f else 1f
-            if (animate) {
-                newPage.animate().translationX(0f).alpha(1f).setDuration(260L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-                oldPage.animate().translationX(-direction * dp(30).toFloat()).alpha(0f).setDuration(220L)
-                    .withEndAction { oldPage.visibility = View.GONE; oldPage.translationX = 0f }.start()
-            } else {
-                oldPage.visibility = View.GONE; oldPage.alpha = 0f
-            }
-            pageTitle.text = pageTitles[next]
-            pageDescription.text = pageDescriptions[next]
-            progressBars.forEachIndexed { index, bar ->
-                (bar.background as? android.graphics.drawable.GradientDrawable)?.setColor(
-                    ContextCompat.getColor(this@MainActivity, if (index <= next) R.color.brand else R.color.divider)
-                )
-            }
-            backStep.isEnabled = next > 0
-            nextStep.text = if (next == 3) "Simpan" else "Lanjut"
-            pdb.root.post { pdb.root.smoothScrollTo(0, 0) }
-        }
-        backStep.setOnClickListener { showProductPage(currentProductPage - 1) }
-        var swipeDownX = 0f
-        pageHost.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { swipeDownX = event.x; true }
-                MotionEvent.ACTION_UP -> {
-                    val delta = event.x - swipeDownX
-                    if (kotlin.math.abs(delta) > dp(64)) {
-                        if (delta < 0 && currentProductPage < 3) showProductPage(currentProductPage + 1)
-                        else if (delta > 0 && currentProductPage > 0) showProductPage(currentProductPage - 1)
-                    }
-                    true
-                }
-                else -> true
-            }
-        }
+        // Form produk kini satu halaman panjang (vertical scroll), tanpa mode slide.
+        // Seluruh view tetap berada di dalam ScrollView yang sama agar stok, satuan,
+        // banding, diskon, dan kedaluwarsa dapat diisi dalam satu alur.
+        // discountBlock sudah ditambahkan di akhir formColumn di atas.
+        // Jangan memindahkan view ke page/container lain: urutan mengikuti XML.
+
         if (src != null) {
             pdb.inputProductName.setText(src.name)
             pdb.inputProductPrice.setText(src.price.toString())
@@ -7347,11 +7231,6 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
         if (existing != null) builder.setNeutralButton("Hapus", null)
         val dialog = builder.create()
-        nextStep.setOnClickListener {
-            if (currentProductPage < 3) showProductPage(currentProductPage + 1)
-            else dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
-        }
-
         dialog.setOnShowListener {
 
             ButtonIcons.decorateDialog(dialog)
