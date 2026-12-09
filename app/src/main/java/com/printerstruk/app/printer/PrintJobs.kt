@@ -33,8 +33,12 @@ object PrintJobs {
         return b.feed(END_FEED).build()
     }
 
-    fun image(img: MonoImage, paper: Paper): ByteArray =
-        EscPosBuilder().init().image(fit(img, paper)).feed(END_FEED).build()
+    fun image(img: MonoImage, paper: Paper, compat: Boolean = false): ByteArray {
+        val fitted = fit(img, paper)
+        val b = EscPosBuilder().init()
+        if (compat) b.imageEscStar(fitted) else b.image(fitted)
+        return b.feed(END_FEED).build()
+    }
 
     fun code(img: MonoImage, caption: String?, paper: Paper): ByteArray {
         val b = EscPosBuilder().init().image(fit(img, paper))

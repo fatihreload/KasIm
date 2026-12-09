@@ -24,6 +24,12 @@ object PrinterConnection {
     private const val CHUNK_SIZE = 512
     private const val CHUNK_DELAY_MS = 20L
 
+    // Data besar (gambar) dikirim lebih pelan supaya buffer printer murah tidak meluap dan membuang data.
+    private const val BIG_DATA_BYTES = 4096
+    private const val BIG_CHUNK_SIZE = 192
+    private const val BIG_CHUNK_DELAY_MS = 18L
+    private const val SETTLE_MS = 150L
+
     val dispatcher: CoroutineDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
     @Volatile private var socket: BluetoothSocket? = null
@@ -82,14 +88,19 @@ object PrinterConnection {
     @Throws(IOException::class)
     fun write(data: ByteArray) {
         val out = output ?: throw IOException("Printer belum terhubung")
+        val big = data.size > BIG_DATA_BYTES
+        val chunk = if (big) BIG_CHUNK_SIZE else CHUNK_SIZE
+        val delay = if (big) BIG_CHUNK_DELAY_MS else CHUNK_DELAY_MS
         var offset = 0
         while (offset < data.size) {
-            val len = minOf(CHUNK_SIZE, data.size - offset)
+            val len = minOf(chunk, data.size - offset)
             out.write(data, offset, len)
             out.flush()
             offset += len
-            if (offset < data.size) Thread.sleep(CHUNK_DELAY_MS)
+            if (offset < data.size) Thread.sleep(delay)
         }
+        // Beri printer waktu menghabiskan buffer sebelum pekerjaan berikutnya / koneksi ditutup.
+        if (big) Thread.sleep(SETTLE_MS)
     }
 
     fun disconnect() {

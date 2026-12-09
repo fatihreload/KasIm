@@ -624,6 +624,7 @@ class GuideActivity : AppCompatActivity() {
             h("Cetak Gambar (Lainnya › Dokumen & Cetak)")
             b("Pilih gambar dari galeri, atur lebar dan kecerahan, aktifkan mode foto bila gambarnya foto, lalu cetak.")
             b("Gambar bisa disimpan sebagai logo yang otomatis tercetak di atas struk.")
+            b("Jika pesan 'terkirim' muncul tetapi printer tidak mencetak apa-apa, nyalakan 'Mode kompatibel' di Pengaturan gambar lalu cetak lagi.")
             h("QR / Barcode (ubin QR / Barcode)")
             b("Membuat QR code (link, teks, WhatsApp), Barcode Code 128, dan EAN-13 lalu mencetaknya.")
             b("QR toko juga bisa dicetak otomatis di bawah struk lewat pengaturan di halaman Transaksi.")

@@ -62,6 +62,31 @@ class EscPosBuilder {
         }
     }
 
+    /**
+     * Mode kompatibel: gambar dicetak dengan ESC * (24 titik per baris), format lama yang didukung
+     * hampir semua printer thermal, termasuk yang tidak mengenal GS v 0.
+     */
+    fun imageEscStar(img: MonoImage) = apply {
+        bytes(0x1B, 0x33, 24)                       // ESC 3 24: jarak baris = 24 titik
+        var y = 0
+        while (y < img.height) {
+            bytes(0x1B, 0x2A, 33, img.width and 0xFF, (img.width shr 8) and 0xFF) // ESC * 33 nL nH
+            for (x in 0 until img.width) {
+                for (k in 0 until 3) {
+                    var b = 0
+                    for (bit in 0 until 8) {
+                        val yy = y + k * 8 + bit
+                        if (yy < img.height && img.isBlack(x, yy)) b = b or (0x80 shr bit)
+                    }
+                    out.write(b)
+                }
+            }
+            bytes(0x0A)
+            y += 24
+        }
+        bytes(0x1B, 0x32)                           // ESC 2: kembalikan jarak baris
+    }
+
     fun build(): ByteArray = out.toByteArray()
 
     private fun bytes(vararg b: Int) {
@@ -69,7 +94,7 @@ class EscPosBuilder {
     }
 
     companion object {
-        private const val BAND_HEIGHT = 128
+        private const val BAND_HEIGHT = 32
 
         private val REPLACEMENTS = mapOf(
             '‘' to '\'', '’' to '\'', '“' to '"', '”' to '"',

@@ -99,6 +99,13 @@
                 android:layout_height="wrap_content"
                 android:checked="true"
                 android:text="Mode foto (dithering). Matikan untuk logo/tulisan." />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchImageCompat"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="false"
+                android:text="Mode kompatibel (lebih lambat). Nyalakan jika printer tidak mencetak gambar." />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

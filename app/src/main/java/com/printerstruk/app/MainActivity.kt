@@ -10422,6 +10422,8 @@ class MainActivity : AppCompatActivity() {
             updateImagePreview()
         }
         g.switchDither.setOnCheckedChangeListener { _, _ -> updateImagePreview() }
+        g.switchImageCompat.isChecked = prefs.imageCompat
+        g.switchImageCompat.setOnCheckedChangeListener { _, checked -> prefs.imageCompat = checked }
 
         g.btnPrintImage.setOnClickListener {
             val img = processedImage
@@ -10430,7 +10432,8 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val currentPaper = paper
-            printJob("Gambar") { PrintJobs.image(img, currentPaper) }
+            val compat = g.switchImageCompat.isChecked
+            printJob("Gambar") { PrintJobs.image(img, currentPaper, compat) }
         }
 
         g.btnSaveLogo.setOnClickListener {

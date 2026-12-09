@@ -82,6 +82,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("chrome_dither", false)
         set(value) = sp.edit().putBoolean("chrome_dither", value).apply()
 
+    /** Cetak Gambar: pakai perintah ESC * (kompatibel) untuk printer yang tidak mencetak dengan perintah standar. */
+    var imageCompat: Boolean
+        get() = sp.getBoolean("image_compat", false)
+        set(value) = sp.edit().putBoolean("image_compat", value).apply()
+
     /** Panduan penggunaan sudah dilihat/ditutup (tampil otomatis hanya sekali). */
     var guideSeen: Boolean
         get() = sp.getBoolean("guide_seen", true)

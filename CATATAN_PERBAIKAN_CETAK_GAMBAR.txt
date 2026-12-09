@@ -1,0 +1,17 @@
+PERBAIKAN: CETAK GAMBAR TERKIRIM TETAPI PRINTER TIDAK MENCETAK
+
+Gejala: muncul "Gambar terkirim ke printer" tetapi tidak ada yang tercetak.
+Dugaan penyebab: data gambar (puluhan KB) dikirim terlalu cepat sehingga buffer printer murah
+penuh dan data dibuang, atau printer tidak mendukung perintah raster GS v 0.
+
+Perubahan:
+- PrinterConnection.write: data > 4 KB (gambar) dikirim lebih pelan (192 byte / 18 ms) dan diberi
+  jeda 150 ms di akhir agar printer sempat menghabiskan buffer.
+- EscPos: pita raster GS v 0 diperkecil dari 128 ke 32 baris (lebih ringan untuk buffer kecil).
+- Mode kompatibel (baru): saklar di Cetak Gambar > Pengaturan gambar. Memakai perintah ESC *
+  (24 titik) yang didukung hampir semua printer thermal. Pilihan tersimpan (Prefs.imageCompat).
+- Perbaikan ikut berlaku untuk logo struk, QR, dan cetak dari Chrome (memakai jalur data yang sama).
+
+File: printer/EscPos.kt, printer/PrintJobs.kt, printer/PrinterConnection.kt, Prefs.kt,
+      MainActivity.kt, res/layout/section_image.xml, GuideActivity.kt
+Catatan: belum diuji pada printer fisik dan belum dikompilasi di lingkungan ini.
