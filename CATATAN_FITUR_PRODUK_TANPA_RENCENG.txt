@@ -1,0 +1,16 @@
+FITUR: PRODUK YANG HANYA DIJUAL PER PACK / DUS (TANPA RENCENG)
+
+Sebelumnya setiap produk wajib punya harga renceng. Sekarang di dialog Tambah/Ubah produk (toko grosir)
+ada kotak centang "Jual per Renceng":
+- Dicentang (bawaan): seperti sebelumnya.
+- Tidak dicentang: harga/modal renceng dan banding disembunyikan; produk hanya dijual per Pack dan/atau Dus.
+  Wajib mengisi minimal satu: Pack atau Dus (harga & isinya).
+Contoh Indomie: hilangkan centang "Jual per Renceng", centang "Jual per Dus", isi 40 (isi per dus) dan harga dus.
+
+Perilaku:
+- Saat transaksi, pilihan jual hanya Pack/Dus (Renceng tidak muncul). Bila hanya ada satu pilihan, langsung masuk keranjang.
+- Stok tetap dihitung dalam satuan dasar (isi per dus x jumlah dus); kartu produk menampilkan "Stok Dus".
+- Nilai barang hilang / retur memakai harga per satuan dasar yang dihitung dari harga dus (atau pack) dibagi isinya.
+- Data lama tetap terbaca (dianggap jual per renceng). Toko eceran tidak berubah.
+File diubah: product/Product.kt (field sellBase, kolom ke-18 penyimpanan), MainActivity.kt, res/layout/dialog_product.xml
+Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.

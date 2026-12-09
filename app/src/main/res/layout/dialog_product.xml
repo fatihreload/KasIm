@@ -68,6 +68,7 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <LinearLayout
+            android:id="@+id/rowBasePrice"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
@@ -125,8 +126,16 @@
             android:id="@+id/txtSellUnitHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Harga dan modal di atas untuk renceng. Centang Pack / Dus bila produk ini juga dijual grosir; saat transaksi kasir tinggal memilih Renceng, Pack, atau Dus."
+            android:text="Harga dan modal di atas untuk renceng. Centang Pack / Dus bila produk ini juga dijual grosir. Bila produk tidak dijual per renceng (mis. hanya per dus), hilangkan centang Jual per Renceng lalu isi harga Pack / Dus. Stok tetap dihitung dalam renceng (isi per dus x jumlah dus)."
             android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <!-- Matikan bila produk tidak dijual per renceng (mis. hanya per dus). -->
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/checkSellBase"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="Jual per Renceng" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/checkSellPack"

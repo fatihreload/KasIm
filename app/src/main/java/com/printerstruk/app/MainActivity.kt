@@ -2180,7 +2180,7 @@ class MainActivity : AppCompatActivity() {
             }
             val left = tracked.size - same - diff
             val lost = tracked.filter { (physical(it) ?: it.stock) < it.stock }
-            val lostValue = lost.sumOf { p -> (p.stock - (physical(p) ?: p.stock)).toLong() * p.price }
+            val lostValue = lost.sumOf { p -> (p.stock - (physical(p) ?: p.stock)).toLong() * p.pricePerBase }
             summary.text = "✓ $same cocok     ✗ $diff beda     • $left belum dicek" +
                 if (lost.isNotEmpty()) "\nHILANG: ${lost.size} produk, total ${rp(lostValue)}" else ""
         }
@@ -2201,7 +2201,7 @@ class MainActivity : AppCompatActivity() {
                 v < p.stock -> {
                     val missing = p.stock - v
                     status.text = "✗"; status.setTextColor(badColor)
-                    sub.text = "Stok aplikasi: ${p.stock} • HILANG $missing = ${rp(missing.toLong() * p.price)}"
+                    sub.text = "Stok aplikasi: ${p.stock} • HILANG $missing = ${rp(missing.toLong() * p.pricePerBase)}"
                     sub.setTextColor(badColor)
                 }
                 else -> {
@@ -2336,9 +2336,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Konfirmasi lalu mencatat barang yang kurang sebagai HILANG; stok aplikasi dikurangi. */
     private fun confirmSaveLost(lost: List<Pair<Product, Int>>) {
-        val total = lost.sumOf { (p, q) -> q.toLong() * p.price }
+        val total = lost.sumOf { (p, q) -> q.toLong() * p.pricePerBase }
         val detail = lost.joinToString("\n") { (p, q) ->
-            "${p.name}: hilang $q = Rp. ${ReceiptFormatter.rupiah(q.toLong() * p.price)}"
+            "${p.name}: hilang $q = Rp. ${ReceiptFormatter.rupiah(q.toLong() * p.pricePerBase)}"
         }
         MaterialAlertDialogBuilder(this)
             .setTitle("Simpan sebagai barang hilang?")
@@ -2359,7 +2359,7 @@ class MainActivity : AppCompatActivity() {
                         val qty = minOf(q, cur.stock).coerceAtLeast(0)
                         if (qty <= 0) return@forEachIndexed
                         deltas[p.id] = -qty
-                        records += LostItem(now + index, now, p.id, p.name, qty, p.price)
+                        records += LostItem(now + index, now, p.id, p.name, qty, p.pricePerBase)
                     }
                     if (records.isEmpty()) {
                         toast("Stok sudah berubah, tidak ada yang disimpan")
@@ -4382,7 +4382,7 @@ class MainActivity : AppCompatActivity() {
                 picked = p
                 name.setText(p.name)
                 name.error = null
-                amount.setText("Rp. ${ReceiptFormatter.rupiah(p.price)}")
+                amount.setText("Rp. ${ReceiptFormatter.rupiah(p.pricePerBase)}")
                 if (digits(qty) <= 0L) qty.setText("1")
                 qty.requestFocus()
                 qty.setSelection(qty.text.length)
@@ -4657,7 +4657,7 @@ class MainActivity : AppCompatActivity() {
             }
             vis.forEach { p ->
                 list.addView(android.widget.CheckBox(this).apply {
-                    text = p.name + "  •  Rp. ${ReceiptFormatter.rupiah(p.price)}" +
+                    text = p.name + "  •  Rp. ${ReceiptFormatter.rupiah(p.listPrice)}" +
                         if (p.barcode.isNotEmpty()) "\nSudah ada kode: ${p.barcode}" else ""
                     textSize = 14f
                     setTextColor(primary)
@@ -6541,7 +6541,7 @@ class MainActivity : AppCompatActivity() {
             found.take(20).forEach { p ->
                 results.addView(TextView(this).apply {
                     text = buildString {
-                        append(p.name).append("\nRp. ").append(ReceiptFormatter.rupiah(p.price))
+                        append(p.name).append("\nRp. ").append(ReceiptFormatter.rupiah(p.listPrice))
                         if (p.barcode.isNotEmpty()) append("  •  ").append(p.barcode)
                     }
                     textSize = 14f
@@ -6900,6 +6900,7 @@ class MainActivity : AppCompatActivity() {
         pdb.txtSellUnitHint.isVisible = grosirStore
         pdb.checkSellPack.isVisible = grosirStore
         pdb.checkSellDus.isVisible = grosirStore
+        pdb.checkSellBase.isVisible = grosirStore
         // Sumber isian awal: produk yang diubah, atau produk yang diduplikat.
         val src = existing ?: duplicateFrom
         formatRupiahInput(pdb.inputProductPrice)
@@ -6953,6 +6954,7 @@ class MainActivity : AppCompatActivity() {
             if (existing != null) pdb.inputProductBarcode.setText(existing.barcode)
         }
         // Renceng grosir: Pack dan Dus (opsional). Stok tetap dihitung dalam renceng.
+        pdb.checkSellBase.isChecked = src?.sellBase != false
         if (src != null) {
             if (src.hasPack) {
                 pdb.checkSellPack.isChecked = true
@@ -6974,12 +6976,19 @@ class MainActivity : AppCompatActivity() {
             pdb.inputBandingQty.setText(src.bandingQty.toString())
             pdb.inputBandingPrice.setText(src.bandingPrice.toString())
         }
-        pdb.checkBanding.setOnCheckedChangeListener { _, checked -> pdb.blockBanding.isVisible = checked }
+        pdb.checkBanding.setOnCheckedChangeListener { _, checked -> pdb.blockBanding.isVisible = checked && pdb.rowBasePrice.isVisible }
         pdb.blockBanding.isVisible = pdb.checkBanding.isChecked
         fun updateUnitBlocks() {
             pdb.blockPack.isVisible = grosirStore && pdb.checkSellPack.isChecked
             pdb.blockDus.isVisible = grosirStore && pdb.checkSellDus.isChecked
+            // Renceng tidak dijual (hanya Pack/Dus): harga/modal renceng dan banding disembunyikan.
+            val baseOn = !grosirStore || pdb.checkSellBase.isChecked
+            pdb.rowBasePrice.isVisible = baseOn
+            pdb.txtProductProfit.isVisible = baseOn
+            pdb.checkBanding.isVisible = baseOn
+            pdb.blockBanding.isVisible = baseOn && pdb.checkBanding.isChecked
         }
+        pdb.checkSellBase.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
         pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
         pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks() }
         updateUnitBlocks()
@@ -7076,8 +7085,14 @@ class MainActivity : AppCompatActivity() {
             }
             dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val name = pdb.inputProductName.text?.toString()?.trim().orEmpty()
-                val price = parseNumber(pdb.inputProductPrice.text?.toString())
-                val cost = parseNumber(pdb.inputProductCost.text?.toString()) ?: 0L
+                val baseOn = !grosirStore || pdb.checkSellBase.isChecked
+                if (!baseOn && !pdb.checkSellPack.isChecked && !pdb.checkSellDus.isChecked) {
+                    toast("Pilih minimal satu satuan jual: ${StoreType.baseWord}, Pack, atau Dus.")
+                    return@setOnClickListener
+                }
+                // Renceng tidak dijual: harga/modal renceng tidak dipakai.
+                val price = if (baseOn) parseNumber(pdb.inputProductPrice.text?.toString()) else 0L
+                val cost = if (baseOn) (parseNumber(pdb.inputProductCost.text?.toString()) ?: 0L) else 0L
                 val barcode = pdb.inputProductBarcode.text?.toString()?.trim().orEmpty()
                 val track = pdb.checkTrackStock.isChecked
                 val stock = if (track) {
@@ -7110,7 +7125,7 @@ class MainActivity : AppCompatActivity() {
                 val dusQty = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
                 val dusPrice = parseNumber(pdb.inputDusPrice.text?.toString()) ?: 0L
                 val dusCost = parseNumber(pdb.inputDusCost.text?.toString()) ?: 0L
-                val bandingOn = pdb.checkBanding.isChecked
+                val bandingOn = baseOn && pdb.checkBanding.isChecked
                 val bandingQty = (parseNumber(pdb.inputBandingQty.text?.toString()) ?: 0L).coerceIn(0L, 99_999L).toInt()
                 val bandingPrice = parseNumber(pdb.inputBandingPrice.text?.toString()) ?: 0L
                 if (bandingOn && bandingQty < 2) {
@@ -7170,7 +7185,8 @@ class MainActivity : AppCompatActivity() {
                             existing?.id ?: 0L, name, price, barcode, cost, track, stock, expiryValue,
                             if (packOn) packQty else 0, if (packOn) packPrice else 0L, if (packOn) packCost else 0L,
                             if (dusOn) dusQty else 0, if (dusOn) dusPrice else 0L, if (dusOn) dusCost else 0L,
-                            if (bandingOn) bandingQty else 0, if (bandingOn) bandingPrice else 0L, discountPercent
+                            if (bandingOn) bandingQty else 0, if (bandingOn) bandingPrice else 0L, discountPercent,
+                            sellBase = baseOn
                         )
                     )
                 } catch (e: Exception) {

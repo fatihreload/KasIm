@@ -30,8 +30,25 @@ data class Product(
     val bandingQty: Int = 0,
     val bandingPrice: Long = 0L,
     /** Persentase diskon khusus harga dus (0 = tidak ada diskon); harga renceng/pack tidak terpengaruh. */
-    val discountPercent: Int = 0
+    val discountPercent: Int = 0,
+    /** false = produk tidak dijual per renceng/satuan (mis. mi instan hanya per dus). Hanya berlaku di toko grosir bila ada Pack/Dus. */
+    val sellBase: Boolean = true
 ) {
+    /** True bila renceng/satuan dasar tetap menjadi pilihan jual. */
+    val sellsBase: Boolean get() = sellBase || !StoreType.isGrosir || !hasMultiUnit
+
+    /** Harga per renceng (dasar). Bila renceng tidak dijual, dihitung dari harga dus/pack dibagi isinya. */
+    val pricePerBase: Long
+        get() = when {
+            sellsBase || price > 0L -> price
+            hasDus -> dusPrice / dusQty
+            hasPack -> packPrice / packQty
+            else -> price
+        }
+
+    /** Harga tampilan di daftar: harga satuan jual pertama (renceng, atau pack/dus bila renceng tidak dijual). */
+    val listPrice: Long get() = sellUnits().firstOrNull()?.price ?: price
+
     /** Diskon hanya berlaku untuk harga dus; renceng dan pack selalu memakai harga normal. */
     fun priceForUnit(unitQty: Int, basePrice: Long): Long {
         if (!hasDus || unitQty != dusQty) return basePrice
@@ -47,7 +64,7 @@ data class Product(
 
     /** Pilihan jual: satuan dasar selalu ada; Pack dan Dus hanya untuk toko grosir bila diisi. */
     fun sellUnits(): List<SellUnit> = buildList {
-        add(SellUnit(SellUnit.BASE, 1, price, cost))
+        if (sellsBase) add(SellUnit(SellUnit.BASE, 1, price, cost))
         // Toko eceran hanya menampilkan satuan; Pack dan Dus khusus toko grosir.
         if (StoreType.isGrosir && hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
         if (StoreType.isGrosir && hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
@@ -68,12 +85,12 @@ data class Product(
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen, jual_renceng 1/0). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v7"
+    private const val HEADER = "#printerstruk-produk v8"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -90,7 +107,8 @@ object ProductCodec {
             append(p.dusQty).append('\t').append(p.dusPrice).append('\t').append(p.dusCost).append('\t')
             // Kolom 14 dan 15 (dulu harga bertingkat yang tidak terpakai) kini dipakai untuk banding.
             append(p.bandingQty.coerceAtLeast(0)).append('\t').append(p.bandingPrice.coerceAtLeast(0L)).append('\t')
-            append(p.discountPercent.coerceIn(0, 100)).append('\n')
+            append(p.discountPercent.coerceIn(0, 100)).append('\t')
+            append(if (p.sellBase) "1" else "0").append('\n')
         }
     }
 
@@ -117,7 +135,8 @@ object ProductCodec {
             if (bandingQty < 2 || bandingPrice <= 0L) { bandingQty = 0; bandingPrice = 0L }
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
-                bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt())
+                bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt(),
+                sellBase = parts.getOrElse(17) { "1" }.trim() != "0")
         }
         .toList()
 
