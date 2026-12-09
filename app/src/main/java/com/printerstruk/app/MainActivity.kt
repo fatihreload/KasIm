@@ -7170,9 +7170,37 @@ class MainActivity : AppCompatActivity() {
             val baseWord = if (autoUnitStock) if (pdb.checkSellPack.isChecked) "Pack" else "Dus" else pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
             pdb.layoutProductStock.hint = if (mixedUnitStock) "Jumlah sisa ${baseWord} (di luar Dus/Pack)" else "Stok saat ini (dalam $baseWord)"
         }
-        pdb.checkSellBase.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi() }
-        pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi() }
-        pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi() }
+        // Konversi stok berantai: jumlah Dus x isi Pack per Dus = total Pack,
+        // lalu total Pack x isi Renceng per Pack = total satuan dasar.
+        var updatingPackStockFromDus = false
+        fun updateAutomaticStockPreview() {
+            val dusCount = (parseNumber(pdb.inputInitialDusStock.text?.toString()) ?: 0L).coerceAtLeast(0L)
+            val packsPerDus = (parseNumber(pdb.inputDusQty.text?.toString()) ?: 0L).coerceAtLeast(0L)
+            val rencengPerPack = (parseNumber(pdb.inputPackQty.text?.toString()) ?: 0L).coerceAtLeast(0L)
+            val hasDus = pdb.checkSellDus.isChecked
+            val hasPack = pdb.checkSellPack.isChecked
+            val totalPacksFromDus = if (hasDus && hasPack) dusCount * packsPerDus else 0L
+            if (hasDus && hasPack && !updatingPackStockFromDus) {
+                val current = parseNumber(pdb.inputInitialPackStock.text?.toString()) ?: 0L
+                if (current != totalPacksFromDus) {
+                    updatingPackStockFromDus = true
+                    pdb.inputInitialPackStock.setText(totalPacksFromDus.toString())
+                    updatingPackStockFromDus = false
+                }
+            }
+            val totalPacks = if (hasDus && hasPack) totalPacksFromDus else (parseNumber(pdb.inputInitialPackStock.text?.toString()) ?: 0L).coerceAtLeast(0L)
+            val totalBase = if (hasPack && pdb.checkSellBase.isChecked) totalPacks * rencengPerPack else totalPacks
+            pdb.txtDusPackCalculation.text = if (hasDus && hasPack) "$dusCount Dus × $packsPerDus Pack = $totalPacks Pack" else "Isi 1 Dus = $packsPerDus Pack"
+            pdb.txtPackBaseCalculation.text = if (hasPack && pdb.checkSellBase.isChecked) "$totalPacks Pack × $rencengPerPack Renceng = $totalBase Renceng" else "Total stok Pack: $totalPacks Pack"
+        }
+        pdb.inputInitialDusStock.doAfterTextChanged { updateAutomaticStockPreview() }
+        pdb.inputInitialPackStock.doAfterTextChanged { if (!updatingPackStockFromDus) updateAutomaticStockPreview() }
+        pdb.inputDusQty.doAfterTextChanged { updateAutomaticStockPreview() }
+        pdb.inputPackQty.doAfterTextChanged { updateAutomaticStockPreview() }
+        pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi(); updateAutomaticStockPreview() }
+        pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi(); updateAutomaticStockPreview() }
+        pdb.checkSellBase.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi(); updateAutomaticStockPreview() }
+
         updateUnitBlocks()
         updateDusUnitHint()
         fun updateProfit() {
@@ -7251,6 +7279,7 @@ class MainActivity : AppCompatActivity() {
                 pdb.inputInitialPackStock.setText(packCount.toString())
                 pdb.inputProductStock.setText(remain.toString())
             } else pdb.inputProductStock.setText(existingStock.toString())
+            updateAutomaticStockPreview()
         }
         pdb.checkTrackStock.setOnCheckedChangeListener { _, _ -> updateStockUi() }
         pdb.inputBaseUnitName.doAfterTextChanged { updateStockUi(); updateDusUnitHint() }

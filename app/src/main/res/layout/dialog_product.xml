@@ -21,12 +21,13 @@
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
         <TextView android:id="@+id/txtProductProfit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:text="" android:textAppearance="?attr/textAppearanceBodySmall" android:visibility="gone" />
-        <TextView android:id="@+id/txtSellUnitHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jual per Renceng / Pack / Dus" android:textAppearance="?attr/textAppearanceTitleSmall" android:textStyle="bold" />
+        <TextView android:id="@+id/txtSellUnitHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jual per Dus / Pack / Renceng" android:textAppearance="?attr/textAppearanceTitleSmall" android:textStyle="bold" />
         <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkSellDus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Jual per Dus" />
         <LinearLayout android:id="@+id/blockDus" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
             <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Isi 1 Dus (jumlah Pack)">
                 <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputDusQty" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" android:maxLength="5" />
             </com.google.android.material.textfield.TextInputLayout>
+            <TextView android:id="@+id/txtDusPackCalculation" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="2dp" android:paddingBottom="8dp" android:text="Jumlah Dus × isi Pack per Dus = total Pack" android:textAppearance="?attr/textAppearanceBodySmall" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                 <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:layout_height="wrap_content" android:hint="Modal">
                     <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputDusCost" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
@@ -41,6 +42,7 @@
             <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Isi 1 Pack (satuan dasar)">
                 <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputPackQty" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" android:maxLength="5" />
             </com.google.android.material.textfield.TextInputLayout>
+            <TextView android:id="@+id/txtPackBaseCalculation" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="2dp" android:paddingBottom="8dp" android:text="Total Pack × isi Renceng per Pack = total Renceng" android:textAppearance="?attr/textAppearanceBodySmall" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                 <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:layout_height="wrap_content" android:hint="Modal">
                     <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputPackCost" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
@@ -68,11 +70,11 @@
         </com.google.android.material.textfield.TextInputLayout>
         <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkTrackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Hitung stok produk ini" />
         <LinearLayout android:id="@+id/layoutInitialUnitStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Stok awal (isi dari kemasan terbesar ke terkecil)" android:textStyle="bold" android:paddingTop="6dp" android:paddingBottom="4dp" />
-            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:id="@+id/layoutInitialDusStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Jumlah Dus">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Jumlah stok awal (isi jumlah Dus; Pack dihitung otomatis dari isi per Dus)" android:textStyle="bold" android:paddingTop="6dp" android:paddingBottom="4dp" />
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:id="@+id/layoutInitialDusStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Jumlah Dus yang tersedia">
                 <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputInitialDusStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:maxLength="6" />
             </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:id="@+id/layoutInitialPackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Jumlah Pack">
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:id="@+id/layoutInitialPackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Total Pack (otomatis dari Dus × isi Pack)">
                 <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputInitialPackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:maxLength="6" />
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
