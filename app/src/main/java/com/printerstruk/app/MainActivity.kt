@@ -221,6 +221,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var productStore: ProductStore
     private var products: List<Product> = emptyList()
+    private var productSelectionMode = false
+    private val selectedProductIds = linkedSetOf<Long>()
     private var scanCallback: ((String) -> Unit)? = null
     private var pendingScanOptions: ScanOptions? = null
 
@@ -6548,7 +6550,53 @@ class MainActivity : AppCompatActivity() {
             prefs.showProductList = !prefs.showProductList
             renderProducts()
         }
+        pr.btnToggleProductSelection.setOnClickListener {
+            productSelectionMode = !productSelectionMode
+            selectedProductIds.clear()
+            renderProducts()
+        }
+        pr.btnSelectAllProducts.setOnClickListener {
+            val query = pr.inputProductSearch.text?.toString().orEmpty()
+            selectedProductIds.clear()
+            selectedProductIds.addAll(ProductSearch.filter(products, query).map { it.id })
+            renderProducts()
+        }
+        pr.btnDeleteSelectedProducts.setOnClickListener {
+            deleteProductsInBulk(selectedProductIds.toSet(), "produk yang dipilih")
+        }
+        pr.btnDeleteAllProducts.setOnClickListener {
+            if (products.isEmpty()) { toast("Belum ada produk untuk dihapus"); return@setOnClickListener }
+            deleteProductsInBulk(products.map { it.id }.toSet(), "SEMUA ${products.size} produk")
+        }
         renderProducts()
+    }
+
+    /** Hapus produk terpilih sekaligus; hanya daftar produk aktif yang berubah, bukan riwayat transaksi. */
+    private fun deleteProductsInBulk(ids: Set<Long>, description: String) {
+        val targets = products.filter { it.id in ids }
+        if (targets.isEmpty()) { toast("Belum ada produk yang dipilih"); return }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Konfirmasi hapus produk")
+            .setMessage("Yakin menghapus $description (${targets.size} produk)?\n\nRiwayat transaksi dan laporan penjualan tidak akan dihapus. Produk yang dihapus tidak bisa dikembalikan kecuali dari backup.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Hapus ${targets.size} produk") { _, _ ->
+                requireOwnerPin("Verifikasi pemilik untuk menghapus ${targets.size} produk.", "delete_product") {
+                    try {
+                        val removed = productStore.deleteMany(targets.map { it.id }.toSet())
+                        targets.forEach { productImageStore.delete(it.id) }
+                        selectedProductIds.removeAll(targets.map { it.id }.toSet())
+                        productSelectionMode = false
+                        products = productStore.all()
+                        expandedProductIds.removeAll(targets.map { it.id }.toSet())
+                        renderProducts()
+                        LocalBackup.autoBackup(this)
+                        toast("$removed produk berhasil dihapus")
+                    } catch (e: Exception) {
+                        showError("Gagal menghapus produk: ${e.message}")
+                    }
+                }
+            }
+            .showWithTopClose()
     }
 
     /** Pilih produk yang mau diduplikat: cari dulu, produk baru tampil setelah dicari. */
@@ -6856,19 +6904,51 @@ class MainActivity : AppCompatActivity() {
             c.imgCardPhoto.setOnClickListener { showProductPhoto(p) }
         }
 
+        // Mode pilihan: checkbox menggantikan tombol edit agar beberapa produk bisa ditandai.
+        c.checkCardSelect.isVisible = productSelectionMode
+        c.checkCardSelect.setOnCheckedChangeListener(null)
+        c.checkCardSelect.isChecked = p.id in selectedProductIds
+        c.checkCardSelect.setOnCheckedChangeListener { _, checked ->
+            if (checked) selectedProductIds.add(p.id) else selectedProductIds.remove(p.id)
+            updateBulkProductActionLabels()
+        }
+        c.btnCardEdit.isVisible = !productSelectionMode
+
         // Awalnya hanya nama + stok; ketuk kartu untuk membuka/menutup rincian.
         c.btnCardEdit.setOnClickListener { showProductDialog(p) }
         setProductCardExpanded(c.cardDetails, c.imgCardChevron, p.id in expandedProductIds, animate = false)
         c.root.setOnClickListener {
-            val open = !c.cardDetails.isVisible
-            if (open) expandedProductIds.add(p.id) else expandedProductIds.remove(p.id)
-            setProductCardExpanded(c.cardDetails, c.imgCardChevron, open, animate = true)
+            if (productSelectionMode) {
+                c.checkCardSelect.isChecked = !c.checkCardSelect.isChecked
+            } else {
+                val open = !c.cardDetails.isVisible
+                if (open) expandedProductIds.add(p.id) else expandedProductIds.remove(p.id)
+                setProductCardExpanded(c.cardDetails, c.imgCardChevron, open, animate = true)
+            }
         }
         c.root.setOnLongClickListener {
-            showRestockDialog(p)
+            if (productSelectionMode) {
+                c.checkCardSelect.isChecked = !c.checkCardSelect.isChecked
+            } else {
+                showRestockDialog(p)
+            }
             true
         }
         return c.root
+    }
+
+    private fun updateBulkProductActionLabels() {
+        if (!::binding.isInitialized) return
+        val pr = binding.sectionProducts
+        pr.btnDeleteSelectedProducts.text = "Hapus (${selectedProductIds.size})"
+        pr.btnDeleteSelectedProducts.isEnabled = selectedProductIds.isNotEmpty()
+        pr.btnSelectAllProducts.text = if (selectedProductIds.size == ProductSearch.filter(products, pr.inputProductSearch.text?.toString().orEmpty()).size && selectedProductIds.isNotEmpty()) "Batalkan semua" else "Pilih semua"
+        pr.btnSelectAllProducts.setOnClickListener {
+            val matching = ProductSearch.filter(products, pr.inputProductSearch.text?.toString().orEmpty()).map { it.id }
+            if (matching.isNotEmpty() && matching.all { it in selectedProductIds }) selectedProductIds.removeAll(matching.toSet())
+            else selectedProductIds.addAll(matching)
+            renderProducts()
+        }
     }
 
     private fun renderProducts() {
@@ -6884,7 +6964,7 @@ class MainActivity : AppCompatActivity() {
             if (showAll) R.drawable.btn3d_minus else R.drawable.btn3d_box,
             24, 8
         )
-        val shown = if (query.isBlank() && !showAll) emptyList() else found
+        val shown = if (productSelectionMode) found else if (query.isBlank() && !showAll) emptyList() else found
         // Kartu produk disusun 2 kolom: produk A di kiri, produk B di kanan, lalu ke bawah.
         shown.take(MAX_PRODUCT_ROWS).chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply {
@@ -6914,6 +6994,11 @@ class MainActivity : AppCompatActivity() {
         if (expiredCount > 0) countText += " • $expiredCount kedaluwarsa"
         if (shown.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
         pr.txtProductCount.text = countText
+        pr.btnToggleProductSelection.text = if (productSelectionMode) "Selesai memilih produk" else "Pilih produk untuk dihapus"
+        pr.layoutBulkProductActions.isVisible = productSelectionMode
+        pr.btnSelectAllProducts.isEnabled = found.isNotEmpty()
+        pr.btnDeleteAllProducts.isEnabled = products.isNotEmpty()
+        updateBulkProductActionLabels()
 
         pr.txtEmptyProducts.isVisible = shown.isEmpty()
         pr.txtEmptyProducts.text = when {

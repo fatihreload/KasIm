@@ -1,0 +1,9 @@
+FITUR HAPUS PRODUK MASSAL
+
+- Tambahkan mode pilih produk dari halaman Daftar Produk.
+- Saat mode pilih aktif, kartu produk menampilkan checkbox.
+- Pilih semua memilih produk yang sesuai pencarian saat ini.
+- Hapus pilihan menghapus produk yang ditandai setelah konfirmasi dan verifikasi pemilik sesuai pengaturan keamanan.
+- Hapus semua menghapus seluruh daftar produk pada jenis toko aktif (Grosir atau Eceran) setelah konfirmasi dan verifikasi pemilik sesuai pengaturan keamanan.
+- Foto produk yang dipilih ikut dihapus.
+- Riwayat transaksi, laporan penjualan, dan data transaksi tidak dihapus.

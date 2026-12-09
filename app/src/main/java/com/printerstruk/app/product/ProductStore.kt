@@ -41,6 +41,17 @@ class ProductStore(context: Context) {
         write(ProductList.remove(all(), id))
     }
 
+    /** Menghapus beberapa produk sekaligus tanpa menyentuh riwayat transaksi. */
+    @Synchronized
+    fun deleteMany(ids: Set<Long>): Int {
+        if (ids.isEmpty()) return 0
+        val before = all()
+        val after = before.filterNot { it.id in ids }
+        val removed = before.size - after.size
+        if (removed > 0) write(after)
+        return removed
+    }
+
     /**
      * Mengubah stok beberapa produk sekaligus ([deltas]: id produk → perubahan, negatif = berkurang).
      * Hanya produk yang stoknya dihitung yang berubah. Mengembalikan produk yang berubah (dengan stok terbaru).
