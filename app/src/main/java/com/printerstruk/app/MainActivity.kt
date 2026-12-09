@@ -4626,6 +4626,23 @@ class MainActivity : AppCompatActivity() {
         }
         val selectAll = android.widget.CheckBox(this).apply { text = "Pilih semua"; setTypeface(typeface, Typeface.BOLD) }
         val countText = TextView(this).apply { textSize = 12f; setTextColor(hintColor) }
+        val copiesInput = EditText(this).apply {
+            hint = "Jumlah salinan tiap barcode"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            setText("1")
+            filters = arrayOf(android.text.InputFilter.LengthFilter(3))
+        }
+        val copiesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = "Salinan per produk"
+                textSize = 13f
+                setTextColor(primary)
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(copiesInput, LinearLayout.LayoutParams(dp(92), dp(48)))
+        }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         var updatingAll = false
 
@@ -4694,6 +4711,7 @@ class MainActivity : AppCompatActivity() {
             addView(typeGroup)
             addView(existingBox)
             addView(selectAll)
+            addView(copiesRow)
             addView(countText)
             addView(ScrollView(this@MainActivity).apply { addView(list) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.38f).toInt()))
@@ -4717,6 +4735,13 @@ class MainActivity : AppCompatActivity() {
                     toast("Maksimal 200 produk sekali buat")
                     return@setOnClickListener
                 }
+                val copies = copiesInput.text?.toString()?.toIntOrNull() ?: 1
+                if (copies !in 1..200 || chosen.size.toLong() * copies > 500L) {
+                    copiesInput.error = "1–200 salinan; total maksimal 500 label"
+                    copiesInput.requestFocus()
+                    toast("Jumlah salinan tidak valid. Total label maksimal 500.")
+                    return@setOnClickListener
+                }
                 val qr = radioQr.isChecked
                 val labels = try {
                     generateProductCodes(chosen, qr)
@@ -4725,7 +4750,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 dialog.dismiss()
-                showProductLabelsPreview(labels, qr)
+                showProductLabelsPreview(labels, qr, copies)
             }
         }
         dialog.show()
@@ -4752,7 +4777,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Pratinjau semua label; satu tombol untuk mencetak semuanya dalam sekali cetak. */
-    private fun showProductLabelsPreview(labels: List<CodeLabel>, qr: Boolean) {
+    private fun showProductLabelsPreview(labels: List<CodeLabel>, qr: Boolean, copiesPerProduct: Int = 1) {
         val primary = ContextCompat.getColor(this, R.color.text_primary)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         labels.forEach { label ->
@@ -4772,25 +4797,45 @@ class MainActivity : AppCompatActivity() {
                 textSize = 12f; gravity = Gravity.CENTER
                 setTextColor(primary)
             })
+            list.addView(com.google.android.material.button.MaterialButton(this).apply {
+                text = "Salin kode"
+                setOnClickListener {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Barcode ${label.title}", label.caption))
+                    toast("Kode ${label.caption} disalin")
+                }
+            }, LinearLayout.LayoutParams(-2, dp(40)).apply { gravity = Gravity.CENTER })
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(TextView(this@MainActivity).apply {
-                text = "Kode sudah tersimpan di produk. Tekan Cetak semua untuk mencetak ${labels.size} label sekaligus."
+                text = "Kode sudah tersimpan. ${labels.size} produk × $copiesPerProduct salinan = ${labels.size * copiesPerProduct} label."
                 textSize = 13f
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_hint))
             })
+            addView(com.google.android.material.button.MaterialButton(this@MainActivity).apply {
+                text = "Salin semua kode"
+                setOnClickListener {
+                    val allCodes = labels.joinToString("\n") { "${it.title}: ${it.caption}" }
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Daftar barcode produk", allCodes))
+                    toast("${labels.size} kode disalin")
+                }
+            }, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8); bottomMargin = dp(4) })
             addView(ScrollView(this@MainActivity).apply { addView(list) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.5f).toInt()))
         }
         MaterialAlertDialogBuilder(this)
             .setTitle("${labels.size} ${if (qr) "QR code" else "barcode"} siap cetak")
             .setView(root)
-            .setPositiveButton("Cetak semua (${labels.size})") { _, _ ->
+            .setPositiveButton("Cetak semua (${labels.size * copiesPerProduct})") { _, _ ->
                 val currentPaper = paper
-                printJob("${labels.size} label ${if (qr) "QR" else "barcode"}") {
-                    PrintJobs.productLabels(labels, currentPaper)
+                val printLabels = buildList {
+                    labels.forEach { label -> repeat(copiesPerProduct) { add(label) } }
+                }
+                printJob("${printLabels.size} label ${if (qr) "QR" else "barcode"}") {
+                    PrintJobs.productLabels(printLabels, currentPaper)
                 }
             }
             .setNegativeButton("Tutup", null)

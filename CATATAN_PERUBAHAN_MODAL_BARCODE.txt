@@ -1,0 +1,17 @@
+PERUBAHAN INPUT MODAL/HARGA DAN BARCODE
+
+1. Input harga dasar, Pack, dan Dus ditampilkan dua kolom:
+   - kiri: Modal
+   - kanan: Harga jual
+   Label tidak lagi menambahkan nama satuan pada kedua kolom harga.
+2. Dialog pembuatan barcode/QR mendukung jumlah salinan per produk.
+   - Default 1 salinan.
+   - Maksimal 200 salinan per produk.
+   - Maksimal 500 label dalam satu pekerjaan cetak.
+   - Kode yang sama dicetak berulang; tidak membuat barcode baru untuk setiap salinan.
+3. Pratinjau menyediakan tombol Salin kode per produk dan Salin semua kode.
+4. Database dan format produk tidak diubah.
+
+Validasi:
+- Seluruh 143 file XML di app/src/main/res berhasil diparse.
+- Kompilasi Gradle belum dapat dijalankan karena distribusi Gradle 8.9 tidak dapat diunduh (UnknownHostException services.gradle.org).

@@ -83,13 +83,16 @@
             android:id="@+id/rowBasePrice"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:hint="Modal / Renceng (Rp)">
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:hint="Modal">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductCost"
@@ -101,9 +104,10 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:hint="Harga jual / Renceng (Rp)">
+                android:hint="Harga jual">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputProductPrice"
@@ -191,13 +195,16 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
                     android:layout_height="wrap_content"
-                    android:hint="Modal pack (Rp)">
+                    android:hint="Modal">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputPackCost"
@@ -209,9 +216,10 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:hint="Harga jual pack (Rp)">
+                    android:hint="Harga jual">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputPackPrice"
@@ -257,13 +265,16 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
                     android:layout_height="wrap_content"
-                    android:hint="Modal dus (Rp)">
+                    android:hint="Modal">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputDusCost"
@@ -275,9 +286,10 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:hint="Harga jual dus (Rp)">
+                    android:hint="Harga jual">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputDusPrice"
