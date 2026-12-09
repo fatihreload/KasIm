@@ -7020,11 +7020,13 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 visibility = if (index == 0) View.VISIBLE else View.GONE
                 alpha = if (index == 0) 1f else 0f
-                setPadding(0, dp(10), 0, dp(4))
+                setPadding(0, dp(14), 0, dp(8))
+                clipChildren = false
+                clipToPadding = false
             }
         }
         fun pageFor(view: View): Int = when (view.id) {
-            R.id.rowBasePrice, R.id.txtProductProfit, R.id.txtSellUnitHeading,
+            R.id.rowBasePrice, R.id.txtProductProfit, R.id.txtSellUnitHeading, R.id.txtTotalBaseStock,
             R.id.checkSellBase, R.id.layoutBaseUnitName, R.id.checkSellPack,
             R.id.blockPack, R.id.checkSellDus, R.id.blockDus -> 1
             R.id.checkTrackStock, R.id.layoutProductStock, R.id.layoutProductExpiry -> 2
@@ -7191,10 +7193,19 @@ class MainActivity : AppCompatActivity() {
                     updatingPackStockFromDus = false
                 }
             }
-            val totalPacks = if (hasDus && hasPack) totalPacksFromDus else (parseNumber(pdb.inputInitialPackStock.text?.toString()) ?: 0L).coerceAtLeast(0L)
-            val totalBase = if (hasPack && pdb.checkSellBase.isChecked) totalPacks * rencengPerPack else totalPacks
+            val totalPacks = when {
+                hasDus && hasPack -> totalPacksFromDus
+                hasPack -> (parseNumber(pdb.inputInitialPackStock.text?.toString()) ?: 0L).coerceAtLeast(0L)
+                else -> 0L
+            }
+            val remainderBase = (parseNumber(pdb.inputProductStock.text?.toString()) ?: 0L).coerceAtLeast(0L)
+            val totalBase = when {
+                hasPack && pdb.checkSellBase.isChecked -> totalPacks * rencengPerPack + remainderBase
+                hasDus && pdb.checkSellBase.isChecked -> dusCount * packsPerDus + remainderBase
+                else -> totalPacks
+            }
             pdb.txtDusPackCalculation.text = if (hasDus && hasPack) "$dusCount Dus × $packsPerDus Pack = $totalPacks Pack" else "Isi 1 Dus = $packsPerDus Pack"
-            pdb.txtPackBaseCalculation.text = if (hasPack && pdb.checkSellBase.isChecked) "$totalPacks Pack × $rencengPerPack Renceng = $totalBase Renceng" else "Total stok Pack: $totalPacks Pack"
+            pdb.txtPackBaseCalculation.text = if (hasPack && pdb.checkSellBase.isChecked) "$totalPacks Pack × $rencengPerPack Renceng = ${totalPacks * rencengPerPack} Renceng" else "Total stok Pack: $totalPacks Pack"
             pdb.txtTotalBaseStock.text = "Total Renceng: $totalBase Renceng (otomatis)"
             pdb.txtTotalBaseStock.isVisible = pdb.checkSellBase.isChecked
         }
@@ -7202,6 +7213,7 @@ class MainActivity : AppCompatActivity() {
         pdb.inputInitialPackStock.doAfterTextChanged { if (!updatingPackStockFromDus) updateAutomaticStockPreview() }
         pdb.inputDusQty.doAfterTextChanged { updateAutomaticStockPreview() }
         pdb.inputPackQty.doAfterTextChanged { updateAutomaticStockPreview() }
+        pdb.inputProductStock.doAfterTextChanged { updateAutomaticStockPreview() }
         pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi(); updateAutomaticStockPreview() }
         pdb.checkSellPack.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi(); updateAutomaticStockPreview() }
         pdb.checkSellBase.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi(); updateAutomaticStockPreview() }
