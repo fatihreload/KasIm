@@ -1,0 +1,15 @@
+PERBAIKAN TEKS TERPOTONG PADA FORM PRODUK DAN MENU QR/BARCODE
+
+Perubahan:
+1. Kolom modal dan harga jual Renceng ditata vertikal agar tidak sempit di layar HP.
+2. Kolom modal dan harga jual Pack serta Dus juga ditata vertikal.
+3. Hint TextInputLayout diberi batas dua baris agar teks panjang tidak dipotong.
+4. Checkbox satuan dan banding diizinkan membungkus teks hingga dua baris.
+5. Keterangan form memakai pemenggalan teks berkualitas tinggi.
+6. Tombol pilihan QR Code, Barcode, dan EAN-13 dapat menampilkan teks hingga dua baris.
+7. ScrollView form produk mengaktifkan fillViewport agar ruang layar digunakan lebih baik.
+
+Tidak mengubah perhitungan stok, harga, transaksi, atau penyimpanan produk.
+
+Pemeriksaan yang dilakukan: kedua file layout XML berhasil diparse sebagai XML valid.
+Kompilasi Android/Gradle belum dijalankan dalam lingkungan ini.

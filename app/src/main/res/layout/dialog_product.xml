@@ -2,7 +2,8 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -55,6 +56,7 @@
 
         <com.google.android.material.textfield.TextInputLayout
             style="@style/FieldLayout"
+                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Nama produk">
@@ -71,14 +73,13 @@
             android:id="@+id/rowBasePrice"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="vertical">
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                android:layout_width="0dp"
+                app:hintMaxLines="2"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
                 android:hint="Modal renceng (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -91,9 +92,9 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
-                android:layout_width="0dp"
+                app:hintMaxLines="2"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:hint="Harga jual renceng (Rp)">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -111,7 +112,8 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
             android:text="Modal = harga beli per renceng. Boleh dikosongkan, tapi keuntungannya tidak bisa dihitung."
-            android:textAppearance="?attr/textAppearanceBodySmall" />
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:breakStrategy="high_quality" />
 
         <TextView
             android:id="@+id/txtSellUnitHeading"
@@ -127,7 +129,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Harga dan modal di atas untuk renceng. Centang Pack / Dus bila produk ini juga dijual grosir. Bila produk tidak dijual per renceng (mis. hanya per dus), hilangkan centang Jual per Renceng lalu isi harga Pack / Dus. Stok tetap dihitung dalam renceng (isi per dus x jumlah dus)."
-            android:textAppearance="?attr/textAppearanceBodySmall" />
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:breakStrategy="high_quality" />
 
         <!-- Matikan bila produk tidak dijual per renceng (mis. hanya per dus). -->
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -135,11 +138,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:checked="true"
-            android:text="Jual per Renceng" />
+            android:text="Jual per Renceng" android:maxLines="2"
+            />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutBaseUnitName"
             style="@style/FieldLayout"
+                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Nama satuan dasar (contoh: Pcs)">
@@ -157,7 +162,8 @@
             android:id="@+id/checkSellPack"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Jual per Pack" />
+            android:text="Jual per Pack" android:maxLines="2"
+            />
 
         <LinearLayout
             android:id="@+id/blockPack"
@@ -168,6 +174,7 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
+                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Isi 1 pack (jumlah satuan dasar)">
@@ -184,14 +191,13 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="0dp"
+                app:hintMaxLines="2"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
                     android:hint="Modal pack (Rp)">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -204,9 +210,9 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="0dp"
+                app:hintMaxLines="2"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:hint="Harga jual pack (Rp)">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -224,14 +230,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="Contoh: 1 pack isi 45 pcs. Saat 1 pack terjual, stok berkurang 45 pcs."
-                android:textAppearance="?attr/textAppearanceBodySmall" />
+                android:textAppearance="?attr/textAppearanceBodySmall"
+            android:breakStrategy="high_quality" />
         </LinearLayout>
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/checkSellDus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Jual per Dus" />
+            android:text="Jual per Dus" android:maxLines="2"
+            />
 
         <LinearLayout
             android:id="@+id/blockDus"
@@ -242,6 +250,7 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
+                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Isi 1 dus (jumlah pack jika Pack aktif)">
@@ -258,14 +267,13 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="vertical">
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="0dp"
+                app:hintMaxLines="2"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1"
                     android:hint="Modal dus (Rp)">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -278,9 +286,9 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/FieldLayout"
-                    android:layout_width="0dp"
+                app:hintMaxLines="2"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:hint="Harga jual dus (Rp)">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -298,14 +306,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="Jika Pack aktif, isi Dus dihitung dalam jumlah Pack. Contoh: 1 dus = 80 pack x 45 pcs. Jika Pack tidak aktif, isi Dus dihitung langsung dalam satuan dasar."
-                android:textAppearance="?attr/textAppearanceBodySmall" />
+                android:textAppearance="?attr/textAppearanceBodySmall"
+            android:breakStrategy="high_quality" />
         </LinearLayout>
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/checkBanding"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Aktifkan banding (harga paket per kelipatan)" />
+            android:text="Aktifkan banding (harga paket per kelipatan)" android:maxLines="2"
+            />
 
         <LinearLayout
             android:id="@+id/blockBanding"
@@ -316,6 +326,7 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
+                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Setiap kelipatan (jumlah renceng)">
@@ -331,6 +342,7 @@
 
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/FieldLayout"
+                app:hintMaxLines="2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="Harga banding (Rp)">
@@ -348,12 +360,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
                 android:text="Contoh: harga 3.500, isi kelipatan 3, harga banding 10.000. Beli 3 renceng jadi Rp 10.000 (bukan 10.500), beli 6 jadi Rp 20.000, beli 4 jadi Rp 10.000 + Rp 3.500. Berlaku untuk kelipatan 3, 6, 9, 12 dan seterusnya."
-                android:textAppearance="?attr/textAppearanceBodySmall" />
+                android:textAppearance="?attr/textAppearanceBodySmall"
+            android:breakStrategy="high_quality" />
         </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductBarcode"
             style="@style/FieldLayout"
+                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Barcode (opsional, dipakai bersama semua renceng)"
@@ -372,18 +386,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Tekan ikon barcode di kolom atas untuk scan dengan kamera."
-            android:textAppearance="?attr/textAppearanceBodySmall" />
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:breakStrategy="high_quality" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/checkTrackStock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Hitung stok produk ini" />
+            android:text="Hitung stok produk ini" android:maxLines="2"
+            />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductStock"
             style="@style/FieldLayout"
+                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Stok saat ini (dalam satuan dasar)"
@@ -410,6 +427,7 @@
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductExpiry"
             style="@style/FieldLayout"
+                app:hintMaxLines="2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Tanggal kedaluwarsa (opsional)"
@@ -432,6 +450,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
             android:text="Ketuk kolom untuk memilih tanggal. Kosongkan jika produk tidak punya tanggal kedaluwarsa."
-            android:textAppearance="?attr/textAppearanceBodySmall" />
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:breakStrategy="high_quality" />
     </LinearLayout>
 </ScrollView>
