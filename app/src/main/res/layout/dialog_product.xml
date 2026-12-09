@@ -415,7 +415,7 @@
             style="@style/FieldLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Tanggal kedaluwarsa (opsional)"
+            android:hint="Tanggal kedaluwarsa"
             app:endIconContentDescription="Hapus tanggal"
             app:endIconDrawable="@android:drawable/ic_menu_close_clear_cancel"
             app:endIconMode="custom">
@@ -434,8 +434,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Ketuk kolom untuk memilih tanggal. Kosongkan jika produk tidak punya tanggal kedaluwarsa."
+            android:text="Opsional • Ketuk kolom untuk memilih tanggal. Kosongkan jika tidak ada tanggal kedaluwarsa."
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:breakStrategy="high_quality" />
+
     </LinearLayout>
 </ScrollView>

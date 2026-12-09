@@ -107,8 +107,9 @@ object TelegramReporter {
     /** Menambahkan laporan ke antrean. [sendNow] = kirim sekarang walaupun mode Offline. */
     fun report(text: String, sendNow: Boolean = false) {
         if (!initialized || !settings.enabled) return
+        val readableText = TelegramFormat.wrapLongLines(text)
         scope.launch {
-            if (enqueue(text)) flush(force = sendNow)
+            if (enqueue(readableText)) flush(force = sendNow)
         }
     }
 
@@ -130,8 +131,9 @@ object TelegramReporter {
         if (!initialized) return
         settings.mode = mode
         notifyChanged()
+        val readableNotice = TelegramFormat.wrapLongLines(notice)
         scope.launch {
-            if (settings.enabled && enqueue(notice)) {
+            if (settings.enabled && enqueue(readableNotice)) {
                 // Pemberitahuan pindah mode langsung dicoba dikirim (bila ada internet).
                 flush(force = true)
             }
@@ -145,7 +147,8 @@ object TelegramReporter {
             settings.enabled = true
             settings.lastError = null
             notifyChanged()
-            scope.launch { if (enqueue(notice)) flush(force = true) }
+            val readableNotice = TelegramFormat.wrapLongLines(notice)
+            scope.launch { if (enqueue(readableNotice)) flush(force = true) }
         } else {
             val wasEnabled = settings.enabled
             settings.enabled = false
@@ -153,14 +156,15 @@ object TelegramReporter {
             notifyChanged()
             if (wasEnabled) {
                 // Pemberitahuan terakhir tetap dikirim walaupun laporan sudah dinonaktifkan.
-                scope.launch { if (enqueue(notice)) flush(force = true, ignoreEnabled = true) }
+                val readableNotice = TelegramFormat.wrapLongLines(notice)
+                scope.launch { if (enqueue(readableNotice)) flush(force = true, ignoreEnabled = true) }
             }
         }
     }
 
     /** Pesan tes langsung (tanpa antrean). Melempar [TelegramException] bila gagal. */
     fun sendTest(token: String, chatId: String, text: String) {
-        TelegramApi.sendMessage(token, chatId, text, html = true)
+        TelegramApi.sendMessage(token, chatId, TelegramFormat.wrapLongLines(text), html = true)
     }
 
     private fun safeSize(): Int = try { queue.size() } catch (e: Exception) { 0 }
@@ -193,7 +197,7 @@ object TelegramReporter {
                 if (all.isEmpty()) break
                 val batch = ReportBatcher.take(all)
                 try {
-                    sendWithFallback(token, ReportBatcher.join(batch))
+                    sendWithFallback(token, TelegramFormat.wrapLongLines(ReportBatcher.join(batch)))
                     removeSent(batch)
                     settings.lastError = null
                     settings.lastSentAt = System.currentTimeMillis()

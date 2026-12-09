@@ -29,6 +29,52 @@ object TelegramFormat {
 
     fun esc(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
+    /** Membungkus paragraf Telegram agar nyaman dibaca di layar HP.
+     * Tag HTML tidak dihitung sebagai karakter; isi blok <pre> dipertahankan apa adanya.
+     */
+    fun wrapLongLines(html: String, maxColumns: Int = 34): String {
+        val output = StringBuilder(html.length + 64)
+        var inPre = false
+        html.split('\n').forEachIndexed { lineIndex, line ->
+            if (lineIndex > 0) output.append('\n')
+            if (inPre) {
+                output.append(line)
+                if (line.contains("</pre>")) inPre = false
+                return@forEachIndexed
+            }
+            val tokens = Regex("<[^>]+>|\\s+|[^\\s<]+")
+            var column = 0
+            tokens.findAll(line).forEach { match ->
+                val token = match.value
+                when {
+                    token.equals("<pre>", ignoreCase = true) -> {
+                        output.append(token); inPre = true
+                    }
+                    token.equals("</pre>", ignoreCase = true) -> {
+                        output.append(token); inPre = false
+                    }
+                    inPre -> output.append(token)
+                    token.startsWith("<") -> output.append(token)
+                    token.isBlank() -> {
+                        if (column > 0) {
+                            output.append(token)
+                            column += token.length
+                        }
+                    }
+                    else -> {
+                        if (column > 0 && column + token.length > maxColumns) {
+                            output.append('\n')
+                            column = 0
+                        }
+                        output.append(token)
+                        column += token.length
+                    }
+                }
+            }
+        }
+        return output.toString()
+    }
+
     /** Menghapus tag HTML (dipakai bila Telegram menolak format HTML). */
     fun toPlain(html: String): String = html.replace(Regex("<[^>]+>"), "")
         .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")

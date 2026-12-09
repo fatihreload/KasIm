@@ -295,3 +295,10 @@ Catatan: backup otomatis internal tidak melindungi data jika perangkat hilang/ru
 
 ## Arsip & hapus riwayat (khusus pemilik)
 Menu Manajemen Toko menyediakan Arsip & hapus riwayat. Akses dilindungi PIN pemilik. Pemilik dapat memilih rentang tanggal dan kata kunci, melihat pratinjau, lalu menyimpan PDF sebelum mengonfirmasi penghapusan. Arsip mencakup riwayat penjualan, pengeluaran/pembelian supplier, dan pergerakan stok. Penghapusan riwayat tidak mengubah jumlah stok produk saat ini serta tidak menghapus data produk/pelanggan.
+
+
+## Perbaikan teks kartu produk dan Telegram (9 Desember 2026)
+- Kartu produk: label stok, jumlah stok, nama produk, barcode, dan tanggal kedaluwarsa dapat membungkus teks ke beberapa baris agar tidak terpotong pada tampilan dua kolom.
+- Form produk: label tanggal kedaluwarsa dipersingkat dan keterangan opsional dipindah ke teks bantuan agar tidak terpotong.
+- Telegram: semua pesan baru, pesan tes, notifikasi mode aktif/nonaktif, dan antrean lama dibungkus otomatis sekitar 34 karakter per baris; isi blok `<pre>` tetap dipertahankan.
+- Validasi XML layout berhasil. Build Gradle belum dapat dijalankan karena distribusi Gradle 8.9 tidak dapat diunduh pada lingkungan ini.
