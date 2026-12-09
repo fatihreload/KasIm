@@ -181,7 +181,12 @@
         android:layout_marginTop="4dp"
         android:layout_marginBottom="6dp"
         android:text="Pilih produk untuk dihapus"
-        android:textSize="13sp" />
+        android:textSize="13sp"
+        app:icon="@drawable/btn3d_trash"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="24dp"
+        app:iconTint="@null" />
 
     <TextView
         android:id="@+id/txtProductCount"

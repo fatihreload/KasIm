@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_checked="true" android:drawable="@drawable/btn3d_check" />
+    <item android:state_checked="true">
+        <layer-list>
+            <item android:drawable="@drawable/bg_product_checkbox_unchecked" />
+            <item
+                android:width="34dp"
+                android:height="34dp"
+                android:gravity="center"
+                android:drawable="@drawable/btn3d_check" />
+        </layer-list>
+    </item>
     <item android:drawable="@drawable/bg_product_checkbox_unchecked" />
 </selector>

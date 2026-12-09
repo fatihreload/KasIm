@@ -1,0 +1,12 @@
+PERBAIKAN TOMBOL SIMPAN PRODUK + IKON HAPUS 3D
+
+1. Tombol Simpan pada dialog Tambah/Ubah/Duplikat produk sebelumnya disembunyikan oleh
+   baris `BUTTON_POSITIVE.visibility = View.GONE` di MainActivity.showProductDialog
+   (sisa dari mode form bertahap). Baris itu diganti menjadi VISIBLE.
+2. Tombol "Pilih produk untuk dihapus" kini memakai ikon tong sampah 3D (berubah menjadi
+   ikon centang 3D saat mode pilih aktif). Tombol Pilih semua / Hapus pilihan / Hapus semua
+   juga diberi ikon 3D.
+3. Checkbox kartu produk memakai selector_product_checkbox_3d lewat android:button:
+   kotak outline saat belum dipilih, centang 3D saat dipilih.
+
+Build Gradle belum diverifikasi; XML sudah divalidasi.

@@ -6995,6 +6995,14 @@ class MainActivity : AppCompatActivity() {
         if (shown.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
         pr.txtProductCount.text = countText
         pr.btnToggleProductSelection.text = if (productSelectionMode) "Selesai memilih produk" else "Pilih produk untuk dihapus"
+        ButtonIcons.setIcon(
+            pr.btnToggleProductSelection,
+            if (productSelectionMode) R.drawable.btn3d_check else R.drawable.btn3d_trash,
+            24, 8
+        )
+        ButtonIcons.setIcon(pr.btnSelectAllProducts, R.drawable.btn3d_check, 18, 4)
+        ButtonIcons.setIcon(pr.btnDeleteSelectedProducts, R.drawable.btn3d_trash, 18, 4)
+        ButtonIcons.setIcon(pr.btnDeleteAllProducts, R.drawable.btn3d_trash, 18, 4)
         pr.layoutBulkProductActions.isVisible = productSelectionMode
         pr.btnSelectAllProducts.isEnabled = found.isNotEmpty()
         pr.btnDeleteAllProducts.isEnabled = products.isNotEmpty()
@@ -7482,7 +7490,8 @@ class MainActivity : AppCompatActivity() {
                 onSaved?.invoke(saved)
             }
 
-            dialog.getButton(DialogInterface.BUTTON_POSITIVE).visibility = View.GONE
+            // Tombol Simpan harus selalu terlihat di footer dialog.
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).visibility = View.VISIBLE
             if (existing != null) {
                 dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
                     MaterialAlertDialogBuilder(this)
