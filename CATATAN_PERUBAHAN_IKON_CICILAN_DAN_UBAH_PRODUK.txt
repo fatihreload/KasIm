@@ -18,5 +18,5 @@ PEMBARUAN: kartu produk minimalis
 - Satuan stok mengikuti pengaturan produk: Dus bila produk dijual per dus, Pack bila per pack,
   selain itu Renceng (toko grosir) / Satuan (toko eceran). Bila ada dus dan pack, yang dipakai Dus.
 - Stok tersimpan dalam renceng, jadi untuk Pack/Dus angkanya dikonversi (mis. 216 renceng isi 12 = "18 Dus";
-  bila ada sisa tampil "18 (+6)", artinya sisa 6 renceng).
+  bila ada sisa, ditampilkan di baris kecil di bawah angka, mis. "+ 6 renceng").
 - Produk yang stoknya tidak dihitung menampilkan "Stok / Tidak dihitung".
