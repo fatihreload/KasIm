@@ -1,0 +1,13 @@
+PERBAIKAN TOMBOL SIMPAN DAN IKON HAPUS PRODUK MASSAL
+
+1. Dialog Tambah/Ubah Produk dibatasi tinggi layar dan isi formulir dibuat scrollable.
+   Tombol Simpan dan Batal tetap berada pada footer dialog, tidak terdorong keluar layar
+   oleh formulir panjang.
+2. Tombol 'Pilih produk untuk dihapus', 'Hapus pilihan', dan 'Hapus semua' memakai
+   ikon tong sampah 3D.
+3. Checkbox pada kartu produk memakai selector khusus: kotak outline saat belum dipilih
+   dan ikon centang 3D saat dipilih.
+4. Logika penghapusan massal, konfirmasi PIN pemilik, dan perlindungan riwayat transaksi
+   tetap dipertahankan.
+
+Catatan: pemeriksaan XML dan arsip ZIP dilakukan. Build Gradle belum diverifikasi.
