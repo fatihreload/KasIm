@@ -170,6 +170,7 @@ import com.printerstruk.app.security.SecuritySettingsStore
 import com.printerstruk.app.security.PinCheck
 import com.printerstruk.app.security.PrefsKeyValueStore
 import com.printerstruk.app.store.StoreLogoStore
+import com.printerstruk.app.store.AppBackgroundStore
 import com.printerstruk.app.store.StoreType
 import com.printerstruk.app.telegram.TelegramApi
 import com.printerstruk.app.telegram.TelegramFormat
@@ -230,6 +231,8 @@ class MainActivity : AppCompatActivity() {
     private val evidencePhotoStore by lazy { EvidencePhotoStore(this) }
     private val productImageStore by lazy { ProductImageStore(this) }
     private val storeLogoStore by lazy { StoreLogoStore(this) }
+    private val appBackgroundStore by lazy { AppBackgroundStore(this) }
+    private var backgroundDialog: androidx.appcompat.app.AlertDialog? = null
 
     // Gambar produk: hasil kamera/galeri dikompres ke file sementara, lalu diserahkan ke dialog produk.
     private var pendingProductPhotoCameraFile: File? = null
@@ -273,6 +276,20 @@ class MainActivity : AppCompatActivity() {
                         toast("Logo toko berhasil disimpan")
                     }
                     .onFailure { toast("Gagal memproses logo: ${it.message}") }
+            }
+        }
+    }
+    /** Latar belakang: gambar diunggah dari galeri, dikecilkan, lalu langsung dipakai. */
+    private val backgroundGalleryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { appBackgroundStore.saveCustom(uri) } }
+                result
+                    .onSuccess {
+                        applyAppBackground()
+                        toast("Latar belakang berhasil diganti")
+                    }
+                    .onFailure { toast("Gagal memproses gambar: ${it.message}") }
             }
         }
     }
@@ -1178,6 +1195,133 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---------- Latar belakang ----------
+
+    /**
+     * Memasang latar pilihan pengguna. Header Beranda memakai gambar penuh; seluruh layar memakai
+     * gambar yang sama dengan lapisan pudar supaya tulisan di halaman lain tetap terbaca.
+     * Bila memakai latar bawaan, tampilan dikembalikan seperti semula.
+     */
+    private fun applyAppBackground() {
+        val dm = resources.displayMetrics
+        val bitmap = runCatching {
+            appBackgroundStore.loadSelected(minOf(dm.widthPixels, 900), minOf(dm.heightPixels, 1800))
+        }.getOrNull()
+        val header = binding.sectionHome.imgHomeHeaderBg
+        binding.sectionMore.txtMoreBackground.text = when (val sel = appBackgroundStore.selected) {
+            AppBackgroundStore.DEFAULT -> "Bawaan · pilih contoh atau upload gambar sendiri"
+            AppBackgroundStore.CUSTOM -> "Gambar dari galeri"
+            else -> "Contoh: ${AppBackgroundStore.SAMPLES[sel].name}"
+        }
+        if (bitmap == null) {
+            if (prefs.themeMode != GlassTheme.MODE) {
+                binding.rootLayout.setBackgroundColor(ContextCompat.getColor(this, R.color.app_bg))
+                header.setImageResource(R.drawable.bg_home_header)
+                header.scaleType = ImageView.ScaleType.FIT_XY
+            }
+            return
+        }
+        val veilColor = if (prefs.themeMode == GlassTheme.MODE) 0xFF0B1030.toInt()
+        else ContextCompat.getColor(this, R.color.app_bg)
+        // Setiap tampilan butuh Drawable sendiri karena ukurannya (bounds) berbeda.
+        fun fittedDrawable() = object : android.graphics.drawable.Drawable() {
+            private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds
+                if (b.isEmpty) return
+                val scale = maxOf(b.width().toFloat() / bitmap.width, b.height().toFloat() / bitmap.height)
+                val dx = b.left + (b.width() - bitmap.width * scale) / 2f
+                val dy = b.top + (b.height() - bitmap.height * scale) / 2f
+                canvas.save()
+                canvas.clipRect(b)
+                canvas.translate(dx, dy); canvas.scale(scale, scale)
+                canvas.drawBitmap(bitmap, 0f, 0f, paint)
+                canvas.restore()
+            }
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+            override fun setColorFilter(cf: android.graphics.ColorFilter?) { paint.colorFilter = cf }
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
+        }
+        binding.rootLayout.background = android.graphics.drawable.LayerDrawable(arrayOf(
+            fittedDrawable(),
+            android.graphics.drawable.ColorDrawable(android.graphics.Color.argb(0xD0, android.graphics.Color.red(veilColor), android.graphics.Color.green(veilColor), android.graphics.Color.blue(veilColor)))
+        ))
+        header.setImageDrawable(fittedDrawable())
+        header.scaleType = ImageView.ScaleType.FIT_XY
+    }
+
+    /** Dialog pilihan latar: 10 contoh, upload dari galeri, dan kembali ke bawaan. */
+    private fun showBackgroundDialog() {
+        val store = appBackgroundStore
+        val ctx = this
+        val scroll = ScrollView(ctx)
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        scroll.addView(col)
+        val tw = 180; val th = 320
+        val selected = store.selected
+
+        fun thumb(label: String, bitmap: Bitmap?, isSelected: Boolean, onClick: () -> Unit): View {
+            val card = com.google.android.material.card.MaterialCardView(ctx).apply {
+                radius = dp(12).toFloat(); cardElevation = 0f
+                strokeWidth = if (isSelected) dp(3) else dp(1)
+                strokeColor = ContextCompat.getColor(ctx, if (isSelected) R.color.status_ok else R.color.divider)
+                setOnClickListener { onClick() }
+            }
+            val inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val img = ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                if (bitmap != null) setImageBitmap(bitmap) else setBackgroundColor(ContextCompat.getColor(ctx, R.color.app_bg))
+            }
+            inner.addView(img, LinearLayout.LayoutParams(-1, dp(110)))
+            inner.addView(TextView(ctx).apply {
+                text = if (isSelected) "✓ $label" else label
+                textSize = 12f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+            })
+            card.addView(inner)
+            return card
+        }
+
+        val items = mutableListOf<View>()
+        items += thumb("Bawaan", null, selected == AppBackgroundStore.DEFAULT) {
+            store.selectDefault(); applyAppBackground(); backgroundDialog?.dismiss(); toast("Latar belakang dikembalikan ke bawaan")
+        }
+        if (store.hasCustom()) {
+            items += thumb("Gambar saya", store.loadCustom(), selected == AppBackgroundStore.CUSTOM) {
+                store.saveCustomSelected(); applyAppBackground(); backgroundDialog?.dismiss(); toast("Memakai gambar milik kamu")
+            }
+        }
+        AppBackgroundStore.SAMPLES.forEachIndexed { i, s ->
+            items += thumb(s.name, store.sample(i, tw, th), selected == i) {
+                store.selectSample(i); applyAppBackground(); backgroundDialog?.dismiss(); toast("Latar: ${s.name}")
+            }
+        }
+        items.chunked(2).forEach { pair ->
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { idx, v ->
+                row.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    setMargins(if (idx == 0) 0 else dp(6), dp(6), if (idx == 0) dp(6) else 0, dp(6))
+                })
+            }
+            if (pair.size == 1) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+            col.addView(row)
+        }
+        val builder = MaterialAlertDialogBuilder(ctx)
+            .setTitle("Latar belakang")
+            .setView(scroll)
+            .setPositiveButton("Upload dari galeri") { _, _ -> backgroundGalleryLauncher.launch("image/*") }
+            .setNegativeButton("Tutup", null)
+        if (store.hasCustom()) {
+            builder.setNeutralButton("Hapus gambar saya") { _, _ ->
+                store.deleteCustom(); applyAppBackground(); toast("Gambar unggahan dihapus")
+            }
+        }
+        backgroundDialog = builder.show()
+    }
+
     // ---------- Navigasi halaman ----------
 
     private enum class Page { HOME, RECEIPT, PRODUCTS, CUSTOMERS, DEBTS, TELEGRAM, MORE, HISTORY, REPORT, TEXT, IMAGE, CODE, CHROME, PRINTER, DOCUMENT, STOCKCHECK, LOSTITEMS, LOWSTOCK, RETURNS, PENDING, LOYALTY, CASH }
@@ -1321,8 +1465,10 @@ class MainActivity : AppCompatActivity() {
         applyNeonHomeTiles()
         removeNightModeShadows()
         if (prefs.themeMode == GlassTheme.MODE) GlassTheme.install(this, binding.root as ViewGroup)
+        applyAppBackground()
         // Lainnya
         val m = binding.sectionMore
+        m.rowMoreBackground.setOnClickListener { showBackgroundDialog() }
         m.rowMoreStoreName.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.", "store_profile") { showStoreNameDialog() } }
         m.rowMoreStoreLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.", "store_profile") { showStoreLogoOptions() } }
         m.rowMoreDocument.setOnClickListener { openPage(Page.DOCUMENT) }
