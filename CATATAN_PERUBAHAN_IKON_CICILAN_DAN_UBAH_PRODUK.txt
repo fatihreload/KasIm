@@ -12,3 +12,11 @@ PEMBARUAN: nama produk lebih rapi
   lebar penuh kartu (sebelumnya sempit sehingga kata terpotong di tengah, mis. "Marima s Aruma nis").
 - Nama maksimal 2 baris, pecah per kata, huruf mengecil otomatis (15sp -> 11sp) untuk nama panjang,
   dan minimal 2 baris agar tinggi semua kartu seragam.
+
+PEMBARUAN: kartu produk minimalis
+- Stok dipindah ke samping foto produk tanpa ikon: baris atas "Stok Renceng", baris bawah angkanya.
+- Satuan stok mengikuti pengaturan produk: Dus bila produk dijual per dus, Pack bila per pack,
+  selain itu Renceng (toko grosir) / Satuan (toko eceran). Bila ada dus dan pack, yang dipakai Dus.
+- Stok tersimpan dalam renceng, jadi untuk Pack/Dus angkanya dikonversi (mis. 216 renceng isi 12 = "18 Dus";
+  bila ada sisa tampil "18 (+6)", artinya sisa 6 renceng).
+- Produk yang stoknya tidak dihitung menampilkan "Stok / Tidak dihitung".
