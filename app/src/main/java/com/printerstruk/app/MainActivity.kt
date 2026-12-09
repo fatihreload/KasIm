@@ -6813,7 +6813,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Awalnya hanya nama + stok; ketuk kartu untuk membuka/menutup rincian.
-        ButtonIcons.setIcon(c.btnCardEdit, R.drawable.btn3d_edit, 20, 8)
         c.btnCardEdit.setOnClickListener { showProductDialog(p) }
         setProductCardExpanded(c.cardDetails, c.imgCardChevron, p.id in expandedProductIds, animate = false)
         c.root.setOnClickListener {
@@ -7821,6 +7820,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val note = input("Catatan hutang (opsional)")
+        // Ikon 3D cicilan di bagian atas dialog.
+        wrap.addView(ImageView(this).apply {
+            setImageResource(R.drawable.btn3d_installment)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(56), dp(56)).apply { bottomMargin = dp(4) })
         wrap.addView(TextView(this).apply { text = "Total belanja: ${money(total)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); textSize = 16f; setPadding(0, dp(4), 0, dp(8)) })
         // Pelanggan yang sudah dipilih di halaman Transaksi langsung dipakai, tidak perlu dipilih lagi.
         val chosenCustomer = currentCustomer

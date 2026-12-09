@@ -1,0 +1,8 @@
+PERUBAHAN: IKON 3D CICILAN & TOMBOL UBAH PRODUK
+
+1. Dialog "Catat transaksi sebagai cicilan": ditambah ikon 3D cicilan (kartu dengan cicilan bertanda centang + koin)
+   di bagian atas dialog. File baru: res/drawable-nodpi/btn3d_installment.png (128x128, gaya sama dengan ikon 3D lain).
+2. Daftar Produk: tombol "Ubah produk" dipindah ke kanan atas tiap kartu produk dan hanya berupa ikon pensil 3D.
+   Ikon terlihat langsung tanpa perlu membuka rincian produk.
+File diubah: res/layout/item_product_card.xml, MainActivity.kt
+Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.
