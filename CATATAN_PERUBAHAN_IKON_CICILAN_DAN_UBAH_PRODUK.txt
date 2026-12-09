@@ -6,3 +6,9 @@ PERUBAHAN: IKON 3D CICILAN & TOMBOL UBAH PRODUK
    Ikon terlihat langsung tanpa perlu membuka rincian produk.
 File diubah: res/layout/item_product_card.xml, MainActivity.kt
 Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.
+
+PEMBARUAN: nama produk lebih rapi
+- Kartu produk disusun ulang: foto di kiri atas, ikon pensil di kanan atas, nama produk di bawahnya memakai
+  lebar penuh kartu (sebelumnya sempit sehingga kata terpotong di tengah, mis. "Marima s Aruma nis").
+- Nama maksimal 2 baris, pecah per kata, huruf mengecil otomatis (15sp -> 11sp) untuk nama panjang,
+  dan minimal 2 baris agar tinggi semua kartu seragam.

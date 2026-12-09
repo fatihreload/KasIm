@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Kartu produk (dipakai di daftar produk 2 kolom) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/productCardRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -10,45 +11,54 @@
     android:orientation="vertical"
     android:padding="10dp">
 
-    <!-- Foto + nama -->
+    <!-- Baris atas: foto di kiri, ikon pensil (ubah produk) di kanan atas -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <ImageView
             android:id="@+id/imgCardPhoto"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_marginEnd="8dp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_row_box" />
 
-        <TextView
-            android:id="@+id/txtCardName"
+        <View
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="3"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
-        <!-- Ubah produk: hanya ikon pensil, di kanan atas kartu -->
         <ImageButton
             android:id="@+id/btnCardEdit"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:layout_gravity="top"
-            android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Ubah produk"
             android:padding="4dp"
             android:scaleType="fitCenter"
             android:src="@drawable/btn3d_edit" />
     </LinearLayout>
+
+    <!-- Nama produk memakai lebar penuh kartu: pecah per kata, tidak di tengah kata.
+         minLines 2 agar tinggi kartu seragam; huruf mengecil otomatis untuk nama panjang. -->
+    <TextView
+        android:id="@+id/txtCardName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:gravity="start|top"
+        android:maxLines="2"
+        android:minLines="2"
+        android:textColor="@color/text_primary"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        app:autoSizeMaxTextSize="15sp"
+        app:autoSizeMinTextSize="11sp"
+        app:autoSizeStepGranularity="1sp"
+        app:autoSizeTextType="uniform" />
 
     <!-- Stok -->
     <TextView
