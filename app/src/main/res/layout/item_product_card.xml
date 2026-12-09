@@ -24,10 +24,34 @@
             android:importantForAccessibility="no"
             android:src="@drawable/ic_row_box" />
 
-        <View
+        <!-- Stok di samping foto: label satuan di atas, angka di bawah (tanpa ikon) -->
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtCardStockLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/txtCardStock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/status_ok"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnCardEdit"
@@ -59,24 +83,6 @@
         app:autoSizeMinTextSize="11sp"
         app:autoSizeStepGranularity="1sp"
         app:autoSizeTextType="uniform" />
-
-    <!-- Stok -->
-    <TextView
-        android:id="@+id/txtCardStock"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_pill_ok"
-        android:drawableStart="@drawable/btn3d_box"
-        android:drawablePadding="6dp"
-        android:gravity="center_vertical"
-        android:paddingStart="8dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="4dp"
-        android:textColor="@color/status_ok"
-        android:textSize="12sp"
-        android:textStyle="bold" />
 
     <!-- Panah buka/tutup: kartu awalnya hanya menampilkan nama dan stok -->
     <ImageView

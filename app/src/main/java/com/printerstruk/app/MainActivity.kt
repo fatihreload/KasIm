@@ -6730,22 +6730,23 @@ class MainActivity : AppCompatActivity() {
         c.txtCardName.text = p.name
         if (lowOrExpired) c.txtCardName.setTextColor(alertRed)
 
-        // Stok
+        // Stok: minimalis, label satuan di atas angka. Stok disimpan dalam renceng; ditampilkan dalam
+        // satuan terbesar yang dipakai produk (Dus > Pack > Renceng/Satuan) sesuai pengaturan produk.
+        val stockUnit = p.sellUnits().last()
+        val perUnit = stockUnit.unitQty.coerceAtLeast(1)
         when {
             !p.trackStock -> {
-                c.txtCardStock.text = "Stok tidak dihitung"
-                c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_off)
+                c.txtCardStockLabel.text = "Stok"
+                c.txtCardStock.text = "Tidak dihitung"
+                c.txtCardStock.textSize = 13f
                 c.txtCardStock.setTextColor(ContextCompat.getColor(this, R.color.status_off))
             }
-            StockOps.isLow(p) -> {
-                c.txtCardStock.text = "Stok : ${p.stock}"
-                c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_error)
-                c.txtCardStock.setTextColor(alertRed)
-            }
             else -> {
-                c.txtCardStock.text = "Stok : ${p.stock}"
-                c.txtCardStock.setBackgroundResource(R.drawable.bg_pill_ok)
-                c.txtCardStock.setTextColor(okGreen)
+                c.txtCardStockLabel.text = "Stok ${stockUnit.label}"
+                val whole = p.stock / perUnit
+                val rest = p.stock % perUnit
+                c.txtCardStock.text = if (perUnit > 1 && rest != 0) "$whole (+$rest)" else whole.toString()
+                c.txtCardStock.setTextColor(if (StockOps.isLow(p)) alertRed else okGreen)
             }
         }
 
