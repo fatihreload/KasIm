@@ -1,0 +1,11 @@
+PERUBAHAN FORM TAMBAH / UBAH PRODUK - HORIZONTAL ANIMATED STEPS
+
+Form produk dibagi menjadi 4 halaman:
+1. Informasi Produk: foto, nama produk, barcode.
+2. Harga & Satuan: modal/harga dasar, Renceng, Pack, Dus.
+3. Stok & Kedaluwarsa: pengaturan stok dan tanggal kedaluwarsa.
+4. Pengaturan Tambahan: harga banding dan diskon dus.
+
+Navigasi memakai tombol Kembali/Lanjut dan indikator progres. Perpindahan halaman memakai animasi slide + fade dengan durasi singkat. Tombol Simpan berada pada langkah terakhir. View input asli dipindahkan ke halaman masing-masing sehingga ID, binding, listener, serta proses penyimpanan yang sudah ada tetap dipakai.
+
+Database dan model Product tidak diubah. Build Gradle belum dapat diverifikasi karena distribusi Gradle 8.9 memerlukan koneksi internet yang tidak tersedia di lingkungan kerja.
