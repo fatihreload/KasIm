@@ -13,7 +13,7 @@ object StockOps {
         items.filter { it.productId > 0L }
             .groupBy { it.productId }
             .mapValues { (_, list) ->
-                // Stok dihitung dalam renceng: 1 pack/dus mengurangi sebanyak isinya.
+                // Stok dihitung dalam satuan dasar terkecil: 1 pack/dus mengurangi sebanyak isi konversinya.
                 list.sumOf { it.qty.toLong() * it.unitQty.coerceAtLeast(1) }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             }
 
@@ -46,7 +46,36 @@ object StockOps {
         !p.trackStock -> ""
         p.stock < 0 -> "Stok ${p.stock} (cek ulang stok)"
         p.stock == 0 -> "Stok HABIS"
-        p.stock <= LOW_STOCK -> "Stok ${p.stock} • menipis"
-        else -> "Stok ${p.stock}"
+        else -> {
+            val amount = formatQuantity(p, p.stock)
+            "Stok $amount" + if (p.stock <= LOW_STOCK) " • menipis" else ""
+        }
+    }
+
+    /** Tampilkan stok gabungan sebagai Dus + Pack + satuan dasar bila hierarki tersedia. */
+    fun formatQuantity(p: Product, quantity: Int): String {
+        var remaining = quantity.coerceAtLeast(0)
+        if (p.hasDus && p.dusPackQty > 0 && p.packQty > 0) {
+            val dus = remaining / p.dusQty
+            remaining %= p.dusQty
+            val packs = remaining / p.packQty
+            remaining %= p.packQty
+            return buildList {
+                if (dus > 0) add("$dus Dus")
+                if (packs > 0) add("$packs Pack")
+                if (remaining > 0) add("$remaining ${p.baseUnitWord}")
+            }.joinToString(" ").ifEmpty { "0" }
+        }
+        if (p.hasDus && p.dusQty > 0) {
+            val dus = remaining / p.dusQty
+            remaining %= p.dusQty
+            if (dus > 0) return if (remaining > 0) "$dus Dus $remaining ${p.baseUnitWord}" else "$dus Dus"
+        }
+        if (p.hasPack && p.packQty > 0) {
+            val packs = remaining / p.packQty
+            remaining %= p.packQty
+            if (packs > 0) return if (remaining > 0) "$packs Pack $remaining ${p.baseUnitWord}" else "$packs Pack"
+        }
+        return "$remaining ${p.baseUnitWord}"
     }
 }

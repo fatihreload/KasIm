@@ -18,11 +18,11 @@ data class Product(
     val stock: Int = 0,
     /** Tanggal kedaluwarsa format yyyy-MM-dd. Kosong = produk tidak punya tanggal kedaluwarsa. */
     val expiry: String = "",
-    /** Isi 1 pack dalam renceng (0 = tidak dijual per pack). Stok selalu dihitung dalam renceng. */
+    /** Isi 1 pack dalam satuan dasar (0 = tidak dijual per pack). Stok selalu disimpan dalam satuan dasar terkecil. */
     val packQty: Int = 0,
     val packPrice: Long = 0L,
     val packCost: Long = 0L,
-    /** Isi 1 dus dalam renceng (0 = tidak dijual per dus). */
+    /** Isi 1 dus dalam satuan dasar terkecil. Untuk format baru nilainya = packQty x dusPackQty. */
     val dusQty: Int = 0,
     val dusPrice: Long = 0L,
     val dusCost: Long = 0L,
@@ -32,9 +32,16 @@ data class Product(
     /** Persentase diskon khusus harga dus (0 = tidak ada diskon); harga renceng/pack tidak terpengaruh. */
     val discountPercent: Int = 0,
     /** false = produk tidak dijual per renceng/satuan (mis. mi instan hanya per dus). Hanya berlaku di toko grosir bila ada Pack/Dus. */
-    val sellBase: Boolean = true
+    val sellBase: Boolean = true,
+    /** Jumlah Pack di dalam 1 Dus (0 = format lama / Dus dihitung langsung dalam satuan dasar). */
+    val dusPackQty: Int = 0,
+    /** Nama satuan dasar per produk, mis. Pcs atau Renceng. Kosong = bawaan jenis toko. */
+    val baseUnitName: String = ""
 ) {
-    /** True bila renceng/satuan dasar tetap menjadi pilihan jual. */
+    val baseUnitLabel: String get() = baseUnitName.trim().ifBlank { StoreType.baseLabel }
+    val baseUnitWord: String get() = baseUnitLabel.lowercase()
+
+    /** True bila satuan dasar tetap menjadi pilihan jual. */
     val sellsBase: Boolean get() = sellBase || !StoreType.isGrosir || !hasMultiUnit
 
     /** Harga per renceng (dasar). Bila renceng tidak dijual, dihitung dari harga dus/pack dibagi isinya. */
@@ -62,9 +69,9 @@ data class Product(
     /** Banding aktif bila isi minimal 2 dan harganya memang lebih murah dari harga biasa. */
     val hasBanding: Boolean get() = bandingQty >= 2 && bandingPrice > 0L && bandingPrice < bandingQty * price
 
-    /** Pilihan jual: satuan dasar selalu ada; Pack dan Dus hanya untuk toko grosir bila diisi. */
+    /** Pilihan jual: setiap unit memakai jumlah satuan dasar yang benar untuk mengurangi stok gabungan. */
     fun sellUnits(): List<SellUnit> = buildList {
-        if (sellsBase) add(SellUnit(SellUnit.BASE, 1, price, cost))
+        if (sellsBase) add(SellUnit(baseUnitLabel, 1, price, cost))
         // Toko eceran hanya menampilkan satuan; Pack dan Dus khusus toko grosir.
         if (StoreType.isGrosir && hasPack) add(SellUnit(SellUnit.PACK, packQty, packPrice, packCost))
         if (StoreType.isGrosir && hasDus) add(SellUnit(SellUnit.DUS, dusQty, dusPrice, dusCost))
@@ -72,7 +79,7 @@ data class Product(
 
     /** Nama jual untuk baris belanja yang isinya [unitQty] renceng. */
     fun unitLabelOf(unitQty: Int): String = when {
-        unitQty <= 1 -> SellUnit.BASE
+        unitQty <= 1 -> baseUnitLabel
         hasPack && unitQty == packQty -> SellUnit.PACK
         hasDus && unitQty == dusQty -> SellUnit.DUS
         else -> "isi $unitQty"
@@ -85,12 +92,12 @@ data class Product(
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen, jual_renceng 1/0). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen, jual_renceng 1/0, jumlah_pack_per_dus, nama_satuan_dasar). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v8"
+    private const val HEADER = "#printerstruk-produk v10"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -108,7 +115,9 @@ object ProductCodec {
             // Kolom 14 dan 15 (dulu harga bertingkat yang tidak terpakai) kini dipakai untuk banding.
             append(p.bandingQty.coerceAtLeast(0)).append('\t').append(p.bandingPrice.coerceAtLeast(0L)).append('\t')
             append(p.discountPercent.coerceIn(0, 100)).append('\t')
-            append(if (p.sellBase) "1" else "0").append('\n')
+            append(if (p.sellBase) "1" else "0").append('\t')
+            append(p.dusPackQty.coerceAtLeast(0)).append('\t')
+            append(clean(p.baseUnitName)).append('\n')
         }
     }
 
@@ -133,10 +142,17 @@ object ProductCodec {
             if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
             var bandingQty = num(14).coerceAtMost(99_999L).toInt(); var bandingPrice = num(15)
             if (bandingQty < 2 || bandingPrice <= 0L) { bandingQty = 0; bandingPrice = 0L }
+            val storedDusPackQty = num(18).coerceAtMost(99_999L).toInt().let { stored ->
+                if (stored > 0) stored
+                else if (parts.size <= 18 && packQty > 0 && dusQty > 0 && dusQty % packQty == 0) dusQty / packQty
+                else 0
+            }
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
                 bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt(),
-                sellBase = parts.getOrElse(17) { "1" }.trim() != "0")
+                sellBase = parts.getOrElse(17) { "1" }.trim() != "0",
+                dusPackQty = storedDusPackQty,
+                baseUnitName = parts.getOrElse(19) { "" }.trim().take(16))
         }
         .toList()
 
@@ -260,8 +276,8 @@ object ExpiryOps {
 }
 
 /**
- * Satu pilihan jual sebuah produk. [unitQty] = jumlah renceng di dalamnya (Renceng 1, Pack/Dus = isi),
- * dipakai untuk mengurangi stok. [price]/[cost] = harga jual / modal per renceng jual ini.
+ * Satu pilihan jual sebuah produk. [unitQty] = jumlah satuan dasar terkecil di dalam unit ini,
+ * dipakai untuk mengurangi stok gabungan. [price]/[cost] = harga jual / modal per unit jual ini.
  */
 data class SellUnit(val label: String, val unitQty: Int, val price: Long, val cost: Long) {
 

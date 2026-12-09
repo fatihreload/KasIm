@@ -137,6 +137,22 @@
             android:checked="true"
             android:text="Jual per Renceng" />
 
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/layoutBaseUnitName"
+            style="@style/FieldLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Nama satuan dasar (contoh: Pcs)">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/inputBaseUnitName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionNext"
+                android:inputType="textCapWords"
+                android:maxLength="16" />
+        </com.google.android.material.textfield.TextInputLayout>
+
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/checkSellPack"
             android:layout_width="match_parent"
@@ -154,7 +170,7 @@
                 style="@style/FieldLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Isi 1 pack (jumlah renceng)">
+                android:hint="Isi 1 pack (jumlah satuan dasar)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputPackQty"
@@ -207,7 +223,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:text="Contoh: 1 pack isi 12 renceng. Saat 1 pack terjual, stok berkurang sebanyak isinya."
+                android:text="Contoh: 1 pack isi 45 pcs. Saat 1 pack terjual, stok berkurang 45 pcs."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
         </LinearLayout>
 
@@ -228,7 +244,7 @@
                 style="@style/FieldLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:hint="Isi 1 dus (jumlah renceng)">
+                android:hint="Isi 1 dus (jumlah pack jika Pack aktif)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputDusQty"
@@ -281,7 +297,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:text="Hitung dalam renceng, bukan dalam pack. Contoh: 1 dus = 10 pack x 12 = 120 renceng. Saat 1 dus terjual, stok berkurang sebanyak isinya."
+                android:text="Jika Pack aktif, isi Dus dihitung dalam jumlah Pack. Contoh: 1 dus = 80 pack x 45 pcs. Jika Pack tidak aktif, isi Dus dihitung langsung dalam satuan dasar."
                 android:textAppearance="?attr/textAppearanceBodySmall" />
         </LinearLayout>
 
@@ -370,7 +386,7 @@
             style="@style/FieldLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Stok saat ini (dalam renceng)"
+            android:hint="Stok saat ini (dalam satuan dasar)"
             android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputEditText

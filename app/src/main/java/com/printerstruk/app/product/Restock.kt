@@ -74,7 +74,7 @@ object RestockAdvisor {
             p.packQty >= 2 && s.qty >= p.packQty -> " (± ${ceil(s.qty / p.packQty.toDouble()).toInt()} pack)"
             else -> ""
         }
-        return "${s.qty} ${StoreType.baseWord}$extra"
+        return "${s.qty} ${p.baseUnitWord}$extra"
     }
 
     fun daysLabel(s: RestockSuggestion): String = when {
