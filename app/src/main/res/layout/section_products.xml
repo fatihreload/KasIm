@@ -160,8 +160,7 @@
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:text="Hapus pilihan"
-            android:textSize="11sp"
-            app:icon="@drawable/btn3d_trash" app:iconTint="@null" app:iconSize="20dp" app:iconPadding="4dp" />
+            android:textSize="11sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDeleteAllProducts"
@@ -171,8 +170,7 @@
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:text="Hapus semua"
-            android:textSize="11sp"
-            app:icon="@drawable/btn3d_trash" app:iconTint="@null" app:iconSize="20dp" app:iconPadding="4dp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
@@ -183,8 +181,7 @@
         android:layout_marginTop="4dp"
         android:layout_marginBottom="6dp"
         android:text="Pilih produk untuk dihapus"
-        android:textSize="13sp"
-        app:icon="@drawable/btn3d_trash" app:iconTint="@null" app:iconSize="24dp" app:iconPadding="8dp" />
+        android:textSize="13sp" />
 
     <TextView
         android:id="@+id/txtProductCount"

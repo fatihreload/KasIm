@@ -7317,18 +7317,7 @@ class MainActivity : AppCompatActivity() {
         if (existing != null) builder.setNeutralButton("Hapus", null)
         val dialog = builder.create()
         dialog.setOnShowListener {
-            // Batasi tinggi dialog dan jadikan isi form area scroll; tombol Simpan/Batal
-            // tetap berada di footer dialog dan tidak terdorong keluar layar oleh form panjang.
-            val screenHeight = resources.displayMetrics.heightPixels
-            val dialogHeight = (screenHeight * 0.82f).toInt().coerceAtLeast(dp(420))
-            pdb.root.layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            dialog.window?.setLayout(
-                (resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(280)),
-                dialogHeight
-            )
-            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
             ButtonIcons.decorateDialog(dialog)
             if (duplicateFrom != null && existing == null) {
                 // Langsung siap mengetik nama baru: seluruh nama lama terpilih.

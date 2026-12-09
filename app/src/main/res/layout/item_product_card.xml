@@ -71,8 +71,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:layout_gravity="top"
-            android:button="@drawable/selector_product_checkbox_3d"
-            android:buttonTint="@null"
+            android:buttonTint="?attr/colorPrimary"
             android:contentDescription="Pilih produk untuk dihapus"
             android:visibility="gone" />
 
