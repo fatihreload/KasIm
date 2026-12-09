@@ -19,8 +19,24 @@ data class ReceiptItem(
     val unitQty: Int = 1,
     /** Aturan banding saat transaksi: tiap kelipatan [bundleQty] renceng/satuan harganya [bundlePrice] (0 = tidak ada). */
     val bundleQty: Int = 0,
-    val bundlePrice: Long = 0L
+    val bundlePrice: Long = 0L,
+    /** Harga normal per satuan sebelum diskon produk (0 = barang ini tidak sedang diskon). [price] sudah harga setelah diskon. */
+    val normalPrice: Long = 0L
 ) {
+    /** True bila barang ini sedang diskon produk (harga normal lebih tinggi dari harga jual). */
+    val hasProductDiscount: Boolean get() = normalPrice > price && price >= 0L
+
+    /** Total potongan diskon produk untuk baris ini (rupiah). */
+    val productDiscountTotal: Long get() = if (hasProductDiscount) qty * (normalPrice - price) else 0L
+
+    /** Persentase diskon produk, mis. "20%" atau "12,5%"; kosong bila tidak diskon. */
+    val productDiscountLabel: String
+        get() {
+            if (!hasProductDiscount) return ""
+            val tenths = Math.round((normalPrice - price) * 1000.0 / normalPrice).toInt()
+            return if (tenths % 10 == 0) "${tenths / 10}%" else "${tenths / 10},${tenths % 10}%"
+        }
+
     /** Potongan banding: tiap kelipatan [bundleQty] dihitung [bundlePrice], sisanya harga biasa. Hanya untuk satuan dasar. */
     val bundleDiscount: Long
         get() = if (unitQty <= 1 && bundleQty >= 2 && bundlePrice > 0L && bundlePrice < bundleQty * price) {
@@ -91,8 +107,16 @@ object ReceiptFormatter {
         for (item in data.items) {
             wrap(item.name, cols).forEach { lines += PrintLine(it) }
             val bundle = item.bundleDiscount
-            twoCol("  ${item.qty} x ${rupiah(item.price)}", rupiah(item.qty * item.price), cols)
-                .forEach { lines += PrintLine(it) }
+            if (item.hasProductDiscount) {
+                // Barang diskon: tampilkan harga normal, lalu potongan diskonnya.
+                twoCol("  ${item.qty} x ${rupiah(item.normalPrice)}", rupiah(item.qty * item.normalPrice), cols)
+                    .forEach { lines += PrintLine(it) }
+                twoCol("  Diskon ${item.productDiscountLabel}", "-${rupiah(item.productDiscountTotal)}", cols)
+                    .forEach { lines += PrintLine(it) }
+            } else {
+                twoCol("  ${item.qty} x ${rupiah(item.price)}", rupiah(item.qty * item.price), cols)
+                    .forEach { lines += PrintLine(it) }
+            }
             if (bundle > 0L) {
                 twoCol("  Banding ${item.bundleQty} = ${rupiah(item.bundlePrice)}", "-${rupiah(bundle)}", cols)
                     .forEach { lines += PrintLine(it) }

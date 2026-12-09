@@ -5931,7 +5931,24 @@ class MainActivity : AppCompatActivity() {
         renderItems()
     }
 
+    /**
+     * Menandai barang di keranjang yang harganya sudah terpotong diskon produk: menyimpan harga normal
+     * (sebelum diskon) agar tampil di keranjang, struk, dan laporan Telegram.
+     */
+    private fun markProductDiscounts() {
+        for (i in items.indices) {
+            val item = items[i]
+            if (item.normalPrice > 0L || item.productId <= 0L) continue
+            val product = products.firstOrNull { it.id == item.productId } ?: continue
+            val base = product.sellUnits().firstOrNull { it.unitQty == item.unitQty }?.price ?: continue
+            if (item.price < base && item.price == product.priceForUnit(item.unitQty, base)) {
+                items[i] = item.copy(normalPrice = base)
+            }
+        }
+    }
+
     private fun renderItems() {
+        markProductDiscounts()
         applyBanding()
         val r = binding.sectionReceipt
         r.itemsContainer.removeAllViews()
@@ -5946,7 +5963,9 @@ class MainActivity : AppCompatActivity() {
                 ""
             }
             val bandingNote = if (item.bundleDiscount > 0L) " • banding ${item.bundleQty} = Rp ${ReceiptFormatter.rupiah(item.bundlePrice)}" else ""
-            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / pcs$bandingNote$stockNote"
+            val discountNote = if (item.hasProductDiscount)
+                " • 🏷 DISKON ${item.productDiscountLabel} (normal Rp ${ReceiptFormatter.rupiah(item.normalPrice)})" else ""
+            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / pcs$discountNote$bandingNote$stockNote"
             row.txtItemSubtotal.text = "Rp ${ReceiptFormatter.rupiah(item.subtotal)}"
             row.txtItemQty.text = item.qty.toString()
             row.btnItemMinus.setOnClickListener {
@@ -8516,6 +8535,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildReceiptData(): ReceiptData {
         saveReceiptSettings()
+        markProductDiscounts()
         val r = binding.sectionReceipt
         val now = Date()
         val pricing = currentPricing()

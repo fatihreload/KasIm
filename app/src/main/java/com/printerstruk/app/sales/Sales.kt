@@ -154,7 +154,7 @@ object CreditSales {
  * Format file riwayat (teks, kolom dipisah TAB):
  *   S  id  waktu  no_struk  uang_bayar  kasir  id_pelanggan  nama_pelanggan
  *      diskon  nama_diskon  poin_dipakai  nilai_poin  poin_didapat  metode_bayar
- *   I  nama  jumlah  harga_jual  modal  id_produk  isi  banding_isi  banding_harga   (satu baris per barang)
+ *   I  nama  jumlah  harga_jual  modal  id_produk  isi  banding_isi  banding_harga  harga_normal   (satu baris per barang; harga_normal > 0 = barang diskon)
  * Kolom yang tidak ada di file versi lama dianggap kosong.
  * Baris yang rusak dilewati, jadi file yang terpotong tidak membuat seluruh riwayat hilang.
  */
@@ -175,7 +175,8 @@ object SaleCodec {
         for (i in sale.items) {
             append("I\t").append(clean(i.name)).append('\t').append(i.qty).append('\t')
             append(i.price).append('\t').append(i.cost).append('\t').append(i.productId).append('\t').append(i.unitQty).append('\t')
-            append(i.bundleQty).append('\t').append(i.bundlePrice).append('\n')
+            append(i.bundleQty).append('\t').append(i.bundlePrice).append('\t')
+            append(if (i.hasProductDiscount) i.normalPrice else 0L).append('\n')
         }
     }
 
@@ -236,7 +237,9 @@ object SaleCodec {
                     if (name.isNotEmpty() && qty != null && qty > 0 && price != null) {
                         val bundleQty = p.getOrNull(7)?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
                         val bundlePrice = p.getOrNull(8)?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
-                        items += ReceiptItem(name, qty, price, cost, productId, unitQty, bundleQty, bundlePrice)
+                        val normalPrice = p.getOrNull(9)?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                        items += ReceiptItem(name, qty, price, cost, productId, unitQty, bundleQty, bundlePrice,
+                            if (normalPrice > price) normalPrice else 0L)
                     }
                 }
             }

@@ -17,7 +17,8 @@ object CartOps {
         qty: Int = 1,
         cost: Long = 0L,
         productId: Long = 0L,
-        unitQty: Int = 1
+        unitQty: Int = 1,
+        normalPrice: Long = 0L
     ): Int {
         val index = items.indexOfFirst { it.name == name && it.price == price && it.productId == productId && it.unitQty == unitQty }
         return if (index >= 0) {
@@ -26,12 +27,14 @@ object CartOps {
             items[index] = old.copy(
                 qty = newQty,
                 cost = if (old.cost > 0L) old.cost else cost,
-                productId = if (old.productId > 0L) old.productId else productId.coerceAtLeast(0L)
+                productId = if (old.productId > 0L) old.productId else productId.coerceAtLeast(0L),
+                normalPrice = if (normalPrice > 0L) normalPrice else old.normalPrice
             )
             newQty
         } else {
             val newQty = qty.coerceIn(1, MAX_QTY)
-            items.add(ReceiptItem(name, newQty, price, cost.coerceAtLeast(0L), productId.coerceAtLeast(0L), unitQty.coerceAtLeast(1)))
+            items.add(ReceiptItem(name, newQty, price, cost.coerceAtLeast(0L), productId.coerceAtLeast(0L), unitQty.coerceAtLeast(1),
+                normalPrice = if (normalPrice > price) normalPrice else 0L))
             newQty
         }
     }

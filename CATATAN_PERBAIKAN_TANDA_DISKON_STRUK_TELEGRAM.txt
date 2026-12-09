@@ -1,0 +1,17 @@
+PERBAIKAN: TANDA DISKON PRODUK DI KERANJANG, STRUK, DAN TELEGRAM
+
+Sebelumnya harga sudah terpotong diskon produk, tetapi tidak ada tanda bahwa barang itu sedang diskon.
+
+Sekarang barang yang sedang diskon:
+- Keranjang: detail barang menampilkan "🏷 DISKON 20% (normal Rp 95.000)".
+- Pratinjau & cetak struk: baris harga memakai harga normal, lalu baris "Diskon 20%" dengan nilai potongan
+  (jumlah akhir tetap sama dengan harga setelah diskon). Contoh:
+      Top Ice Taro (Dus)
+        1 x 95.000              95.000
+        Diskon 20%             -19.000
+- Telegram: di bawah barang tampil "🏷 Diskon 20% (normal 95.000)" dan ringkasan "🏷 Diskon produk: -Rp ...".
+- Riwayat: harga normal ikut tersimpan (kolom ke-10 pada baris barang), jadi cetak ulang struk dari Riwayat
+  juga menampilkan diskon. File riwayat lama tetap terbaca (dianggap tanpa diskon).
+
+File diubah: receipt/Receipt.kt, receipt/Cart.kt, sales/Sales.kt, telegram/TelegramFormat.kt, MainActivity.kt
+Catatan: belum dikompilasi di lingkungan ini; mohon build dan uji.

@@ -41,8 +41,11 @@ object TelegramFormat {
         val left = "${item.qty}x ${cut(item.name, MAX_NAME)}"
         val right = ReceiptFormatter.rupiah(item.subtotal)
         val space = cols - left.length - right.length
-        if (space >= 1) listOf(left + " ".repeat(space) + right)
+        val main = if (space >= 1) listOf(left + " ".repeat(space) + right)
         else listOf(left, " ".repeat((cols - right.length).coerceAtLeast(0)) + right)
+        if (item.hasProductDiscount) {
+            main + "   🏷 Diskon ${item.productDiscountLabel} (normal ${ReceiptFormatter.rupiah(item.normalPrice)})"
+        } else main
     }
 
     private fun header(icon: String, title: String, store: String): StringBuilder = StringBuilder().apply {
@@ -71,6 +74,10 @@ object TelegramFormat {
         } else lines
         sb.append("\n<pre>").append(esc(shown.joinToString("\n"))).append("</pre>")
 
+        val productDiscount = sale.items.sumOf { it.productDiscountTotal }
+        if (productDiscount > 0L) {
+            sb.append("\n🏷 Diskon produk: -").append(rp(productDiscount))
+        }
         if (sale.discount > 0L) {
             sb.append("\nDiskon").append(if (sale.discountLabel.isNotBlank()) " (" + esc(cut(sale.discountLabel, 40)) + ")" else "")
                 .append(": -").append(rp(sale.discount))
