@@ -1757,9 +1757,30 @@ class MainActivity : AppCompatActivity() {
     private data class PurchaseDraftLine(
         val name: EditText,
         val quantity: EditText,
+        val unit: Spinner,
         val total: EditText,
         val sellingPrice: EditText
     )
+
+    private val purchaseUnitOptions = arrayOf("Pcs", "Renceng", "Pack", "Dus")
+
+    /** Jumlah satuan dasar dalam 1 [unit] untuk produk ini; null bila isi pack/dus belum diketahui. */
+    private fun purchaseUnitMultiplier(product: Product?, unit: String): Int? = when (unit) {
+        "Pack" -> when {
+            product == null -> null
+            !product.sellsBase && product.hasPack -> 1
+            product.packQty >= 2 -> product.packQty
+            else -> null
+        }
+        "Dus" -> when {
+            product == null -> null
+            !product.sellsBase && product.hasPack && product.dusPackQty >= 1 -> product.dusPackQty
+            !product.sellsBase && product.dusQty >= 1 -> 1
+            product.dusQty >= 2 -> product.dusQty
+            else -> null
+        }
+        else -> 1   // Pcs / Renceng = satuan dasar
+    }
 
     private fun choosePurchaseReceiptSource() {
         pendingBonMode = false
@@ -1856,9 +1877,26 @@ class MainActivity : AppCompatActivity() {
             setSingleLine(true)
         }
         val date = EditText(this).apply {
-            hint = "Tanggal pembelian (dd/MM/yyyy)"
+            hint = "Pilih tanggal pembelian"
             setSingleLine(true)
+            // Tanggal otomatis hari ini (real-time); ketuk untuk memilih tanggal lain lewat kalender.
             setText(SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).format(Date()))
+            isFocusable = false
+            isFocusableInTouchMode = false
+            isCursorVisible = false
+            isLongClickable = false
+            setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.ic_menu_my_calendar, 0)
+            val openPicker = View.OnClickListener {
+                val fmt = SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID")).apply { isLenient = false }
+                val cal = Calendar.getInstance()
+                runCatching { fmt.parse(text.toString().trim()) }.getOrNull()?.let { cal.time = it }
+                DatePickerDialog(this@MainActivity, { _, y, m, day ->
+                    val picked = Calendar.getInstance().apply { set(y, m, day) }
+                    setText(fmt.format(picked.time))
+                    error = null
+                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+            }
+            setOnClickListener(openPicker)
         }
         outer.addView(TextView(this).apply { text = "Supplier / sales"; textSize = 12f; setPadding(0, d(4), 0, 0) })
         outer.addView(supplier, LinearLayout.LayoutParams(-1, d(48)))
@@ -1895,18 +1933,23 @@ class MainActivity : AppCompatActivity() {
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(10), d(8), d(10), d(8)) }
             val name = EditText(this).apply { hint = "Nama produk"; setSingleLine(true); setText(nameValue); textSize = 14f }
             val qty = EditText(this).apply { hint = "Jumlah"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(qtyValue); textSize = 13f }
+            val unit = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, purchaseUnitOptions)
+                setSelection(0)
+            }
             val total = EditText(this).apply { hint = "Total beli (Rp)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(totalValue); textSize = 13f }
             val sell = EditText(this).apply { hint = "Harga jual/unit jika produk baru"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(sellValue); textSize = 13f }
             formatRupiahInput(total); formatRupiahInput(sell)
             col.addView(name, LinearLayout.LayoutParams(-1, d(44)))
             val numbers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            numbers.addView(qty, LinearLayout.LayoutParams(0, d(48), 0.75f).apply { marginEnd = d(5) })
+            numbers.addView(qty, LinearLayout.LayoutParams(0, d(48), 0.6f).apply { marginEnd = d(5) })
+            numbers.addView(unit, LinearLayout.LayoutParams(0, d(48), 1.0f).apply { marginEnd = d(5) })
             numbers.addView(total, LinearLayout.LayoutParams(0, d(48), 1.25f).apply { marginEnd = d(5) })
             numbers.addView(sell, LinearLayout.LayoutParams(0, d(48), 1.2f))
             col.addView(numbers)
             card.addView(col)
             rows.addView(card)
-            drafts += PurchaseDraftLine(name, qty, total, sell)
+            drafts += PurchaseDraftLine(name, qty, unit, total, sell)
         }
         parsed.forEach { addLine(it.first, it.second.toString(), it.third.toString()) }
         if (drafts.isEmpty()) addLine()
@@ -1965,13 +2008,22 @@ class MainActivity : AppCompatActivity() {
                     purchaseCalendar.timeInMillis
                 }.getOrNull()
                 if (purchaseTime == null) { date.error = "Gunakan format dd/MM/yyyy"; return@setOnClickListener }
-                data class ValidLine(val name: String, val qty: Int, val total: Long, val selling: Long)
+                data class ValidLine(val name: String, val qty: Int, val total: Long, val selling: Long, val unit: String, val inputQty: Int)
                 val lines = drafts.mapNotNull { row ->
                     val n = row.name.text?.toString()?.trim().orEmpty()
-                    val q = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+                    val q0 = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+                    val unitName = row.unit.selectedItem?.toString() ?: "Pcs"
+                    val known = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(n) }
+                    val mult = purchaseUnitMultiplier(known, unitName)
+                    // Pack/Dus yang isinya belum diketahui ditandai qty = -1 agar bisa diberi pesan jelas.
+                    val q = if (mult == null) -1 else q0 * mult
                     val t = row.total.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
                     val sp = row.sellingPrice.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
-                    if (n.isBlank() && q == 0 && t == 0L) null else ValidLine(n, q, t, sp)
+                    if (n.isBlank() && q0 == 0 && t == 0L) null else ValidLine(n, if (q0 == 0) 0 else q, t, sp, unitName, q0)
+                }
+                lines.firstOrNull { it.qty < 0 }?.let {
+                    showError("Isi ${it.unit} untuk \"${it.name}\" belum diatur. Atur isi Pack/Dus di data produk dulu, atau pilih satuan Pcs/Renceng.")
+                    return@setOnClickListener
                 }
                 if (lines.isEmpty() || lines.any { it.name.isBlank() || it.qty <= 0 || it.total <= 0L }) {
                     showError("Lengkapi nama produk, jumlah, dan total harga setiap item."); return@setOnClickListener
@@ -1999,7 +2051,16 @@ class MainActivity : AppCompatActivity() {
                         if (existing != null) {
                             val before = existing.stock.coerceAtLeast(0)
                             val newStock = if (existing.trackStock) existing.stock + line.qty else line.qty
-                            val saved = productStore.save(existing.copy(cost = unitCost, trackStock = true, stock = newStock))
+                            // Modal Pack dan Dus ikut diperbarui dari harga beli terbaru (dihitung dari total agar tidak terbulat).
+                            val packStockQty = if (!existing.sellsBase) 1L else existing.packQty.toLong()
+                            val dusStockQty = when {
+                                !existing.sellsBase && existing.hasPack -> existing.dusPackQty.coerceAtLeast(1).toLong()
+                                !existing.sellsBase -> 1L
+                                else -> existing.dusQty.toLong()
+                            }
+                            val newPackCost = if (existing.hasPack) line.total * packStockQty / line.qty else existing.packCost
+                            val newDusCost = if (existing.hasDus) line.total * dusStockQty / line.qty else existing.dusCost
+                            val saved = productStore.save(existing.copy(cost = unitCost, packCost = newPackCost, dusCost = newDusCost, trackStock = true, stock = newStock))
                             stockMovementStore.add(saved.id, saved.name, "Pembelian stok", line.qty, before, newStock,
                                 "Supplier: $supplierName • Tanggal: $dateText")
                         } else {
@@ -2009,7 +2070,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     val expenseItems = lines.joinToString(" ; ") { line ->
-                        "${line.name} (${line.qty} pcs, Rp ${ReceiptFormatter.rupiah(line.total)})"
+                        "${line.name} (${if (line.unit == "Pcs" || line.unit == "Renceng") "${line.qty} ${line.unit.lowercase()}" else "${line.inputQty} ${line.unit.lowercase()} = ${line.qty} satuan"}, Rp ${ReceiptFormatter.rupiah(line.total)})"
                     }
                     expenseStore.add(
                         "Pembelian stok",
