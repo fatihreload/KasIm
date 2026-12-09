@@ -54,6 +54,17 @@
             </LinearLayout>
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnProductHelp"
+            style="@style/Widget.Kasir.Button.Tonal"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="end"
+            android:layout_marginBottom="6dp"
+            android:minWidth="0dp"
+            android:text="ⓘ Petunjuk"
+            android:textSize="12sp" />
+
         <com.google.android.material.textfield.TextInputLayout
             style="@style/FieldLayout"
             android:layout_width="match_parent"
@@ -108,9 +119,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Modal = harga beli per renceng. Boleh dikosongkan, tapi keuntungannya tidak bisa dihitung."
+            android:text=""
             android:textAppearance="?attr/textAppearanceBodySmall"
-            android:breakStrategy="high_quality" />
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/txtSellUnitHeading"
@@ -121,13 +132,7 @@
             android:textAppearance="?attr/textAppearanceTitleSmall"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/txtSellUnitHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Harga dan modal di atas untuk renceng. Centang Pack / Dus bila produk ini juga dijual grosir. Bila produk tidak dijual per renceng (mis. hanya per dus), hilangkan centang Jual per Renceng lalu isi harga Pack / Dus. Stok tetap dihitung dalam renceng (isi per dus x jumlah dus)."
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:breakStrategy="high_quality" />
+
 
         <!-- Matikan bila produk tidak dijual per renceng (mis. hanya per dus). -->
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -217,14 +222,7 @@
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/txtPackHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="Contoh: 1 pack isi 45 pcs. Saat 1 pack terjual, stok berkurang 45 pcs."
-                android:textAppearance="?attr/textAppearanceBodySmall"
-            android:breakStrategy="high_quality" />
+
         </LinearLayout>
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -290,14 +288,7 @@
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/txtDusHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="Jika Pack aktif, isi Dus dihitung dalam jumlah Pack. Contoh: 1 dus = 80 pack x 45 pcs. Jika Pack tidak aktif, isi Dus dihitung langsung dalam satuan dasar."
-                android:textAppearance="?attr/textAppearanceBodySmall"
-            android:breakStrategy="high_quality" />
+
         </LinearLayout>
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -343,13 +334,6 @@
                     android:inputType="number" />
             </com.google.android.material.textfield.TextInputLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:text="Contoh: harga 3.500, isi kelipatan 3, harga banding 10.000. Beli 3 renceng jadi Rp 10.000 (bukan 10.500), beli 6 jadi Rp 20.000, beli 4 jadi Rp 10.000 + Rp 3.500. Berlaku untuk kelipatan 3, 6, 9, 12 dan seterusnya."
-                android:textAppearance="?attr/textAppearanceBodySmall"
-            android:breakStrategy="high_quality" />
         </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -369,12 +353,6 @@
                 android:inputType="text" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Tekan ikon barcode di kolom atas untuk scan dengan kamera."
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:breakStrategy="high_quality" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/checkTrackStock"
@@ -401,14 +379,7 @@
                 android:maxLength="6" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <TextView
-            android:id="@+id/txtProductStockHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Stok berkurang otomatis setiap penjualan tersimpan. Isi angka ini hanya untuk menyetel stok sesuai hitungan di rak."
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:visibility="gone" />
+
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layoutProductExpiry"
@@ -430,13 +401,6 @@
                 android:inputType="none" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Opsional • Ketuk kolom untuk memilih tanggal. Kosongkan jika tidak ada tanggal kedaluwarsa."
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:breakStrategy="high_quality" />
 
     </LinearLayout>
 </ScrollView>

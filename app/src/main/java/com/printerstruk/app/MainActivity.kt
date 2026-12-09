@@ -6891,7 +6891,6 @@ class MainActivity : AppCompatActivity() {
         localizeUnitWords(pdb.root)
         val grosirStore = StoreType.isGrosir
         pdb.txtSellUnitHeading.isVisible = grosirStore
-        pdb.txtSellUnitHint.isVisible = grosirStore
         pdb.checkSellPack.isVisible = grosirStore
         pdb.checkSellDus.isVisible = grosirStore
         pdb.checkSellBase.isVisible = grosirStore
@@ -6906,11 +6905,6 @@ class MainActivity : AppCompatActivity() {
             text = "Diskon khusus pembelian dus (opsional)"
             textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
-        })
-        discountBlock.addView(TextView(this).apply {
-            text = "Diskon hanya berlaku saat pelanggan membeli dalam bentuk dus. Harga ${StoreType.baseWord} dan pack tetap normal. Isi 0 untuk menonaktifkan."
-            textSize = 12f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
         })
         val discountPercentInput = EditText(this).apply {
             hint = "Diskon dus — contoh 10"
@@ -6980,31 +6974,20 @@ class MainActivity : AppCompatActivity() {
             // Renceng tidak dijual (hanya Pack/Dus): harga/modal renceng dan banding disembunyikan.
             val baseOn = !grosirStore || pdb.checkSellBase.isChecked
             pdb.rowBasePrice.isVisible = baseOn
-            pdb.txtProductProfit.isVisible = baseOn
+            pdb.txtProductProfit.isVisible = baseOn && pdb.txtProductProfit.text.isNotBlank()
             pdb.checkBanding.isVisible = baseOn
             pdb.blockBanding.isVisible = baseOn && pdb.checkBanding.isChecked
         }
         fun updateDusUnitHint() {
             val dusInputLayout = pdb.inputDusQty.parent as? com.google.android.material.textfield.TextInputLayout
-            val legacyDus = existing?.takeIf { it.hasDus && it.hasPack && it.dusPackQty <= 0 }
             val baseWord = pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
             val packInputLayout = pdb.inputPackQty.parent as? com.google.android.material.textfield.TextInputLayout
             val baseOff = !pdb.checkSellBase.isChecked
             packInputLayout?.hint = if (baseOff) "Jumlah stok awal Pack" else "Isi 1 pack (jumlah $baseWord)"
-            pdb.txtPackHint.text = if (baseOff) "Masukkan jumlah Pack yang tersedia. Angka ini otomatis menjadi stok awal Pack; tidak perlu mengisi stok lagi." else "Contoh: 1 pack isi 45 $baseWord. Saat 1 pack terjual, stok berkurang 45 $baseWord."
             if (pdb.checkSellPack.isChecked) {
                 dusInputLayout?.hint = if (baseOff) "Isi 1 Dus (jumlah Pack)" else "Isi 1 dus (jumlah pack)"
-                pdb.txtDusHint.text = if (baseOff) {
-                    "Contoh: stok awal 150 Pack dan 1 Dus berisi 150 Pack. Penjualan 1 Dus otomatis mengurangi 150 Pack."
-                } else if (legacyDus != null) {
-                    "Produk lama: isi Dus masih tersimpan langsung dalam satuan dasar (${legacyDus.dusQty}). Biarkan angka ini jika tidak ingin mengubah konversi. Ubah angka menjadi jumlah Pack untuk memakai konversi baru."
-                } else {
-                    "Contoh: 1 dus berisi 80 pack. Dengan isi 1 pack 45 $baseWord, stok 1 dus otomatis berkurang 3.600 $baseWord."
-                }
             } else {
-                dusInputLayout?.hint = if (baseOff) "Jumlah stok awal Dus" else "Isi 1 dus (jumlah ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord})"
-                val baseWord = pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
-                pdb.txtDusHint.text = if (baseOff) "Jumlah yang dimasukkan otomatis menjadi stok awal dalam satuan Dus." else "Isi dus dihitung langsung dalam $baseWord karena produk ini tidak menggunakan satuan Pack."
+                dusInputLayout?.hint = if (baseOff) "Jumlah stok awal Dus" else "Isi 1 dus (jumlah $baseWord)"
             }
         }
         fun updateStockUi() {
@@ -7014,7 +6997,6 @@ class MainActivity : AppCompatActivity() {
             pdb.checkTrackStock.isVisible = !autoUnitStock
             val on = pdb.checkTrackStock.isChecked || autoUnitStock
             pdb.layoutProductStock.isVisible = on && !autoUnitStock
-            pdb.txtProductStockHint.isVisible = on && !autoUnitStock
             val baseWord = if (autoUnitStock) if (pdb.checkSellPack.isChecked) "Pack" else "Dus" else pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
             pdb.layoutProductStock.hint = "Stok saat ini (dalam $baseWord)"
         }
@@ -7023,14 +7005,19 @@ class MainActivity : AppCompatActivity() {
         pdb.checkSellDus.setOnCheckedChangeListener { _, _ -> updateUnitBlocks(); updateDusUnitHint(); updateStockUi() }
         updateUnitBlocks()
         updateDusUnitHint()
-        val profitHint = pdb.txtProductProfit.text
         fun updateProfit() {
             val price = parseNumber(pdb.inputProductPrice.text?.toString())
             val cost = parseNumber(pdb.inputProductCost.text?.toString())
-            pdb.txtProductProfit.text = when {
-                price == null || cost == null || cost == 0L -> profitHint
-                price >= cost -> "Untung per ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord}: Rp ${ReceiptFormatter.rupiah(price - cost)}"
-                else -> "Perhatian: harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(cost - price)} per ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord})"
+            val validPrice = price
+            val validCost = cost
+            val hasProfitInfo = validPrice != null && validCost != null && validCost > 0L
+            pdb.txtProductProfit.isVisible = hasProfitInfo && (!grosirStore || pdb.checkSellBase.isChecked)
+            pdb.txtProductProfit.text = if (!hasProfitInfo) {
+                ""
+            } else if (validPrice!! >= validCost!!) {
+                "Untung per ${pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord}: Rp ${ReceiptFormatter.rupiah(validPrice - validCost)}"
+            } else {
+                "Harga jual lebih kecil dari modal (rugi Rp ${ReceiptFormatter.rupiah(validCost - validPrice)})"
             }
         }
         pdb.inputProductPrice.doAfterTextChanged { updateProfit() }
@@ -7092,6 +7079,38 @@ class MainActivity : AppCompatActivity() {
                 pdb.inputProductBarcode.setText(code)
                 pdb.inputProductBarcode.error = null
             }
+        }
+
+        pdb.btnProductHelp.setOnClickListener {
+            val help = """
+                HARGA & MODAL
+                Isi harga dan modal sesuai satuan yang dijual. Modal boleh dikosongkan, tetapi keuntungan tidak dapat dihitung.
+
+                SATUAN RENCENG / PACK / DUS
+                Pilih hanya satuan yang benar-benar dijual. Jika hanya menjual Pack, matikan Renceng lalu masukkan jumlah Pack pada kolom jumlah stok awal Pack. Stok akan dibuat otomatis.
+                Jika Pack dan Dus aktif, isi Dus adalah jumlah Pack dalam satu Dus. Penjualan Dus otomatis mengurangi stok Pack.
+                Jika semua satuan aktif, stok mengikuti satuan dasar dan konversi Pack/Dus.
+
+                DISKON DUS
+                Diskon hanya berlaku saat pelanggan membeli dalam bentuk Dus. Harga satuan dasar dan Pack tetap normal. Isi 0 untuk menonaktifkan.
+
+                BANDING
+                Digunakan untuk harga paket berdasarkan kelipatan. Contoh: harga satuan Rp3.500, kelipatan 3, harga banding Rp10.000. Pembelian 3 unit menjadi Rp10.000; pembelian 4 unit menjadi Rp13.500.
+
+                BARCODE
+                Barcode bersifat opsional. Ketuk ikon scan pada kolom Barcode untuk memindai kode menggunakan kamera.
+
+                STOK
+                Jika stok manual aktif, masukkan jumlah stok yang tersedia saat ini. Stok berkurang otomatis setiap transaksi tersimpan. Pada mode stok Pack/Dus otomatis, jumlah stok diambil dari kolom jumlah Pack/Dus.
+
+                TANGGAL KEDALUWARSA
+                Opsional. Ketuk kolom tanggal untuk memilih tanggal. Kosongkan jika produk tidak memiliki tanggal kedaluwarsa.
+            """.trimIndent()
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Petunjuk pengisian produk")
+                .setMessage(help)
+                .setPositiveButton("Mengerti", null)
+                .show()
         }
 
         val builder = MaterialAlertDialogBuilder(this)
