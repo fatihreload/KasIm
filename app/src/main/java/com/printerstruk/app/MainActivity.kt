@@ -6983,12 +6983,12 @@ class MainActivity : AppCompatActivity() {
         // Form produk dibagi menjadi empat halaman horizontal agar dialog lebih ringkas.
         // View asli dipindahkan (bukan dibuat ulang), sehingga seluruh binding dan listener lama tetap berlaku.
         val productPages = mutableListOf<LinearLayout>()
-        val pageTitles = listOf("Informasi Produk", "Harga & Satuan", "Stok & Kedaluwarsa", "Pengaturan Tambahan")
+        val pageTitles = listOf("Informasi Produk", "Harga & Satuan", "Stok Produk", "Banding, Diskon & Kedaluwarsa")
         val pageDescriptions = listOf(
             "Masukkan identitas dan barcode produk.",
             "Atur harga jual, modal, serta satuan yang digunakan.",
-            "Atur persediaan dan tanggal kedaluwarsa produk.",
-            "Atur harga banding dan diskon tambahan."
+            "Atur jumlah persediaan produk.",
+            "Atur harga banding, diskon, dan tanggal kedaluwarsa."
         )
         val originalViews = (0 until (formColumn?.childCount ?: 0)).mapNotNull { formColumn?.getChildAt(it) }
         val pageHeader = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(4), 0, dp(10)) }
@@ -7029,8 +7029,9 @@ class MainActivity : AppCompatActivity() {
             R.id.rowBasePrice, R.id.txtProductProfit, R.id.txtSellUnitHeading, R.id.txtTotalBaseStock,
             R.id.checkSellBase, R.id.layoutBaseUnitName, R.id.checkSellPack,
             R.id.blockPack, R.id.checkSellDus, R.id.blockDus -> 1
-            R.id.checkTrackStock, R.id.layoutProductStock, R.id.layoutProductExpiry -> 2
-            R.id.checkBanding, R.id.blockBanding -> 3
+            R.id.checkTrackStock -> 1
+            R.id.layoutProductStock -> 2
+            R.id.layoutProductExpiry, R.id.checkBanding, R.id.blockBanding -> 3
             else -> 0
         }
         originalViews.forEach { child ->
