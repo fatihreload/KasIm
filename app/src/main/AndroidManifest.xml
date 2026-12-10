@@ -45,6 +45,10 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
+            android:name=".StoreScheduleReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".DebtReminderBootReceiver"
             android:enabled="true"
             android:exported="true">

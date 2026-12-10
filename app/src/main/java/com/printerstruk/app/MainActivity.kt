@@ -543,6 +543,7 @@ class MainActivity : AppCompatActivity() {
         prefs = Prefs(this)
         cashierVoice = CashierVoice(this)
         StoreType.current = prefs.storeType
+        runCatching { StoreSchedule.schedule(this) }
         productStore = ProductStore(this)
         products = if (fromThemeSwitch) carry!!.products else productStore.all()
         customerStore = CustomerStore(this)
@@ -608,6 +609,22 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null && prefs.shouldShowGuide()) {
             startActivity(Intent(this, GuideActivity::class.java).putExtra(GuideActivity.EXTRA_FIRST_RUN, true))
         }
+        if (savedInstanceState == null) handleChecklistIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleChecklistIntent(intent)
+    }
+
+    /** Notifikasi pengingat buka/tutup diketuk: langsung tampilkan daftar cek yang sesuai. */
+    private fun handleChecklistIntent(source: Intent?) {
+        val i = source ?: return
+        val name = i.getStringExtra(StoreSchedule.EXTRA_CHECKLIST) ?: return
+        i.removeExtra(StoreSchedule.EXTRA_CHECKLIST)
+        val phase = runCatching { StoreSchedule.Phase.valueOf(name) }.getOrNull() ?: return
+        window.decorView.post { if (!isFinishing) showChecklistDialog(phase) }
     }
 
     override fun onResume() {
@@ -1718,6 +1735,8 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
+            managementRow(column, "Cek buka & tutup toko", "Daftar yang harus dicek: stok, modal kas, hutang, dan lainnya", "📋") { showChecklistDialog(StoreSchedule.phaseNow(this)) }
+            managementRow(column, "Jadwal toko & pengingat", "Atur jam buka, jam tutup, dan pengingat sebelum buka/tutup", "⏰") { showScheduleSettings() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
@@ -1792,6 +1811,8 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { action() }
         }
         val iconRes = when {
+            title.contains("cek buka", ignoreCase = true) -> R.drawable.btn3d_check
+            title.contains("jadwal", ignoreCase = true) -> R.drawable.more3d_store
             title.contains("cek stok", ignoreCase = true) -> R.drawable.btn3d_check
             title.contains("stok menipis", ignoreCase = true) -> R.drawable.more3d_stock_alert
             title.contains("pengeluaran", ignoreCase = true) -> R.drawable.more3d_expense
@@ -2500,6 +2521,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun clearStockCheckDraft() {
         stockCheckPrefs().edit().clear().apply()
+        // Dipanggil setelah stok disamakan / barang hilang disimpan: stok aplikasi sudah sesuai toko.
+        StoreSchedule.record(this, StoreSchedule.phaseNow(this), "stockcheck", "ok")
     }
 
     /** Halaman Cek stok dibuka: minta PIN pemilik toko dulu, baru isi halaman ditampilkan. */
@@ -2613,6 +2636,13 @@ class MainActivity : AppCompatActivity() {
             val lostValue = lost.sumOf { p -> (p.stock - (physical(p) ?: p.stock)).toLong() * p.pricePerBase }
             summary.text = "✓ $same cocok     ✗ $diff beda     • $left belum dicek" +
                 if (lost.isNotEmpty()) "\nHILANG: ${lost.size} produk, total ${rp(lostValue)}" else ""
+            // Catat hasil cek stok hari ini untuk daftar cek buka/tutup toko.
+            val checkPhase = StoreSchedule.phaseNow(this)
+            if (left == 0 && tracked.isNotEmpty()) {
+                StoreSchedule.record(this, checkPhase, "stockcheck", if (diff == 0) "ok" else "diff:$diff")
+            } else if (same + diff > 0) {
+                StoreSchedule.record(this, checkPhase, "stockcheck", "partial")
+            }
         }
         val search = EditText(this).apply {
             hint = "Cari produk…"; setSingleLine(true)
@@ -6147,6 +6177,7 @@ class MainActivity : AppCompatActivity() {
         h.txtHomeStore.text = StoreNameStyle.apply(prefs.storeName.trim().ifBlank { "Toko Saya" })
         refreshHomeLogo()
         updatePrinterBadges()
+        refreshHomeChecklist()
 
         homeJob?.cancel()
         // Loading pertama kali: kerangka baris berkilau bila data belum tiba dalam sekejap.
@@ -8595,7 +8626,7 @@ class MainActivity : AppCompatActivity() {
             .create().also { dialog ->
                 dialog.setOnShowListener {
                     ButtonIcons.decorateDialog(dialog)
-                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                         val value = parseNumber(amount.text?.toString())
                         if (title.text.isNullOrBlank() || value == null || value <= 0L) {
                             toast("Isi keterangan dan nominal hutang yang benar"); return@setOnClickListener
@@ -8788,6 +8819,313 @@ class MainActivity : AppCompatActivity() {
                 }
                 dialog.showWithTopClose()
             }
+    }
+
+    // ---------- Jadwal buka/tutup toko & daftar cek ----------
+
+    private class CheckItem(val title: String, val detail: String, val ok: Boolean, val action: () -> Unit)
+
+    /** Daftar yang perlu dicek pemilik. Tiap item: ✓ bila sudah sesuai, ✗ bila perlu dicek ulang. */
+    private fun buildChecklist(phase: StoreSchedule.Phase): List<CheckItem> {
+        val open = phase == StoreSchedule.Phase.OPEN
+        val items = mutableListOf<CheckItem>()
+        val idLocale = Locale("id", "ID")
+        fun rp(v: Long) = "Rp. ${ReceiptFormatter.rupiah(v)}"
+        val all = productStore.all()
+
+        // 1. Cek stok toko (dicatat otomatis dari halaman Cek stok)
+        val rec = StoreSchedule.getRecord(this, phase, "stockcheck")
+        items += CheckItem(
+            if (open) "Cek stok toko" else "Cek stok akhir hari",
+            when {
+                rec == "ok" -> "Stok toko sesuai dengan aplikasi"
+                rec != null && rec.startsWith("diff:") -> "Ada ${rec.removePrefix("diff:")} produk yang selisih, cek ulang"
+                rec == "partial" -> "Belum semua produk dicek"
+                else -> "Belum dicek"
+            },
+            rec == "ok"
+        ) { selectRoot(Page.STOCKCHECK) }
+
+        val cashDay = cashFloatStore.get(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
+        if (open) {
+            // 2. Modal kas / uang receh
+            items += CheckItem(
+                "Modal kas hari ini",
+                if (cashDay != null) "Modal ${rp(cashDay.opening)} sudah dicatat" else "Belum diisi",
+                cashDay != null
+            ) { openPage(Page.CASH) }
+
+            // 3. Stok menipis / habis
+            val low = all.count { StockOps.isLow(it) }
+            items += CheckItem(
+                "Stok menipis / habis",
+                if (low == 0) "Semua stok aman" else "$low produk menipis atau habis, siapkan belanja",
+                low == 0
+            ) { selectRoot(Page.LOWSTOCK) }
+
+            // 4. Kedaluwarsa
+            val expired = all.count { ExpiryOps.isExpired(it) }
+            items += CheckItem(
+                "Produk kedaluwarsa",
+                if (expired == 0) "Tidak ada produk kedaluwarsa" else "$expired produk sudah kedaluwarsa, tarik dari rak",
+                expired == 0
+            ) { selectRoot(Page.LOWSTOCK) }
+
+            // 5. Barang hilang
+            val lost = lostItemStore.all().count { !it.isFound }
+            items += CheckItem(
+                "Barang hilang",
+                if (lost == 0) "Tidak ada barang hilang yang belum ketemu" else "$lost catatan belum ketemu",
+                lost == 0
+            ) { openPage(Page.LOSTITEMS) }
+
+            // 6. Printer
+            val printerOk = PrinterConnection.isConnected
+            items += CheckItem(
+                "Printer struk",
+                if (printerOk) "Printer terhubung" else "Printer belum terhubung",
+                printerOk
+            ) { openPage(Page.PRINTER) }
+        } else {
+            // 2. Hitung uang di laci
+            val countOk = cashDay != null && cashDay.isClosed && cashDay.difference == 0L
+            items += CheckItem(
+                "Uang di laci kas",
+                when {
+                    cashDay == null -> "Modal kas hari ini belum diisi"
+                    !cashDay.isClosed -> "Uang di laci belum dihitung"
+                    cashDay.difference == 0L -> "Uang di laci sesuai"
+                    else -> "Selisih ${rp(kotlin.math.abs(cashDay.difference))}, hitung ulang"
+                },
+                countOk
+            ) { openPage(Page.CASH) }
+
+            // 3. Hutang pelanggan lewat jatuh tempo
+            val parser = SimpleDateFormat("dd/MM/yyyy", idLocale).apply { isLenient = false }
+            val startToday = java.util.Calendar.getInstance().apply {
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val overdue = debtStore.all().count { d ->
+                !d.isPaid && d.dueDate.isNotBlank() &&
+                    (runCatching { parser.parse(d.dueDate)?.time }.getOrNull() ?: Long.MAX_VALUE) < startToday
+            }
+            items += CheckItem(
+                "Hutang pelanggan",
+                if (overdue == 0) "Tidak ada yang lewat jatuh tempo" else "$overdue hutang lewat jatuh tempo, tagih",
+                overdue == 0
+            ) { openPage(Page.DEBTS) }
+
+            // 4. Hutang supplier lewat jatuh tempo
+            val supplierOverdue = supplierDebtStore.all().count { it.isOverdue }
+            items += CheckItem(
+                "Hutang supplier",
+                if (supplierOverdue == 0) "Tidak ada yang lewat jatuh tempo" else "$supplierOverdue hutang supplier lewat jatuh tempo",
+                supplierOverdue == 0
+            ) { showSupplierDebts() }
+
+            // 5. Pesanan nanti
+            val pending = pendingOrderStore.all().count { !it.isDone }
+            items += CheckItem(
+                "Pesanan nanti",
+                if (pending == 0) "Tidak ada pesanan yang menunggu" else "$pending pesanan belum selesai",
+                pending == 0
+            ) { pendingOpenOrderId = null; openPage(Page.PENDING) }
+
+            // 6. Rekap penjualan hari ini
+            val seen = StoreSchedule.getRecord(this, phase, "report") != null
+            items += CheckItem(
+                "Rekap penjualan hari ini",
+                if (seen) "Rekap sudah dilihat" else "Belum dilihat",
+                seen
+            ) {
+                StoreSchedule.record(this, phase, "report", "1")
+                openPage(Page.REPORT)
+            }
+        }
+        return items
+    }
+
+    private fun refreshHomeChecklist() {
+        if (!::binding.isInitialized) return
+        val h = binding.sectionHome
+        val cfg = StoreSchedule.load(this)
+        if (!cfg.enabled || !StoreSchedule.isOpenDay(cfg)) { h.cardHomeChecklist.isVisible = false; return }
+        val phase = StoreSchedule.phaseNow(this)
+        val items = runCatching { buildChecklist(phase) }.getOrNull() ?: run { h.cardHomeChecklist.isVisible = false; return }
+        val bad = items.count { !it.ok }
+        val open = phase == StoreSchedule.Phase.OPEN
+        h.txtHomeChecklistTitle.text = if (open) "Cek sebelum toko buka (${StoreSchedule.fmt(cfg.openMin)})"
+            else "Cek sebelum toko tutup (${StoreSchedule.fmt(cfg.closeMin)})"
+        h.txtHomeChecklistDetail.text = if (bad == 0) "Semua sudah sesuai" else "$bad dari ${items.size} perlu dicek, ketuk untuk melihat"
+        h.txtHomeChecklistStatus.text = if (bad == 0) "✓" else "✗"
+        h.txtHomeChecklistStatus.setTextColor(ContextCompat.getColor(this, if (bad == 0) R.color.status_ok else R.color.status_error))
+        h.cardHomeChecklist.setOnClickListener { showChecklistDialog(phase) }
+        h.cardHomeChecklist.isVisible = true
+    }
+
+    private fun showChecklistDialog(phase: StoreSchedule.Phase) {
+        val cfg = StoreSchedule.load(this)
+        val items = buildChecklist(phase)
+        val open = phase == StoreSchedule.Phase.OPEN
+        val okColor = ContextCompat.getColor(this, R.color.status_ok)
+        val badColor = ContextCompat.getColor(this, R.color.status_error)
+        val primary = ContextCompat.getColor(this, R.color.text_primary)
+        val secondary = ContextCompat.getColor(this, R.color.text_secondary)
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        box.addView(TextView(this).apply {
+            text = if (cfg.enabled) "Buka ${StoreSchedule.fmt(cfg.openMin)} • Tutup ${StoreSchedule.fmt(cfg.closeMin)}"
+                else "Jadwal toko belum diaktifkan"
+            textSize = 12f; setTextColor(secondary)
+        })
+        val bad = items.count { !it.ok }
+        box.addView(TextView(this).apply {
+            text = if (bad == 0) "✓ Semua sudah sesuai" else "✗ $bad perlu dicek ulang • ${items.size - bad} sesuai"
+            textSize = 14f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (bad == 0) okColor else badColor)
+            setPadding(0, dp(6), 0, dp(6))
+        })
+        val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
+        items.forEach { item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
+                isClickable = true; isFocusable = true
+                setBackgroundResource(ripple.resourceId)
+                setOnClickListener { dialog?.dismiss(); item.action() }
+            }
+            row.addView(TextView(this).apply {
+                text = if (item.ok) "✓" else "✗"
+                textSize = 24f; setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
+                setTextColor(if (item.ok) okColor else badColor)
+                layoutParams = LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT)
+            })
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this).apply { text = item.title; textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(primary) })
+            col.addView(TextView(this).apply { text = item.detail; textSize = 12f; setTextColor(if (item.ok) secondary else badColor) })
+            row.addView(col)
+            row.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(secondary) })
+            box.addView(row)
+            box.addView(View(this).apply {
+                setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+            })
+        }
+        box.addView(com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            isAllCaps = false
+            text = if (open) "Lihat cek sebelum tutup" else "Lihat cek sebelum buka"
+            setOnClickListener {
+                dialog?.dismiss()
+                showChecklistDialog(if (open) StoreSchedule.Phase.CLOSE else StoreSchedule.Phase.OPEN)
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        box.addView(com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            isAllCaps = false
+            text = "Atur jadwal & pengingat"
+            setOnClickListener { dialog?.dismiss(); showScheduleSettings() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+
+        dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (open) "Cek sebelum toko buka" else "Cek sebelum toko tutup")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Tutup", null)
+            .create()
+        dialog?.show()
+    }
+
+    private fun showScheduleSettings() {
+        val cfg = StoreSchedule.load(this)
+        var enabled = cfg.enabled
+        var openMin = cfg.openMin
+        var closeMin = cfg.closeMin
+        var lead = cfg.leadMin
+        var days: Set<Int> = cfg.days
+        // Urutan tampil Senin..Minggu, nilai = Calendar.DAY_OF_WEEK.
+        val dayValues = listOf(2, 3, 4, 5, 6, 7, 1)
+        val dayNames = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
+        val leadValues = listOf(5, 10, 15, 30, 60)
+
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        val switch = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = "Aktifkan jadwal & pengingat"
+            isChecked = enabled
+            setOnCheckedChangeListener { _, checked -> enabled = checked }
+        }
+        fun outlined() = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply { isAllCaps = false }
+        val btnOpen = outlined(); val btnClose = outlined(); val btnLead = outlined(); val btnDays = outlined()
+        fun refresh() {
+            btnOpen.text = "Jam buka: ${StoreSchedule.fmt(openMin)}"
+            btnClose.text = "Jam tutup: ${StoreSchedule.fmt(closeMin)}"
+            btnLead.text = "Pengingat: $lead menit sebelumnya"
+            btnDays.text = "Hari buka: " + if (days.size == 7) "setiap hari"
+                else dayValues.indices.filter { dayValues[it] in days }.joinToString(", ") { dayNames[it].take(3) }
+        }
+        btnOpen.setOnClickListener {
+            android.app.TimePickerDialog(this, { _, h, m -> openMin = h * 60 + m; refresh() }, openMin / 60, openMin % 60, true).show()
+        }
+        btnClose.setOnClickListener {
+            android.app.TimePickerDialog(this, { _, h, m -> closeMin = h * 60 + m; refresh() }, closeMin / 60, closeMin % 60, true).show()
+        }
+        btnLead.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Pengingat sebelum buka dan tutup")
+                .setItems(leadValues.map { "$it menit" }.toTypedArray()) { _, which -> lead = leadValues[which]; refresh() }
+                .show()
+        }
+        btnDays.setOnClickListener {
+            val checked = BooleanArray(7) { dayValues[it] in days }
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Hari toko buka")
+                .setMultiChoiceItems(dayNames.toTypedArray(), checked) { _, i, c -> checked[i] = c }
+                .setPositiveButton("OK") { _, _ ->
+                    days = dayValues.indices.filter { checked[it] }.map { dayValues[it] }.toSet()
+                    refresh()
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+        refresh()
+        box.addView(switch)
+        listOf(btnOpen, btnClose, btnLead, btnDays).forEach {
+            box.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+        box.addView(TextView(this).apply {
+            text = "Notifikasi pengingat muncul sebelum jam buka dan sebelum jam tutup, berisi daftar yang perlu dicek " +
+                "(stok, modal kas, hutang, dan lainnya). Ketuk notifikasi untuk langsung membukanya."
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, dp(12), 0, 0)
+        })
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Jadwal toko & pengingat")
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton("Simpan", null)
+            .setNegativeButton("Batal", null)
+            .create()
+        dialog.show()
+        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (closeMin <= openMin) { toast("Jam tutup harus setelah jam buka"); return@setOnClickListener }
+            if (days.isEmpty()) { toast("Pilih minimal satu hari buka"); return@setOnClickListener }
+            StoreSchedule.save(this, ScheduleConfig(enabled, openMin, closeMin, lead, days))
+            StoreSchedule.ensureChannel(this)
+            StoreSchedule.schedule(this)
+            if (enabled) ensureDebtReminderNotifications()   // sekaligus meminta izin notifikasi bila perlu
+            refreshHomeChecklist()
+            toast(if (enabled) "Jadwal tersimpan, pengingat aktif" else "Jadwal tersimpan, pengingat dimatikan")
+            dialog.dismiss()
+        }
     }
 
     private fun ensureDebtReminderNotifications() {

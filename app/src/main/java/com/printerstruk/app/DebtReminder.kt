@@ -128,6 +128,12 @@ class DebtReminderReceiver : BroadcastReceiver() {
 
 class DebtReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) DebtReminderScheduler.scheduleAll(context)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            DebtReminderScheduler.scheduleAll(context)
+            runCatching {
+                StoreType.current = Prefs(context).storeType
+                StoreSchedule.schedule(context)
+            }
+        }
     }
 }
