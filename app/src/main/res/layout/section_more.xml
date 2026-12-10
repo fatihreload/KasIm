@@ -10,6 +10,16 @@
             <ImageView style="@style/MoreRowChevron" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+    <com.google.android.material.card.MaterialCardView android:id="@+id/cardMoreHomeMenus" style="@style/KasirCard" android:layout_marginTop="0dp" android:layout_marginBottom="4dp">
+        <LinearLayout android:id="@+id/rowMoreHomeMenus" style="@style/MoreRow">
+            <ImageView style="@style/MoreRowIcon" android:src="@drawable/more3d_store_mode" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView style="@style/MoreRowTitle" android:text="Menu Beranda" />
+                <TextView android:id="@+id/txtMoreHomeMenus" style="@style/MoreRowSubtitle" android:text="Pilih 4 sampai 16 menu yang ditampilkan" />
+            </LinearLayout>
+            <ImageView style="@style/MoreRowChevron" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
     <TextView android:id="@+id/headingMoreFeatures" style="@style/SectionTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="📄  Dokumen &amp; Cetak" />
     <com.google.android.material.card.MaterialCardView android:id="@+id/cardMoreFeatures" style="@style/KasirCard" android:layout_marginTop="0dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
@@ -85,15 +95,6 @@
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
                     <TextView style="@style/MoreRowTitle" android:text="PIN Pemilik" />
                     <TextView android:id="@+id/txtMorePin" style="@style/MoreRowSubtitle" android:text="Belum dibuat" />
-                </LinearLayout>
-                <ImageView style="@style/MoreRowChevron" />
-            </LinearLayout>
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="72dp" android:background="@color/divider" />
-            <LinearLayout android:id="@+id/rowMoreHomeMenus" style="@style/MoreRow">
-                <ImageView style="@style/MoreRowIcon" android:src="@drawable/more3d_store_mode" />
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView style="@style/MoreRowTitle" android:text="Menu Beranda" />
-                    <TextView android:id="@+id/txtMoreHomeMenus" style="@style/MoreRowSubtitle" android:text="Pilih 4 sampai 16 menu yang ditampilkan" />
                 </LinearLayout>
                 <ImageView style="@style/MoreRowChevron" />
             </LinearLayout>

@@ -1850,11 +1850,12 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), dp(4), dp(4), dp(8))
         }
 
-        // Sisipkan setelah kartu Panduan, sebelum kelompok Dokumen & Cetak.
-        val insertAt = minOf(1, root.childCount)
+        // Sisipkan setelah kartu Panduan dan Menu Beranda, sebelum Dokumen & Cetak.
+        val insertAt = minOf(2, root.childCount)
         root.addView(heading, insertAt)
         root.addView(subtitle, insertAt + 1)
         root.addView(card, insertAt + 2)
+        card.visibility = View.GONE
         heading.isClickable = true
         heading.isFocusable = true
         heading.setOnClickListener { Motion.toggleMenu(card) }
