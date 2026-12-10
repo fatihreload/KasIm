@@ -2334,7 +2334,8 @@ class MainActivity : AppCompatActivity() {
                     val n = row.name.text?.toString()?.trim().orEmpty()
                     val q0 = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
                     val unitName = row.unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
-                    val known = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(n) }
+                    // Produk lama yang tidak cocok dengan satuan terpilih dibuat sebagai produk baru "Nama (Satuan)".
+                    val (known, effName) = resolvePurchaseTarget(n, unitName)
                     // Produk baru (belum terdaftar) dengan satuan Pack/Dus tetap diterima: stoknya dihitung
                     // dalam satuan itu (1 Dus = 1 stok), isi per Dus bisa diatur nanti di data produk.
                     val newPackDus = known == null && (unitName == "Pack" || unitName == "Dus")
@@ -2343,7 +2344,13 @@ class MainActivity : AppCompatActivity() {
                     val q = if (mult == null) -1 else q0 * mult
                     val t = row.total.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
                     val sp = row.sellingPrice.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
-                    if (n.isBlank() && q0 == 0 && t == 0L) null else ValidLine(n, if (q0 == 0) 0 else q, t, sp, unitName, q0, known?.baseUnitWord ?: (if (newPackDus) unitName.lowercase() else StoreType.baseWord))
+                    if (n.isBlank() && q0 == 0 && t == 0L) null else ValidLine(effName, if (q0 == 0) 0 else q, t, sp, unitName, q0,
+                        when {
+                            known == null -> if (newPackDus) unitName.lowercase() else StoreType.baseWord
+                            !known.sellsBase && known.hasPack -> "pack"
+                            !known.sellsBase && known.hasDus -> "dus"
+                            else -> known.baseUnitWord
+                        })
                 }
                 lines.firstOrNull { it.qty < 0 }?.let {
                     showError("Isi ${it.unit} untuk \"${it.name}\" belum diatur. Atur isi Pack/Dus di data produk dulu, atau pilih satuan ${purchaseUnitOptions().first()}.")
@@ -2440,6 +2447,22 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
         // Perlebar dialog agar isian tidak sempit.
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.97f).toInt(), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
+    /**
+     * Mencari produk tujuan pembelian. Bila produk bernama sama sudah ada tetapi tidak bisa menampung
+     * satuan terpilih (mis. produk hanya per Dus, dibeli per Pcs/Pack), stok masuk ke produk terpisah
+     * bernama "Nama (Satuan)" agar satuan tidak tercampur. Mengembalikan produk (null = belum ada) dan nama efektifnya.
+     */
+    private fun resolvePurchaseTarget(name: String, unit: String): Pair<Product?, String> {
+        val all = productStore.all()
+        val key = normalizePurchaseName(name)
+        val same = all.firstOrNull { normalizePurchaseName(it.name) == key } ?: return null to name
+        val fits = if (unit == "Pack" || unit == "Dus") purchaseUnitMultiplier(same, unit) != null else same.sellsBase
+        if (fits) return same to name
+        val variant = "$name ($unit)"
+        val vKey = normalizePurchaseName(variant)
+        return all.firstOrNull { normalizePurchaseName(it.name) == vKey } to variant
     }
 
     private fun normalizePurchaseName(value: String): String = value.lowercase(Locale.ROOT)
