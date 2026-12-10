@@ -2310,6 +2310,7 @@ class MainActivity : AppCompatActivity() {
         dialog.setCanceledOnTouchOutside(false)
         dialog.setOnDismissListener { persistDraft() }
         cancelButton.setOnClickListener { dialog.dismiss() }
+        val purchaseConversions = mutableMapOf<String, Int>()
         saveButton.setOnClickListener {
                 val supplierName = supplier.text?.toString()?.trim().orEmpty()
                 if (supplierName.isBlank()) { supplier.error = "Masukkan nama supplier"; return@setOnClickListener }
@@ -2329,13 +2330,53 @@ class MainActivity : AppCompatActivity() {
                     purchaseCalendar.timeInMillis
                 }.getOrNull()
                 if (purchaseTime == null) { date.error = "Gunakan format dd/MM/yyyy"; return@setOnClickListener }
+                // Produk sudah ada tetapi belum punya satuan yang dipilih: tanyakan isinya lalu gabungkan ke produk yang sama.
+                val pendingRow = drafts.firstOrNull { row ->
+                    val rn = row.name.text?.toString()?.trim().orEmpty()
+                    val ru = row.unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
+                    val rq = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+                    val kp = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(rn) }
+                    rn.isNotBlank() && rq > 0 && kp != null && purchaseNeedsConversion(kp, ru) &&
+                        (normalizePurchaseName(rn) + "|" + ru) !in purchaseConversions
+                }
+                if (pendingRow != null) {
+                    val rn = pendingRow.name.text?.toString()?.trim().orEmpty()
+                    val ru = pendingRow.unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
+                    val kp = productStore.all().first { normalizePurchaseName(it.name) == normalizePurchaseName(rn) }
+                    val sellRow = pendingRow.sellingPrice.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
+                    if (sellRow <= 0L) {
+                        showError("Isi harga jual per $ru untuk \"$rn\" pada kolom terakhir, supaya $ru bisa digabung ke produk yang sama.")
+                        return@setOnClickListener
+                    }
+                    val (big, small) = purchaseConversionUnits(kp, ru)
+                    val input = EditText(this).apply {
+                        hint = "Isi 1 $big = berapa $small"; inputType = InputType.TYPE_CLASS_NUMBER; setSingleLine(true)
+                    }
+                    val box = LinearLayout(this).apply { setPadding(d(20), d(8), d(20), 0); addView(input, LinearLayout.LayoutParams(-1, -2)) }
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle("Isi $big belum diatur")
+                        .setMessage("\"$rn\" sudah ada dengan satuan lain. 1 $big berisi berapa $small? Stok lama akan dikonversi dan digabung ke produk yang sama.")
+                        .setView(box)
+                        .setPositiveButton("Lanjut") { _, _ ->
+                            val v = input.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+                            if (v < 2) { showError("Isi minimal 2."); return@setPositiveButton }
+                            purchaseConversions[normalizePurchaseName(rn) + "|" + ru] = v
+                            saveButton.performClick()
+                        }
+                        .setNegativeButton("Batal", null).show()
+                    return@setOnClickListener
+                }
                 data class ValidLine(val name: String, val qty: Int, val total: Long, val selling: Long, val unit: String, val inputQty: Int, val baseWord: String)
                 val lines = drafts.mapNotNull { row ->
                     val n = row.name.text?.toString()?.trim().orEmpty()
                     val q0 = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
                     val unitName = row.unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
-                    // Produk lama yang tidak cocok dengan satuan terpilih dibuat sebagai produk baru "Nama (Satuan)".
-                    val (known, effName) = resolvePurchaseTarget(n, unitName)
+                    val knownRaw = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(n) }
+                    val convN = purchaseConversions[normalizePurchaseName(n) + "|" + unitName]
+                    val spRow = row.sellingPrice.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
+                    val known = if (knownRaw != null && convN != null && purchaseNeedsConversion(knownRaw, unitName))
+                        convertProductForPurchase(knownRaw, unitName, convN, spRow) else knownRaw
+                    val effName = n
                     // Produk baru (belum terdaftar) dengan satuan Pack/Dus tetap diterima: stoknya dihitung
                     // dalam satuan itu (1 Dus = 1 stok), isi per Dus bisa diatur nanti di data produk.
                     val newPackDus = known == null && (unitName == "Pack" || unitName == "Dus")
@@ -2377,7 +2418,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 runCatching {
                     lines.forEach { line ->
-                        val existing = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(line.name) }
+                        val existingRaw = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(line.name) }
+                        val convN = purchaseConversions[normalizePurchaseName(line.name) + "|" + line.unit]
+                        val existing = if (existingRaw != null && convN != null && purchaseNeedsConversion(existingRaw, line.unit))
+                            convertProductForPurchase(existingRaw, line.unit, convN, line.selling) else existingRaw
                         val unitCost = (line.total / line.qty).coerceAtLeast(0L)
                         if (existing != null) {
                             val before = existing.stock.coerceAtLeast(0)
@@ -2449,20 +2493,34 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.97f).toInt(), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
+    /** True bila produk belum bisa menampung satuan pembelian ini (isi antar satuan belum diketahui). */
+    private fun purchaseNeedsConversion(p: Product, unit: String): Boolean =
+        if (unit == "Pack" || unit == "Dus") purchaseUnitMultiplier(p, unit) == null else !p.sellsBase
+
+    /** Pasangan (satuan besar, satuan kecil) untuk pertanyaan "1 X berisi berapa Y?". */
+    private fun purchaseConversionUnits(p: Product, unit: String): Pair<String, String> = when {
+        !p.sellsBase && p.hasDus && !p.hasPack -> "Dus" to (if (unit == "Pack") "Pack" else p.baseUnitLabel)
+        !p.sellsBase && p.hasPack && !p.hasDus -> "Pack" to (if (unit == "Dus") "Pack" else p.baseUnitLabel)
+        !p.sellsBase && p.hasPack -> "Pack" to p.baseUnitLabel
+        else -> (if (unit == "Dus") "Dus" else "Pack") to p.baseUnitLabel
+    }
+
     /**
-     * Mencari produk tujuan pembelian. Bila produk bernama sama sudah ada tetapi tidak bisa menampung
-     * satuan terpilih (mis. produk hanya per Dus, dibeli per Pcs/Pack), stok masuk ke produk terpisah
-     * bernama "Nama (Satuan)" agar satuan tidak tercampur. Mengembalikan produk (null = belum ada) dan nama efektifnya.
+     * Menggabungkan satuan baru ke produk yang sama: [n] = isi satuan besar dalam satuan kecil.
+     * Stok yang sudah ada ikut dikonversi ke satuan terkecil yang baru.
      */
-    private fun resolvePurchaseTarget(name: String, unit: String): Pair<Product?, String> {
-        val all = productStore.all()
-        val key = normalizePurchaseName(name)
-        val same = all.firstOrNull { normalizePurchaseName(it.name) == key } ?: return null to name
-        val fits = if (unit == "Pack" || unit == "Dus") purchaseUnitMultiplier(same, unit) != null else same.sellsBase
-        if (fits) return same to name
-        val variant = "$name ($unit)"
-        val vKey = normalizePurchaseName(variant)
-        return all.firstOrNull { normalizePurchaseName(it.name) == vKey } to variant
+    private fun convertProductForPurchase(p: Product, unit: String, n: Int, sell: Long): Product = when {
+        !p.sellsBase && p.hasDus && !p.hasPack ->
+            if (unit == "Pack") p.copy(packQty = 1, packPrice = sell, packCost = 0L, dusPackQty = n, dusQty = n, stock = p.stock * n)
+            else p.copy(sellBase = true, dusQty = n, price = sell, cost = 0L, stock = p.stock * n)
+        !p.sellsBase && p.hasPack && !p.hasDus ->
+            if (unit == "Dus") p.copy(dusQty = n, dusPackQty = n, dusPrice = sell, dusCost = 0L)
+            else p.copy(sellBase = true, packQty = n, price = sell, cost = 0L, stock = p.stock * n)
+        !p.sellsBase && p.hasPack ->
+            p.copy(sellBase = true, packQty = n, dusQty = n * p.dusPackQty.coerceAtLeast(1), price = sell, cost = 0L, stock = p.stock * n)
+        unit == "Pack" -> p.copy(packQty = n, packPrice = sell, packCost = 0L)
+        unit == "Dus" -> p.copy(dusQty = n, dusPrice = sell, dusCost = 0L)
+        else -> p
     }
 
     private fun normalizePurchaseName(value: String): String = value.lowercase(Locale.ROOT)
