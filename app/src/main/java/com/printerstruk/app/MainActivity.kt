@@ -2096,8 +2096,41 @@ class MainActivity : AppCompatActivity() {
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         outer.addView(rows)
         val drafts = mutableListOf<PurchaseDraftLine>()
+        // Draf isian disimpan otomatis supaya tidak hilang bila dialog tertutup sebelum "Simpan Stok".
+        val draftPrefs = getSharedPreferences("purchase_draft", MODE_PRIVATE)
+        var restoring = true
+        var stockSaved = false
+        fun persistDraft() {
+            if (restoring || stockSaved) return
+            val arr = org.json.JSONArray()
+            drafts.forEach { r ->
+                arr.put(org.json.JSONObject()
+                    .put("name", r.name.text?.toString().orEmpty())
+                    .put("qty", r.quantity.text?.toString().orEmpty())
+                    .put("unit", r.unit.selectedItem?.toString().orEmpty())
+                    .put("total", r.total.text?.toString().orEmpty())
+                    .put("sell", r.sellingPrice.text?.toString().orEmpty()))
+            }
+            val hasContent = supplier.text?.isNotBlank() == true || (0 until arr.length()).any {
+                val o = arr.getJSONObject(it)
+                o.getString("name").isNotBlank() || o.getString("total").isNotBlank() || o.getString("sell").isNotBlank() ||
+                    (o.getString("qty").isNotBlank() && o.getString("qty") != "1")
+            }
+            if (!hasContent) { draftPrefs.edit().clear().apply(); return }
+            draftPrefs.edit().putString("data", org.json.JSONObject()
+                .put("supplier", supplier.text?.toString().orEmpty())
+                .put("date", date.text?.toString().orEmpty())
+                .put("lines", arr).toString()).apply()
+        }
+        val draftWatcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { persistDraft() }
+        }
+        supplier.addTextChangedListener(draftWatcher)
+        date.addTextChangedListener(draftWatcher)
 
-        fun addLine(nameValue: String = "", qtyValue: String = "1", totalValue: String = "", sellValue: String = "") {
+        fun addLine(nameValue: String = "", qtyValue: String = "1", totalValue: String = "", sellValue: String = "", unitValue: String = "") {
             val card = com.google.android.material.card.MaterialCardView(this).apply {
                 radius = d(12).toFloat(); cardElevation = 0f
                 setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
@@ -2148,14 +2181,56 @@ class MainActivity : AppCompatActivity() {
             col.addView(priceRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(2) })
             card.addView(col)
             rows.addView(card)
+            val unitIndex = options.indexOf(unitValue)
+            if (unitIndex >= 0) unit.setSelection(unitIndex)
             drafts += PurchaseDraftLine(name, qty, unit, total, sell)
+            listOf<EditText>(name, qty, total, sell).forEach { it.addTextChangedListener(draftWatcher) }
+            unit.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) { persistDraft() }
+                override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+            }
         }
-        parsed.forEach { addLine(it.first, it.second.toString(), it.third.toString()) }
+        // Scan baru memakai hasil scan; input manual memulihkan isian yang belum sempat disimpan.
+        val savedDraft = if (ocrText.isBlank()) runCatching {
+            draftPrefs.getString("data", null)?.let { org.json.JSONObject(it) }
+        }.getOrNull() else null
+        var recovered = false
+        if (savedDraft != null) {
+            supplier.setText(savedDraft.optString("supplier"))
+            savedDraft.optString("date").takeIf { it.isNotBlank() }?.let { date.setText(it) }
+            val saved = savedDraft.optJSONArray("lines")
+            if (saved != null) for (i in 0 until saved.length()) {
+                val o = saved.getJSONObject(i)
+                addLine(o.optString("name"), o.optString("qty", "1"), o.optString("total"), o.optString("sell"), o.optString("unit"))
+                recovered = true
+            }
+        } else {
+            parsed.forEach { addLine(it.first, it.second.toString(), it.third.toString()) }
+        }
         if (drafts.isEmpty()) addLine()
+        restoring = false
+        if (savedDraft == null) draftPrefs.edit().clear().apply()
+        if (recovered) toast("Isian yang belum disimpan dipulihkan")
         val addButton = Button(this).apply { text = "+ Tambah item"; isAllCaps = false }
         ButtonIcons.setIcon(addButton, R.drawable.btn3d_plus, 22)
         outer.addView(addButton)
-        addButton.setOnClickListener { addLine() }
+        addButton.setOnClickListener { addLine(); persistDraft() }
+        val clearButton = Button(this).apply { text = "Kosongkan semua isian"; isAllCaps = false }
+        outer.addView(clearButton)
+        clearButton.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Kosongkan isian?")
+                .setMessage("Semua isian pembelian yang belum disimpan akan dihapus.")
+                .setPositiveButton("Kosongkan") { _, _ ->
+                    restoring = true
+                    supplier.setText("")
+                    rows.removeAllViews(); drafts.clear()
+                    addLine()
+                    restoring = false
+                    draftPrefs.edit().clear().apply()
+                }
+                .setNegativeButton("Batal", null).show()
+        }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(outer) }
         // Tombol aksi ditempatkan di footer tetap di luar area scroll agar selalu terlihat.
         val dialogContent = LinearLayout(this).apply {
@@ -2186,7 +2261,10 @@ class MainActivity : AppCompatActivity() {
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Periksa struk pembelian")
             .setView(dialogContent)
+            .setCancelable(false)   // tidak tertutup karena sentuhan di luar atau tombol Kembali
             .create()
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnDismissListener { persistDraft() }
         cancelButton.setOnClickListener { dialog.dismiss() }
         saveButton.setOnClickListener {
                 val supplierName = supplier.text?.toString()?.trim().orEmpty()
@@ -2278,6 +2356,8 @@ class MainActivity : AppCompatActivity() {
                         purchaseTime
                     )
                     purchaseImportStore.mark(fingerprint)
+                    stockSaved = true
+                    draftPrefs.edit().clear().apply()
                     products = productStore.all()
                     renderProducts()
                     refreshHome()
