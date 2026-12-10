@@ -581,6 +581,11 @@ class GuideActivity : AppCompatActivity() {
             b("Barang ketemu? Tekan Barang ketemu agar stok bertambah lagi.")
             h("Jika stok toko lebih banyak")
             b("Tekan Samakan stok yang lebih agar stok aplikasi mengikuti jumlah di toko. Tercatat sebagai Koreksi stok.")
+            h("Menyimpan hasil cek stok (riwayat)")
+            step("Setelah selesai menghitung, tekan Simpan hasil cek stok. Semua produk yang sudah diisi tersimpan lengkap dengan tanggal dan jamnya.")
+            step("Tombol ini hanya menyimpan catatan. Stok aplikasi tidak berubah, jadi aman dipakai walau semua barang sudah ✓ sesuai.")
+            step("Untuk melihat lagi, tekan Riwayat cek stok lalu ketuk satu catatan. Produk yang berbeda ditampilkan paling atas.")
+            step("Untuk menghapus, buka catatannya lalu tekan Hapus, atau tekan Hapus semua di daftar riwayat. Butuh PIN pemilik.")
             tip("Cek stok secara rutin, misalnya seminggu sekali, supaya kebocoran barang cepat ketahuan.")
         }
 

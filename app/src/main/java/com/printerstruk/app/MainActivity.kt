@@ -93,6 +93,9 @@ import com.printerstruk.app.management.ExpenseStore
 import com.printerstruk.app.management.StockMovementStore
 import com.printerstruk.app.management.LostItem
 import com.printerstruk.app.management.LostItemStore
+import com.printerstruk.app.management.StockCheckEntry
+import com.printerstruk.app.management.StockCheckRecord
+import com.printerstruk.app.management.StockCheckStore
 import com.printerstruk.app.management.ReturnItem
 import com.printerstruk.app.management.PendingItem
 import com.printerstruk.app.management.PendingMatch
@@ -316,6 +319,7 @@ class MainActivity : AppCompatActivity() {
     private var cashPromptChecked = false
     private lateinit var stockMovementStore: StockMovementStore
     private lateinit var lostItemStore: LostItemStore
+    private lateinit var stockCheckStore: StockCheckStore
     private lateinit var returnItemStore: ReturnItemStore
     private lateinit var pendingOrderStore: PendingOrderStore
     private lateinit var loyaltyStore: LoyaltyStore
@@ -564,6 +568,7 @@ class MainActivity : AppCompatActivity() {
         cashInMovementStore = CashInMovementStore(this)
         stockMovementStore = StockMovementStore(this)
         lostItemStore = LostItemStore(this)
+        stockCheckStore = StockCheckStore(this)
         returnItemStore = ReturnItemStore(this)
         pendingOrderStore = PendingOrderStore(this)
         loyaltyStore = LoyaltyStore(this)
@@ -2855,17 +2860,150 @@ class MainActivity : AppCompatActivity() {
 
         box.addView(TextView(this).apply {
             text = "Hitung barang di toko, lalu isi jumlahnya. ✓ = sama dengan aplikasi, ✗ = berbeda. " +
-                "Barang yang kurang ditandai HILANG beserta nominalnya, lalu simpan agar tercatat."
+                "Barang yang kurang ditandai HILANG beserta nominalnya. Tekan Simpan hasil cek stok agar hasil hitung tercatat dan bisa dilihat lagi."
             textSize = 13f; setTextColor(hintColor)
         })
         box.addView(summary)
         box.addView(breakdownButton)
         box.addView(search)
         box.addView(list)
-        box.addView(saveLostButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        val saveResultButton = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Simpan hasil cek stok"
+            isAllCaps = false
+            setOnClickListener {
+                val checked = tracked.mapNotNull { p -> physical(p)?.let { StockCheckEntry(p.id, p.name, p.stock, it) } }
+                if (checked.isEmpty()) {
+                    toast("Isi jumlah stok di toko dulu")
+                    return@setOnClickListener
+                }
+                confirmSaveStockCheck(checked, tracked.size - checked.size)
+            }
+        }
+        val historyButton = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            val n = stockCheckStore.all().size
+            text = if (n > 0) "Riwayat cek stok ($n)" else "Riwayat cek stok"
+            isAllCaps = false
+            setOnClickListener { showStockCheckHistory() }
+        }
+        box.addView(saveResultButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        box.addView(historyButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        box.addView(saveLostButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         box.addView(syncButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         refreshSummary()
         rebuild()
+    }
+
+    /** Format jumlah stok untuk riwayat: rincian Dus/Pack/Pcs bila produknya masih ada dan berjenjang. */
+    private fun stockCheckQty(entry: StockCheckEntry, qty: Int): String {
+        val cols = productStore.all().firstOrNull { it.id == entry.productId }?.let { stockColumns(it) }.orEmpty()
+        return if (cols.size >= 2) formatStockBreakdown(qty, cols) else qty.toString()
+    }
+
+    private fun stockCheckDiffText(entry: StockCheckEntry): String = when {
+        entry.difference == 0 -> "sesuai"
+        entry.difference < 0 -> "kurang ${stockCheckQty(entry, -entry.difference)}"
+        else -> "lebih ${stockCheckQty(entry, entry.difference)}"
+    }
+
+    private fun stockCheckTimeText(time: Long): String =
+        SimpleDateFormat("EEE, d MMM yyyy HH:mm", localeId).format(Date(time))
+
+    /** Simpan hasil hitung (semua produk yang sudah diisi) sebagai riwayat. Stok aplikasi tidak berubah. */
+    private fun confirmSaveStockCheck(checked: List<StockCheckEntry>, notChecked: Int) {
+        val same = checked.count { it.difference == 0 }
+        val less = checked.count { it.difference < 0 }
+        val more = checked.count { it.difference > 0 }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Simpan hasil cek stok?")
+            .setMessage(
+                "${checked.size} produk akan disimpan:\n✓ $same sesuai   ✗ $less kurang   ✗ $more lebih" +
+                    (if (notChecked > 0) "\n\n$notChecked produk belum diisi dan tidak ikut disimpan." else "") +
+                    "\n\nIni hanya menyimpan catatan hasil hitung. Stok di aplikasi tidak berubah. " +
+                    "Catatan bisa dilihat lagi dan dihapus lewat Riwayat cek stok."
+            )
+            .setPositiveButton("Simpan") { _, _ ->
+                val rec = stockCheckStore.add(checked)
+                if (rec == null) { toast("Tidak ada yang disimpan"); return@setPositiveButton }
+                logActivity("Simpan hasil cek stok", "${checked.size} produk")
+                LocalBackup.autoBackupAsync(this)
+                toast("Hasil cek stok tersimpan")
+                renderStockCheckPage()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    /** Daftar riwayat cek stok; ketuk satu untuk melihat rincian dan menghapus. */
+    private fun showStockCheckHistory() {
+        val records = stockCheckStore.all()
+        if (records.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Riwayat cek stok")
+                .setMessage("Belum ada hasil cek stok yang disimpan. Isi jumlah stok di toko, lalu tekan Simpan hasil cek stok.")
+                .setPositiveButton("Tutup", null)
+                .show()
+            return
+        }
+        val labels = records.map { r ->
+            "${stockCheckTimeText(r.time)}\n${r.entries.size} produk • ✓ ${r.sameCount} sesuai • ✗ ${r.lessCount} kurang • ✗ ${r.moreCount} lebih"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Riwayat cek stok (${records.size})")
+            .setItems(labels) { _, which -> showStockCheckDetail(records[which]) }
+            .setPositiveButton("Tutup", null)
+            .setNegativeButton("Hapus semua") { _, _ -> confirmDeleteAllStockChecks(records) }
+            .show()
+    }
+
+    private fun showStockCheckDetail(record: StockCheckRecord) {
+        val body = record.entries.sortedWith(compareBy({ it.difference == 0 }, { it.productName.lowercase() })).joinToString("\n\n") { e ->
+            val mark = if (e.difference == 0) "✓" else "✗"
+            "$mark ${e.productName}\nAplikasi ${stockCheckQty(e, e.appStock)} • dihitung ${stockCheckQty(e, e.counted)} • ${stockCheckDiffText(e)}"
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(stockCheckTimeText(record.time))
+            .setMessage("${record.entries.size} produk: ✓ ${record.sameCount} sesuai, ✗ ${record.lessCount} kurang, ✗ ${record.moreCount} lebih\n\n$body")
+            .setPositiveButton("Tutup", null)
+            .setNeutralButton("Kembali") { _, _ -> showStockCheckHistory() }
+            .setNegativeButton("Hapus") { _, _ -> confirmDeleteStockCheck(record) }
+            .show()
+    }
+
+    private fun confirmDeleteStockCheck(record: StockCheckRecord) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus hasil cek stok?")
+            .setMessage("Catatan cek stok ${stockCheckTimeText(record.time)} (${record.entries.size} produk) dihapus. Stok di aplikasi tidak berubah.")
+            .setPositiveButton("Hapus") { _, _ ->
+                requireOwnerPin("Masukkan PIN pemilik toko untuk menghapus riwayat cek stok.", "delete_records") {
+                    stockCheckStore.delete(record.id)
+                    logActivity("Hapus riwayat cek stok", stockCheckTimeText(record.time))
+                    LocalBackup.autoBackupAsync(this)
+                    toast("Riwayat cek stok dihapus")
+                    if (pageStack.lastOrNull() == Page.STOCKCHECK || shownPage == Page.STOCKCHECK) renderStockCheckPage()
+                    showStockCheckHistory()
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun confirmDeleteAllStockChecks(records: List<StockCheckRecord>) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus semua riwayat?")
+            .setMessage("${records.size} catatan cek stok akan dihapus. Stok di aplikasi tidak berubah.")
+            .setPositiveButton("Hapus semua") { _, _ ->
+                requireOwnerPin("Masukkan PIN pemilik toko untuk menghapus semua riwayat cek stok.", "delete_records") {
+                    stockCheckStore.deleteMany(records.map { it.id }.toSet())
+                    logActivity("Hapus riwayat cek stok", "${records.size} catatan")
+                    LocalBackup.autoBackupAsync(this)
+                    toast("Riwayat cek stok dihapus")
+                    if (shownPage == Page.STOCKCHECK) renderStockCheckPage()
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     /** Konfirmasi lalu mencatat barang yang kurang sebagai HILANG; stok aplikasi dikurangi. */

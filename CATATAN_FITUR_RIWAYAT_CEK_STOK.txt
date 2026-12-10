@@ -1,0 +1,13 @@
+FITUR SIMPAN & RIWAYAT HASIL CEK STOK TOKO
+
+Masalah: isian Cek stok hanya draft sementara (hilang saat disimpan/ganti hari). Tombol "Simpan barang hilang"
+hanya aktif bila ada barang kurang, jadi kalau semua sesuai tidak ada yang bisa disimpan.
+
+Perubahan:
+1. management/StockCheckStore.kt (baru): menyimpan hasil cek stok ke stock_checks.tsv (ikut Backup & Restore).
+   Satu catatan = waktu + daftar produk (stok aplikasi vs jumlah dihitung). all(), add(), delete(), deleteMany().
+2. MainActivity.kt (halaman Cek Stok):
+   - Tombol "Simpan hasil cek stok": menyimpan semua produk yang sudah diisi. Stok aplikasi TIDAK berubah.
+   - Tombol "Riwayat cek stok (N)": daftar catatan -> ketuk untuk rincian (yang beda di atas) -> Hapus.
+   - "Hapus semua" di daftar riwayat. Semua hapus butuh PIN pemilik ("delete_records"), dicatat di Catatan aktivitas, auto-backup.
+3. GuideActivity.kt: bagian "Menyimpan hasil cek stok (riwayat)" di panduan Cek stok & barang hilang.
