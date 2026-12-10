@@ -1454,8 +1454,8 @@ class MainActivity : AppCompatActivity() {
 
         // Beranda
         val h = binding.sectionHome
-        // Kartu printer di Beranda langsung membuka pengaturan Bluetooth HP.
-        h.cardHomePrinter.setOnClickListener { openBluetoothSettings() }
+        // Kartu printer di Beranda membuka menu Printer Bluetooth di aplikasi.
+        h.cardHomePrinter.setOnClickListener { openPage(Page.PRINTER) }
         h.cardHomeSales.setOnClickListener { showTrafficDialog() }
         h.tileReceipt.setOnClickListener { openPage(Page.RECEIPT) }
         h.tileProducts.setOnClickListener { openPage(Page.PRODUCTS) }
@@ -6617,16 +6617,16 @@ class MainActivity : AppCompatActivity() {
         // merah = Bluetooth perlu diperbaiki (mati, belum diizinkan, atau tidak ada).
         val homeProblem: String? = when {
             connected -> null
-            bluetoothAdapter == null -> "Tanpa Bluetooth"
-            !hasBluetoothPermission() -> "Perlu izin"
-            bluetoothAdapter?.isEnabled != true -> "Bluetooth mati"
+            bluetoothAdapter == null -> "Tidak ada"
+            !hasBluetoothPermission() -> "Izin"
+            bluetoothAdapter?.isEnabled != true -> "Mati"
             else -> null
         }
         val homeOk = homeProblem == null
         val statusText: String = when {
             connected -> "Tersambung"
             homeProblem != null -> homeProblem
-            else -> "Bluetooth aktif"
+            else -> "Aktif"
         }
         h.pillHomePrinter.setBackgroundResource(if (homeOk) R.drawable.bg_pill_ok else R.drawable.bg_pill_error)
         h.imgHomePrinterStatus.setImageResource(if (homeOk) R.drawable.ic_status_ok else R.drawable.ic_status_off)
