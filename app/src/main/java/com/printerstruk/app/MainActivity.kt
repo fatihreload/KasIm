@@ -1564,62 +1564,155 @@ class MainActivity : AppCompatActivity() {
         clearShadows(binding.root)
     }
 
-    private data class HomeMenuOption(val id: String, val title: String, val view: View)
+    private data class HomeMenuOption(
+        val id: String,
+        val title: String,
+        val icon: Int,
+        val action: () -> Unit
+    )
 
-    private fun homeMenuOptions(): List<HomeMenuOption> {
+    /** Katalog seluruh fitur aplikasi yang dapat dipasang sebagai pintasan Beranda. */
+    private fun homeMenuOptions(): List<HomeMenuOption> = listOf(
+        HomeMenuOption("receipt", "Transaksi", R.drawable.home3d_transaction) { openPage(Page.RECEIPT) },
+        HomeMenuOption("products", "Produk", R.drawable.home3d_product) { openPage(Page.PRODUCTS) },
+        HomeMenuOption("customers", "Pelanggan", R.drawable.home3d_customer) { openPage(Page.CUSTOMERS) },
+        HomeMenuOption("debts", "Hutang", R.drawable.home3d_debt) { openPage(Page.DEBTS) },
+        HomeMenuOption("purchase_scan", "Scan Struk Pembelian", R.drawable.home3d_scan) { choosePurchaseReceiptSource() },
+        HomeMenuOption("archive", "Arsip", R.drawable.home3d_archive_new) {
+            requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.", "archive") { showArchiveHistory() }
+        },
+        HomeMenuOption("backup", "Backup & Restore", R.drawable.home3d_backup) {
+            requireOwnerPin("Verifikasi pemilik untuk membuat atau memulihkan backup.", "backup") { showBackupOptions() }
+        },
+        HomeMenuOption("report", "Laporan", R.drawable.home3d_report) { openPage(Page.REPORT) },
+        HomeMenuOption("history", "Riwayat", R.drawable.home3d_history) { openPage(Page.HISTORY) },
+        HomeMenuOption("text", "Cetak Teks", R.drawable.home3d_print) { openPage(Page.TEXT) },
+        HomeMenuOption("store_type", "Jenis Toko", R.drawable.more3d_store_mode) {
+            requireOwnerPin("Verifikasi pemilik untuk mengubah jenis toko.", "store_profile") { showStoreTypeDialog() }
+        },
+        HomeMenuOption("code", "QR / Barcode", R.drawable.tile_qr) { openPage(Page.CODE) },
+        HomeMenuOption("stock_check", "Cek Stok", R.drawable.home3d_product) { openPage(Page.STOCKCHECK) },
+        HomeMenuOption("low_stock", "Peringatan Stok", R.drawable.more3d_stock_alert) { openPage(Page.LOWSTOCK) },
+        HomeMenuOption("lost_items", "Barang Hilang", R.drawable.home3d_archive_new) { openPage(Page.LOSTITEMS) },
+        HomeMenuOption("returns", "Retur Barang", R.drawable.home3d_history) { openPage(Page.RETURNS) },
+        HomeMenuOption("telegram", "Telegram", R.drawable.ic_nav_telegram) { openPage(Page.TELEGRAM) },
+
+        // Dokumen & Cetak
+        HomeMenuOption("document", "Upload Dokumen", R.drawable.more3d_document) { openPage(Page.DOCUMENT) },
+        HomeMenuOption("image", "Cetak Gambar", R.drawable.home3d_print) { openPage(Page.IMAGE) },
+        HomeMenuOption("chrome", "Cetak dari Chrome", R.drawable.more3d_web) { openPage(Page.CHROME) },
+        HomeMenuOption("printer", "Printer Bluetooth", R.drawable.more3d_printer) { openPage(Page.PRINTER) },
+
+        // Manajemen Toko
+        HomeMenuOption("checklist", "Cek Buka & Tutup Toko", R.drawable.btn3d_check) { showChecklistDialog(StoreSchedule.phaseNow(this)) },
+        HomeMenuOption("schedule", "Jadwal Toko & Pengingat", R.drawable.more3d_store) { showScheduleSettings() },
+        HomeMenuOption("expenses", "Pengeluaran Toko", R.drawable.more3d_expense) { showExpenses() },
+        HomeMenuOption("supplier_debts", "Hutang Supplier", R.drawable.more3d_supplier_debt) { showSupplierDebts() },
+        HomeMenuOption("pending", "Pesanan Nanti", R.drawable.more3d_pending) { pendingOpenOrderId = null; openPage(Page.PENDING) },
+        HomeMenuOption("cashier_voice", "Asisten Suara Kasir", R.drawable.ic_nav_telegram) { showCashierVoiceSettings() },
+        HomeMenuOption("loyalty", "Poin & Diskon", R.drawable.more3d_loyalty) {
+            requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.", "loyalty") { openPage(Page.LOYALTY) }
+        },
+        HomeMenuOption("cash", "Modal Kas Harian", R.drawable.more3d_cash) { openPage(Page.CASH) },
+        HomeMenuOption("activity_log", "Catatan Aktivitas", R.drawable.more3d_activity_log) {
+            requireOwnerPin("Catatan aktivitas hanya boleh dilihat pemilik toko.", "activity_log") { showActivityLog() }
+        },
+        HomeMenuOption("stock_history", "Riwayat Stok", R.drawable.more3d_stock_history) { showStockHistory() },
+        HomeMenuOption("cashier_management", "Manajemen Kasir", R.drawable.more3d_pin) { showCashierManagement() },
+        HomeMenuOption("restock_scan", "Scan Barcode Stok Masuk", R.drawable.home3d_scan) { scanForRestock() },
+
+        // Pengaturan toko
+        HomeMenuOption("store_name", "Nama Toko", R.drawable.more3d_store) {
+            requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.", "store_profile") { showStoreNameDialog() }
+        },
+        HomeMenuOption("store_logo", "Logo Toko", R.drawable.tile_logo) {
+            requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.", "store_profile") { showStoreLogoOptions() }
+        },
+        HomeMenuOption("background", "Latar Belakang", R.drawable.tile_background) { showBackgroundDialog() },
+        HomeMenuOption("owner_pin", "PIN Pemilik", R.drawable.more3d_pin) { manageOwnerPin() },
+        HomeMenuOption("security", "Keamanan & Kunci Menu", R.drawable.more3d_security) { showSecuritySettings() },
+        HomeMenuOption("guide", "Panduan Penggunaan", R.drawable.more3d_document) {
+            startActivity(Intent(this, GuideActivity::class.java))
+        },
+        HomeMenuOption("activation", "Kode Aktivasi", R.drawable.tile_lock) { showActivationDialog() },
+        HomeMenuOption("contact_whatsapp", "WhatsApp Fatih", R.drawable.more3d_whatsapp) {
+            openContactLink("https://wa.me/6289643667444")
+        },
+        HomeMenuOption("contact_tiktok", "TikTok Fatih", R.drawable.more3d_tiktok) {
+            openContactLink("https://www.tiktok.com/@fatihreload")
+        }
+    )
+
+    private fun homeMenuTileSlots(): List<View> {
         val h = binding.sectionHome
         return listOf(
-            HomeMenuOption("receipt", "Transaksi", h.tileReceipt),
-            HomeMenuOption("products", "Produk", h.tileProducts),
-            HomeMenuOption("customers", "Pelanggan", h.tileCustomers),
-            HomeMenuOption("debts", "Hutang", h.tileDebts),
-            HomeMenuOption("purchase_scan", "Scan Struk Pembelian", h.tilePurchaseScan),
-            HomeMenuOption("archive", "Arsip", h.tileArchive),
-            HomeMenuOption("backup", "Backup & Restore", h.tileBackup),
-            HomeMenuOption("report", "Laporan", h.tileReport),
-            HomeMenuOption("history", "Riwayat", h.tileHistory),
-            HomeMenuOption("text", "Cetak Teks", h.tileText),
-            HomeMenuOption("store_type", "Jenis Toko", h.tileStoreType),
-            HomeMenuOption("code", "QR / Barcode", h.tileCode),
-            HomeMenuOption("stock_check", "Cek Stok", h.tileStockCheck),
-            HomeMenuOption("lost_items", "Barang Hilang", h.tileLostItems),
-            HomeMenuOption("returns", "Retur Barang", h.tileReturns),
-            HomeMenuOption("telegram", "Telegram", h.tileTelegram)
+            h.tileReceipt, h.tileProducts, h.tileCustomers, h.tileDebts,
+            h.tilePurchaseScan, h.tileArchive, h.tileBackup, h.tileReport,
+            h.tileHistory, h.tileText, h.tileStoreType, h.tileCode,
+            h.tileStockCheck, h.tileLostItems, h.tileReturns, h.tileTelegram
         )
     }
 
-    private fun renderHomeMenus() {
-        val selected = prefs.homeMenuIds
-        homeMenuOptions().forEach { option ->
-            option.view.visibility = if (option.id in selected) View.VISIBLE else View.GONE
+    private fun findTileChild(view: View, type: Class<out View>): View? {
+        if (type.isInstance(view)) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) findTileChild(view.getChildAt(i), type)?.let { return it }
         }
-        binding.sectionHome.homeExtraMenuRow.visibility =
-            if (selected.any { it in setOf("stock_check", "lost_items", "returns", "telegram") }) View.VISIBLE else View.GONE
-        binding.sectionMore.txtMoreHomeMenus.text = "${selected.size.coerceIn(4, 16)} dari 16 menu ditampilkan"
+        return null
+    }
+
+    private fun renderHomeMenus() {
+        val options = homeMenuOptions()
+        val selectedIds = prefs.homeMenuIds
+        val selected = options.filter { it.id in selectedIds }.take(16)
+        val slots = homeMenuTileSlots()
+        slots.forEachIndexed { index, tile ->
+            val option = selected.getOrNull(index)
+            if (option == null) {
+                tile.visibility = View.GONE
+                tile.setOnClickListener(null)
+            } else {
+                tile.visibility = View.VISIBLE
+                (findTileChild(tile, ImageView::class.java) as? ImageView)?.setImageResource(option.icon)
+                (findTileChild(tile, TextView::class.java) as? TextView)?.text = option.title
+                tile.setOnClickListener { option.action() }
+            }
+        }
+        slots.mapNotNull { it.parent as? View }.distinct().forEach { row ->
+            val group = row as? ViewGroup
+            row.visibility = if (group != null && (0 until group.childCount).any { group.getChildAt(it).visibility == View.VISIBLE }) View.VISIBLE else View.GONE
+        }
+        binding.sectionHome.homeExtraMenuRow.visibility = if (selected.size > 12) View.VISIBLE else View.GONE
+        binding.sectionMore.txtMoreHomeMenus.text = "${selected.size} dari ${options.size} menu tersedia (maksimal 16)"
     }
 
     private fun showHomeMenuPicker() {
         val options = homeMenuOptions()
-        val selected = prefs.homeMenuIds.toMutableSet()
+        val selected = prefs.homeMenuIds.toMutableSet().apply { retainAll(options.map { it.id }.toSet()) }
         val labels = options.map { it.title }.toTypedArray()
         val checked = BooleanArray(options.size) { options[it].id in selected }
-        // Jangan gunakan setMessage() bersama setMultiChoiceItems():
-        // pada AlertDialog Android, pesan dapat mengambil area konten sehingga
-        // daftar checkbox tidak tampil. Instruksi dipindahkan ke judul dialog.
-        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+        lateinit var dialog: androidx.appcompat.app.AlertDialog
+        dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("Atur Menu Beranda — Pilih 4 sampai 16 menu")
             .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                if (isChecked) selected.add(options[which].id) else selected.remove(options[which].id)
+                if (isChecked) {
+                    if (selected.size < 16) selected.add(options[which].id)
+                    else {
+                        dialog.listView.setItemChecked(which, false)
+                        toast("Maksimal 16 menu. Hapus pilihan lain terlebih dahulu.")
+                    }
+                } else selected.remove(options[which].id)
             }
             .setNegativeButton("Batal", null)
-            .setNeutralButton("Pilih Semua", null)
+            .setNeutralButton("Pilih 16 Pertama", null)
             .setPositiveButton("Simpan", null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 selected.clear()
-                selected.addAll(options.map { it.id })
-                options.indices.forEach { index -> dialog.listView.setItemChecked(index, true) }
+                selected.addAll(options.take(16).map { it.id })
+                options.indices.forEach { index -> dialog.listView.setItemChecked(index, index < 16) }
+                toast("16 menu dipilih. Anda masih bisa mengganti pilihan secara manual.")
             }
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (selected.size !in 4..16) {
@@ -1837,9 +1930,9 @@ class MainActivity : AppCompatActivity() {
                 "telegram" -> "Buka fitur Telegram"
                 else -> "Buka ${option.title}"
             }
-            managementRow(column, option.title, description, "📌", menuIconForId(option.id)) {
-                // Tile asli tetap menjadi satu-satunya sumber aksi dan pemeriksaan akses.
-                option.view.performClick()
+            managementRow(column, option.title, description, "📌", option.icon) {
+                // Gunakan aksi asli yang sama dengan pintasan di Beranda.
+                option.action()
             }
         }
 
