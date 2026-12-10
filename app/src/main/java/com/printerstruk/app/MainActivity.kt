@@ -2932,7 +2932,7 @@ class MainActivity : AppCompatActivity() {
             .setMessage(
                 "${checked.size} produk akan disimpan:\n✓ $same sesuai   ✗ $less kurang   ✗ $more lebih" +
                     (if (notChecked > 0) "\n\n$notChecked produk belum diisi dan tidak ikut disimpan." else "") +
-                    "\n\nIni hanya menyimpan catatan hasil hitung. Stok di aplikasi tidak berubah. " +
+                    "\n\nIni hanya menyimpan catatan hasil hitung. Stok di aplikasi tidak berubah dan isian dikosongkan untuk cek berikutnya. " +
                     "Catatan bisa dilihat lagi dan dihapus lewat Riwayat cek stok."
             )
             .setPositiveButton("Simpan") { _, _ ->
@@ -2941,6 +2941,9 @@ class MainActivity : AppCompatActivity() {
                 logActivity("Simpan hasil cek stok", "${checked.size} produk")
                 LocalBackup.autoBackupAsync(this)
                 toast("Hasil cek stok tersimpan")
+                // Kosongkan isian agar cek stok berikutnya mulai dari awal. Status cek buka/tutup toko
+                // tidak ikut diubah: sudah tercatat saat isian dihitung.
+                stockCheckPrefs().edit().clear().apply()
                 renderStockCheckPage()
             }
             .setNegativeButton("Batal", null)
