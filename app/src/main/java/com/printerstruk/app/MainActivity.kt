@@ -2335,12 +2335,15 @@ class MainActivity : AppCompatActivity() {
                     val q0 = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
                     val unitName = row.unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
                     val known = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(n) }
-                    val mult = purchaseUnitMultiplier(known, unitName)
-                    // Pack/Dus yang isinya belum diketahui ditandai qty = -1 agar bisa diberi pesan jelas.
+                    // Produk baru (belum terdaftar) dengan satuan Pack/Dus tetap diterima: stoknya dihitung
+                    // dalam satuan itu (1 Dus = 1 stok), isi per Dus bisa diatur nanti di data produk.
+                    val newPackDus = known == null && (unitName == "Pack" || unitName == "Dus")
+                    val mult = if (newPackDus) 1 else purchaseUnitMultiplier(known, unitName)
+                    // Pack/Dus produk lama yang isinya belum diketahui ditandai qty = -1 agar bisa diberi pesan jelas.
                     val q = if (mult == null) -1 else q0 * mult
                     val t = row.total.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
                     val sp = row.sellingPrice.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
-                    if (n.isBlank() && q0 == 0 && t == 0L) null else ValidLine(n, if (q0 == 0) 0 else q, t, sp, unitName, q0, known?.baseUnitWord ?: StoreType.baseWord)
+                    if (n.isBlank() && q0 == 0 && t == 0L) null else ValidLine(n, if (q0 == 0) 0 else q, t, sp, unitName, q0, known?.baseUnitWord ?: (if (newPackDus) unitName.lowercase() else StoreType.baseWord))
                 }
                 lines.firstOrNull { it.qty < 0 }?.let {
                     showError("Isi ${it.unit} untuk \"${it.name}\" belum diatur. Atur isi Pack/Dus di data produk dulu, atau pilih satuan ${purchaseUnitOptions().first()}.")
@@ -2352,7 +2355,7 @@ class MainActivity : AppCompatActivity() {
                 val currentProducts = productStore.all()
                 val newNames = lines.filter { line -> currentProducts.none { normalizePurchaseName(it.name) == normalizePurchaseName(line.name) } }
                 if (newNames.any { it.selling <= 0L }) {
-                    showError("Untuk produk baru, isi juga harga jual per unit pada kolom terakhir. Produk yang sudah terdaftar tidak perlu diisi.")
+                    showError("Untuk produk baru, isi juga harga jual per satuan yang dipilih (Pcs/Pack/Dus) pada kolom terakhir. Produk yang sudah terdaftar tidak perlu diisi.")
                     return@setOnClickListener
                 }
                 val totalPurchase = lines.sumOf { it.total }
@@ -2385,13 +2388,23 @@ class MainActivity : AppCompatActivity() {
                             stockMovementStore.add(saved.id, saved.name, "Pembelian stok", line.qty, before, newStock,
                                 "Supplier: $supplierName • Tanggal: $dateText")
                         } else {
-                            val saved = productStore.save(Product(0L, line.name, line.selling, "", unitCost, true, line.qty))
+                            val base = Product(0L, line.name, line.selling, "", unitCost, true, line.qty)
+                            // Dibeli per Dus/Pack: produk baru dijual per satuan itu (isi bisa diubah nanti di data produk).
+                            val newProduct = when {
+                                StoreType.isGrosir && line.unit == "Dus" ->
+                                    base.copy(sellBase = false, dusQty = 1, dusPrice = line.selling, dusCost = unitCost)
+                                StoreType.isGrosir && line.unit == "Pack" ->
+                                    base.copy(sellBase = false, packQty = 1, packPrice = line.selling, packCost = unitCost)
+                                else -> base
+                            }
+                            val saved = productStore.save(newProduct)
+                            val unitNote = if (line.unit == "Dus" || line.unit == "Pack") " • Satuan ${line.unit}" else ""
                             stockMovementStore.add(saved.id, saved.name, "Pembelian stok", line.qty, 0, line.qty,
-                                "Produk baru • Supplier: $supplierName • Tanggal: $dateText")
+                                "Produk baru$unitNote • Supplier: $supplierName • Tanggal: $dateText")
                         }
                     }
                     val expenseItems = lines.joinToString(" ; ") { line ->
-                        "${line.name} (${if (line.unit == "Pack" || line.unit == "Dus") "${line.inputQty} ${line.unit.lowercase()} = ${line.qty} ${line.baseWord}" else "${line.qty} ${line.baseWord}"}, Rp ${ReceiptFormatter.rupiah(line.total)})"
+                        "${line.name} (${if ((line.unit == "Pack" || line.unit == "Dus") && line.qty != line.inputQty) "${line.inputQty} ${line.unit.lowercase()} = ${line.qty} ${line.baseWord}" else "${line.qty} ${line.baseWord}"}, Rp ${ReceiptFormatter.rupiah(line.total)})"
                     }
                     expenseStore.add(
                         "Pembelian stok",
