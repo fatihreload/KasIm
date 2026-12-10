@@ -88,6 +88,7 @@ import com.printerstruk.app.debt.Debt
 import com.printerstruk.app.debt.DebtStore
 import com.printerstruk.app.management.SupplierDebtStore
 import com.printerstruk.app.management.SupplierDebt
+import com.printerstruk.app.management.Expense
 import com.printerstruk.app.management.ExpenseStore
 import com.printerstruk.app.management.StockMovementStore
 import com.printerstruk.app.management.LostItem
@@ -3763,11 +3764,18 @@ class MainActivity : AppCompatActivity() {
      */
     private fun salesLedger(): List<Sale> = CreditSales.expand(saleStore.all(), debtStore.all())
 
+    /**
+     * Pengeluaran yang memengaruhi uang di laci. "Pembelian stok" dikecualikan: itu modal usaha milik
+     * pemilik toko dan sudah tercatat di Pengeluaran toko, bukan dari uang kembalian di laci kasir.
+     */
+    private fun drawerExpenses(from: Long, to: Long): List<Expense> =
+        expenseStore.all().filter { it.time >= from && it.time < to && it.category != "Pembelian stok" }
+
     /** Uang tunai yang masuk/keluar laci hari ini (penjualan tunai, cicilan diterima, pengeluaran). */
     private fun todayCashSummary(): CashSummary {
         val p = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
         val sales = saleStore.all().filter { it.time >= p.from && it.time < p.to }
-        val spent = expenseStore.all().filter { it.time >= p.from && it.time < p.to }.map { it.amount }
+        val spent = drawerExpenses(p.from, p.to).map { it.amount }
         val otherCashIn = cashInMovementStore.all().filter { it.time >= p.from && it.time < p.to }.sumOf { it.amount }
         return CashCalc.summarize(sales, debtStore.all(), spent, p.from, p.to, otherCashIn)
     }
@@ -3916,7 +3924,7 @@ class MainActivity : AppCompatActivity() {
         val tz = TimeZone.getDefault()
         val period = Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), tz)
         val sales = SalesRecap.filter(salesLedger(), period)
-        val spent = expenseStore.all().filter { it.time >= period.from && it.time < period.to }.sumOf { it.amount }
+        val spent = drawerExpenses(period.from, period.to).sumOf { it.amount }
         val text = TelegramFormat.closing(
             store = prefs.storeName,
             dateTime = nowText(),
