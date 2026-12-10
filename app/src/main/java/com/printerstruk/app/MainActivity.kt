@@ -1592,9 +1592,11 @@ class MainActivity : AppCompatActivity() {
         val selected = prefs.homeMenuIds.toMutableSet()
         val labels = options.map { it.title }.toTypedArray()
         val checked = BooleanArray(options.size) { options[it].id in selected }
+        // Jangan gunakan setMessage() bersama setMultiChoiceItems():
+        // pada AlertDialog Android, pesan dapat mengambil area konten sehingga
+        // daftar checkbox tidak tampil. Instruksi dipindahkan ke judul dialog.
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Atur Menu Beranda")
-            .setMessage("Pilih minimal 4 dan maksimal 16 menu yang ingin ditampilkan di halaman utama.")
+            .setTitle("Atur Menu Beranda — Pilih 4 sampai 16 menu")
             .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
                 if (isChecked) selected.add(options[which].id) else selected.remove(options[which].id)
             }
