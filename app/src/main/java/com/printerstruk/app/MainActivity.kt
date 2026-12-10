@@ -7409,14 +7409,14 @@ class MainActivity : AppCompatActivity() {
         // Daftar bisa disembunyikan (pilihan pemilik); produk tetap tampil bila dicari.
         val compact = prefs.productNameStockOnly
         val showAll = prefs.showProductList || compact
-        pr.btnToggleProducts.text = if (showAll) "Sembunyikan produk" else "Tampilkan semua produk"
+        pr.btnToggleProducts.text = if (showAll) "Sembunyikan" else "Tampilkan semua"
         ButtonIcons.setIcon(
             pr.btnToggleProducts,
             if (showAll) R.drawable.btn3d_minus else R.drawable.btn3d_box,
-            24, 8
+            20, 4
         )
-        pr.btnToggleProductNameStock.text = if (compact) "Tampilkan kartu lengkap" else "Tampilkan nama & stok saja"
-        ButtonIcons.setIcon(pr.btnToggleProductNameStock, R.drawable.btn3d_box, 24, 8)
+        pr.btnToggleProductNameStock.text = if (compact) "Kartu lengkap" else "Nama & stok"
+        ButtonIcons.setIcon(pr.btnToggleProductNameStock, R.drawable.btn3d_box, 20, 4)
         val shown = if (productSelectionMode) found else if (query.isBlank() && !showAll) emptyList() else found
         if (compact && !productSelectionMode) {
             // Tampilan ringkas: satu baris per produk, hanya nama dan stok.
@@ -7454,11 +7454,14 @@ class MainActivity : AppCompatActivity() {
         if (expiredCount > 0) countText += " • $expiredCount kedaluwarsa"
         if (shown.size > MAX_PRODUCT_ROWS) countText += " (tampil $MAX_PRODUCT_ROWS, pakai pencarian)"
         pr.txtProductCount.text = countText
-        pr.btnToggleProductSelection.text = if (productSelectionMode) "Selesai memilih produk" else "Pilih produk untuk dihapus"
+        // Tombol pilih-hapus hanya berupa ikon (tanpa teks).
+        pr.btnToggleProductSelection.text = ""
+        pr.btnToggleProductSelection.contentDescription =
+            if (productSelectionMode) "Selesai memilih produk" else "Pilih produk untuk dihapus"
         ButtonIcons.setIcon(
             pr.btnToggleProductSelection,
             if (productSelectionMode) R.drawable.btn3d_check else R.drawable.btn3d_trash,
-            24, 8
+            24, 0
         )
         ButtonIcons.setIcon(pr.btnSelectAllProducts, R.drawable.btn3d_check, 18, 4)
         ButtonIcons.setIcon(pr.btnDeleteSelectedProducts, R.drawable.btn3d_trash, 18, 4)
