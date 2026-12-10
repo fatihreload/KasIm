@@ -1909,6 +1909,53 @@ class MainActivity : AppCompatActivity() {
         val sellingPrice: EditText
     )
 
+    /**
+     * Menambahkan ikon ⓘ kecil di sisi kanan [target]; ketuk untuk menampilkan petunjuk.
+     * Ikon ikut tersembunyi bila [target] disembunyikan.
+     */
+    private fun attachInfoIcon(target: View, title: String, message: String) {
+        val parent = target.parent as? ViewGroup ?: return
+        val index = parent.indexOfChild(target)
+        val oldLp = target.layoutParams as? ViewGroup.MarginLayoutParams
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        parent.removeView(target)
+        row.addView(target, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val size = (40 * resources.displayMetrics.density).toInt()
+        val inset = (8 * resources.displayMetrics.density).toInt()
+        val circle = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(ContextCompat.getColor(this@MainActivity, R.color.neon_blue))
+        }
+        val icon = TextView(this).apply {
+            text = "i"
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 13f
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.InsetDrawable(circle, inset)
+            contentDescription = "Petunjuk: $title"
+            isClickable = true
+            setOnClickListener {
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle(title)
+                    .setMessage(message)
+                    .setPositiveButton("Mengerti", null)
+                    .show()
+            }
+        }
+        row.addView(icon, LinearLayout.LayoutParams(size, size))
+        val rowLp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        if (oldLp != null) rowLp.setMargins(oldLp.leftMargin, oldLp.topMargin, oldLp.rightMargin, oldLp.bottomMargin)
+        parent.addView(row, index, rowLp)
+        // Samakan tampil/sembunyi ikon dengan targetnya.
+        fun sync() { icon.visibility = if (target.visibility == View.VISIBLE) View.VISIBLE else View.GONE }
+        sync()
+        target.viewTreeObserver.addOnGlobalLayoutListener { sync() }
+    }
+
     /** Pilihan satuan beli: Pcs, Pack, Dus. */
     private fun purchaseUnitOptions(): Array<String> =
         arrayOf("Pcs", "Pack", "Dus")
@@ -7186,7 +7233,7 @@ class MainActivity : AppCompatActivity() {
                 c.txtCardStockLabel.text = "Stok"
                 c.txtCardStock.text = StockOps.formatQuantityLines(p, p.stock)
                 c.txtCardStock.maxLines = 4
-                c.txtCardStock.textSize = 16f
+                c.txtCardStock.textSize = 14f
                 c.txtCardStockRest.isVisible = false
                 c.txtCardStock.setTextColor(if (StockOps.isLow(p)) alertRed else okGreen)
             }
@@ -7637,36 +7684,23 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        pdb.btnProductHelp.setOnClickListener {
-            val help = """
-                HARGA & MODAL
-                Isi harga dan modal sesuai satuan yang dijual. Modal boleh dikosongkan, tetapi keuntungan tidak dapat dihitung.
-
-                SATUAN PCS / PACK / DUS
-                Pilih hanya satuan yang benar-benar dijual. Jika hanya menjual Pack, matikan Pcs lalu masukkan jumlah Pack pada kolom jumlah stok awal Pack. Stok akan dibuat otomatis.
-                Urutan stok awal adalah Dus, Pack, lalu Pcs. Jika Pcs diaktifkan bersama Pack/Dus, masukkan jumlah Dus dan Pack yang tersedia; total Pcs dihitung otomatis dari isi per kemasan, lalu tambahkan sisa Pcs bila ada. Jika hanya Pack aktif, stok tetap dimasukkan sebagai jumlah Pack. Jika hanya Dus aktif, stok tetap dimasukkan sebagai jumlah Dus. Jika Pack dan Dus aktif tanpa Pcs, stok memakai Pack sebagai dasar dan Dus mengurangi sesuai jumlah Pack per Dus.
-
-                DISKON DUS
-                Diskon hanya berlaku saat pelanggan membeli dalam bentuk Dus. Harga satuan dasar dan Pack tetap normal. Isi 0 untuk menonaktifkan.
-
-                BANDING
-                Digunakan untuk harga paket berdasarkan kelipatan. Contoh: harga satuan Rp3.500, kelipatan 3, harga banding Rp10.000. Pembelian 3 unit menjadi Rp10.000; pembelian 4 unit menjadi Rp13.500.
-
-                BARCODE
-                Barcode bersifat opsional. Ketuk ikon scan pada kolom Barcode untuk memindai kode menggunakan kamera.
-
-                STOK
-                Jika stok manual aktif, masukkan jumlah stok yang tersedia saat ini. Stok berkurang otomatis setiap transaksi tersimpan. Pada mode stok Pack/Dus otomatis, jumlah stok diambil dari kolom jumlah Pack/Dus.
-
-                TANGGAL KEDALUWARSA
-                Opsional. Ketuk kolom tanggal untuk memilih tanggal. Kosongkan jika produk tidak memiliki tanggal kedaluwarsa.
-            """.trimIndent()
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Petunjuk pengisian produk")
-                .setMessage(help)
-                .setPositiveButton("Mengerti", null)
-                .show()
-        }
+        // Petunjuk per menu: ikon ⓘ di samping tulisan, ketuk untuk melihat penjelasannya.
+        attachInfoIcon(pdb.txtSellUnitHeading, "Satuan jual",
+            "Pilih hanya satuan yang benar-benar dijual: Dus, Pack, atau Pcs. Satuan yang tidak dicentang tidak akan muncul saat kasir memilih produk ini.")
+        attachInfoIcon(pdb.checkSellDus, "Jual per Dus",
+            "Centang bila produk dijual per dus. Isi Total Dus (stok awal), Pack per Dus, lalu modal dan harga jual per dus. Jumlah Pack dan Pcs dihitung otomatis dari isi kemasan.")
+        attachInfoIcon(pdb.checkSellPack, "Jual per Pack",
+            "Centang bila produk dijual per pack. Isi Total Pack (stok awal), Pcs per Pack, lalu modal dan harga jual per pack. Jika hanya Pack yang aktif, stok dimasukkan sebagai jumlah Pack.")
+        attachInfoIcon(pdb.checkSellBase, "Jual per Pcs",
+            "Centang bila produk juga dijual satuan (per pcs). Isi modal dan harga jual per pcs. Jika Pcs aktif bersama Pack/Dus, total pcs dihitung otomatis dari isi kemasan, lalu tambahkan sisa pcs bila ada. Matikan Pcs bila hanya menjual Pack atau Dus.")
+        attachInfoIcon(pdb.checkTrackStock, "Hitung stok",
+            "Bila aktif, isi jumlah stok yang tersedia saat ini. Stok berkurang otomatis setiap transaksi tersimpan dan bertambah dari pembelian stok. Pada mode Pack/Dus, stok diambil dari kolom jumlah Pack/Dus.")
+        attachInfoIcon(pdb.checkBanding, "Banding (harga paket)",
+            "Dipakai untuk harga paket per kelipatan. Contoh: harga satuan Rp3.500, kelipatan 3, harga banding Rp10.000. Beli 3 menjadi Rp10.000, beli 4 menjadi Rp13.500.")
+        attachInfoIcon(pdb.layoutProductBarcode, "Barcode",
+            "Opsional. Ketuk ikon scan pada kolom barcode untuk memindai kode memakai kamera.")
+        attachInfoIcon(pdb.layoutProductExpiry, "Tanggal kedaluwarsa",
+            "Opsional. Ketuk kolom untuk memilih tanggal. Kosongkan bila produk tidak memiliki tanggal kedaluwarsa.")
 
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle(if (existing != null) "Ubah produk" else if (duplicateFrom != null) "Duplikat produk" else "Tambah produk")

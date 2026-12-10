@@ -41,7 +41,7 @@
                 android:hyphenationFrequency="none"
                 android:maxLines="2"
                 android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/txtCardStock"

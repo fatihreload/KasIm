@@ -8,7 +8,6 @@
                 <com.google.android.material.button.MaterialButton android:id="@+id/btnProductPhotoClear" style="@style/Widget.Kasir.Button.Tonal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Hapus gambar" />
             </LinearLayout>
         </LinearLayout>
-        <com.google.android.material.button.MaterialButton android:id="@+id/btnProductHelp" style="@style/Widget.Kasir.Button.Tonal" android:layout_width="wrap_content" android:layout_height="40dp" android:layout_gravity="end" android:layout_marginBottom="6dp" android:minWidth="0dp" android:text="ⓘ Petunjuk" android:textSize="12sp" />
         <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Nama produk">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductName" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="textCapSentences" />
         </com.google.android.material.textfield.TextInputLayout>
