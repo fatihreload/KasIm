@@ -52,7 +52,7 @@
                 android:paddingStart="0dp"
                 android:paddingEnd="0dp"
                 app:icon="@android:drawable/ic_btn_speak_now"
-                app:iconTint="#2456D9"
+                app:iconTint="@color/on_brand_container"
                 app:iconSize="28dp"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp" />
