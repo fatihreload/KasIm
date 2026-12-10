@@ -2,6 +2,7 @@ package com.printerstruk.app
 
 import android.content.Context
 import com.printerstruk.app.printer.Paper
+import com.printerstruk.app.store.StoreType
 
 /** Menyimpan pengaturan agar tidak perlu diisi ulang setiap membuka aplikasi. */
 class Prefs(context: Context) {
@@ -34,6 +35,11 @@ class Prefs(context: Context) {
     var productNameStockOnly: Boolean
         get() = sp.getBoolean("product_name_stock_only", false)
         set(value) = sp.edit().putBoolean("product_name_stock_only", value).apply()
+
+    /** Cek stok: tampilkan rincian Dus / Pack / Pcs. Disimpan terpisah untuk toko grosir dan eceran. */
+    var stockCheckBreakdown: Boolean
+        get() = sp.getBoolean("stock_check_breakdown_" + StoreType.current, true)
+        set(value) = sp.edit().putBoolean("stock_check_breakdown_" + StoreType.current, value).apply()
 
     /** Pengingat mengisi modal kas harian: dimatikan pemilik / dilewati untuk tanggal tertentu (yyyy-MM-dd). */
     var cashPromptOff: Boolean

@@ -2438,7 +2438,46 @@ class MainActivity : AppCompatActivity() {
     private var stockCheckUnlocked = false
 
     // Isian cek stok hari ini disimpan sementara agar tidak hilang saat berpindah halaman.
-    private fun stockCheckPrefs() = getSharedPreferences("stock_check", MODE_PRIVATE)
+    private fun stockCheckPrefs() =
+        getSharedPreferences(if (StoreType.isGrosir) "stock_check" else "eceran_stock_check", MODE_PRIVATE)
+
+    /**
+     * Kolom hitung stok per produk, dari satuan terbesar ke terkecil: (nama satuan, isi dalam satuan stok).
+     * Hanya toko grosir yang punya rincian Dus/Pack/Pcs; toko eceran hanya satu satuan, jadi daftarnya kosong.
+     */
+    private fun stockColumns(p: Product): List<Pair<String, Int>> {
+        if (!StoreType.isGrosir) return emptyList()
+        val out = mutableListOf<Pair<String, Int>>()
+        if (p.sellsBase) {
+            if (p.hasDus && p.dusQty > 0) out += SellUnit.DUS to p.dusQty
+            if (p.hasPack && p.packQty > 0) out += SellUnit.PACK to p.packQty
+            out += p.baseUnitLabel to 1
+        } else if (p.hasPack) {
+            if (p.hasDus && p.dusPackQty > 0) out += SellUnit.DUS to p.dusPackQty
+            out += SellUnit.PACK to 1
+        } else if (p.hasDus) {
+            out += SellUnit.DUS to 1
+        }
+        return out.sortedByDescending { it.second }
+    }
+
+    /** Pecah jumlah stok menjadi jumlah per kolom (Dus, Pack, Pcs) sesuai [cols]. */
+    private fun splitStock(qty: Int, cols: List<Pair<String, Int>>): List<Int> {
+        var rest = qty.coerceAtLeast(0)
+        return cols.map { (_, mult) ->
+            val m = mult.coerceAtLeast(1)
+            val n = rest / m
+            rest %= m
+            n
+        }
+    }
+
+    /** Contoh: "3 Dus 2 Pack 5 Pcs" (satuan yang kosong dilewati). */
+    private fun formatStockBreakdown(qty: Int, cols: List<Pair<String, Int>>): String {
+        val parts = splitStock(qty, cols)
+        val text = cols.indices.filter { parts[it] > 0 }.joinToString(" ") { "${parts[it]} ${cols[it].first}" }
+        return text.ifEmpty { "0 ${cols.last().first}" }
+    }
     private fun stockCheckToday(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
 
     private fun loadStockCheckDraft(entered: MutableMap<Long, String>) {
@@ -2581,23 +2620,28 @@ class MainActivity : AppCompatActivity() {
         }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
+        var breakdownOn = prefs.stockCheckBreakdown
+        fun showBreakdown(p: Product) = breakdownOn && stockColumns(p).size >= 2
+        fun fmtQty(p: Product, qty: Int): String =
+            if (showBreakdown(p)) formatStockBreakdown(qty, stockColumns(p)) else qty.toString()
+
         fun styleStatus(status: TextView, sub: TextView, p: Product) {
             val v = physical(p)
             if (v == null) {
-                status.text = ""; sub.text = "Stok aplikasi: ${p.stock}"; sub.setTextColor(hintColor)
+                status.text = ""; sub.text = "Stok aplikasi: ${fmtQty(p, p.stock)}"; sub.setTextColor(hintColor)
                 return
             }
             when {
-                v == p.stock -> { status.text = "✓"; status.setTextColor(okColor); sub.text = "Stok aplikasi: ${p.stock} • sesuai"; sub.setTextColor(okColor) }
+                v == p.stock -> { status.text = "✓"; status.setTextColor(okColor); sub.text = "Stok aplikasi: ${fmtQty(p, p.stock)} • sesuai"; sub.setTextColor(okColor) }
                 v < p.stock -> {
                     val missing = p.stock - v
                     status.text = "✗"; status.setTextColor(badColor)
-                    sub.text = "Stok aplikasi: ${p.stock} • HILANG $missing = ${rp(missing.toLong() * p.pricePerBase)}"
+                    sub.text = "Stok aplikasi: ${fmtQty(p, p.stock)} • HILANG ${fmtQty(p, missing)} = ${rp(missing.toLong() * p.pricePerBase)}"
                     sub.setTextColor(badColor)
                 }
                 else -> {
                     status.text = "✗"; status.setTextColor(badColor)
-                    sub.text = "Stok aplikasi: ${p.stock} • lebih ${v - p.stock} dari stok aplikasi"
+                    sub.text = "Stok aplikasi: ${fmtQty(p, p.stock)} • lebih ${fmtQty(p, v - p.stock)} dari stok aplikasi"
                     sub.setTextColor(badColor)
                 }
             }
@@ -2611,9 +2655,14 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             shown.forEach { p ->
+                val cols = stockColumns(p)
+                val split = showBreakdown(p)
                 val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    orientation = LinearLayout.VERTICAL
                     setPadding(0, dp(8), 0, dp(8))
+                }
+                val top = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 }
                 val col = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -2626,21 +2675,64 @@ class MainActivity : AppCompatActivity() {
                     textSize = 26f; setTypeface(typeface, Typeface.BOLD); gravity = Gravity.CENTER
                     layoutParams = LinearLayout.LayoutParams(dp(36), ViewGroup.LayoutParams.WRAP_CONTENT)
                 }
-                val input = EditText(this).apply {
-                    hint = "Di toko"; setSingleLine(true); gravity = Gravity.CENTER
-                    inputType = InputType.TYPE_CLASS_NUMBER
-                    filters = arrayOf(android.text.InputFilter.LengthFilter(7))
-                    setText(entered[p.id].orEmpty())
-                    layoutParams = LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT)
-                    doAfterTextChanged {
-                        entered[p.id] = it?.toString().orEmpty()
-                        styleStatus(status, sub, p)
-                        refreshSummary()
-                        saveStockCheckDraft(entered)
+                top.addView(col)
+                if (!split) {
+                    // Satu kolom: jumlah total dalam satuan stok (toko eceran, atau rincian disembunyikan).
+                    val input = EditText(this).apply {
+                        hint = "Di toko"; setSingleLine(true); gravity = Gravity.CENTER
+                        inputType = InputType.TYPE_CLASS_NUMBER
+                        filters = arrayOf(android.text.InputFilter.LengthFilter(7))
+                        setText(entered[p.id].orEmpty())
+                        layoutParams = LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT)
+                        doAfterTextChanged {
+                            entered[p.id] = it?.toString().orEmpty()
+                            styleStatus(status, sub, p)
+                            refreshSummary()
+                            saveStockCheckDraft(entered)
+                        }
                     }
+                    top.addView(input)
+                }
+                top.addView(status)
+                row.addView(top)
+                if (split) {
+                    // Rincian: satu kolom isian per satuan (Dus / Pack / Pcs), total dihitung otomatis.
+                    val fieldsLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    val fields = mutableListOf<EditText>()
+                    val initial = entered[p.id]?.trim()?.toIntOrNull()?.let { splitStock(it, cols) }
+                    cols.forEachIndexed { i, (label, _) ->
+                        val f = EditText(this).apply {
+                            hint = label; setSingleLine(true); gravity = Gravity.CENTER
+                            inputType = InputType.TYPE_CLASS_NUMBER
+                            filters = arrayOf(android.text.InputFilter.LengthFilter(5))
+                            if (initial != null) {
+                                val n = initial[i]
+                                // Nol hanya ditulis di satuan terkecil bila seluruh isian bernilai 0.
+                                if (n > 0 || (i == cols.lastIndex && initial.all { it == 0 })) setText(n.toString())
+                            }
+                        }
+                        fields += f
+                        fieldsLine.addView(f, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (i > 0) marginStart = dp(8)
+                        })
+                    }
+                    fields.forEach { f ->
+                        f.doAfterTextChanged {
+                            val blank = fields.all { it.text.isNullOrBlank() }
+                            val total = fields.indices.sumOf { i ->
+                                (fields[i].text?.toString()?.toLongOrNull() ?: 0L) * cols[i].second
+                            }.coerceAtMost(9_999_999L)
+                            entered[p.id] = if (blank) "" else total.toString()
+                            styleStatus(status, sub, p)
+                            refreshSummary()
+                            saveStockCheckDraft(entered)
+                        }
+                    }
+                    row.addView(fieldsLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = dp(4); marginEnd = dp(36)
+                    })
                 }
                 styleStatus(status, sub, p)
-                row.addView(col); row.addView(input); row.addView(status)
                 list.addView(row)
                 list.addView(View(this).apply {
                     setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider))
@@ -2649,6 +2741,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
         search.doAfterTextChanged { rebuild() }
+
+        // Tombol tampil/sembunyikan rincian Dus / Pack / Pcs (hanya toko grosir yang punya produk berjenjang).
+        val breakdownButton = com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            isAllCaps = false
+            isVisible = tracked.any { stockColumns(it).size >= 2 }
+        }
+        fun refreshBreakdownButton() {
+            breakdownButton.text = if (breakdownOn) "Sembunyikan rincian Dus/Pack/Pcs" else "Tampilkan rincian Dus/Pack/Pcs"
+            ButtonIcons.setIcon(breakdownButton, if (breakdownOn) R.drawable.btn3d_minus else R.drawable.btn3d_box, 20, 6)
+        }
+        breakdownButton.setOnClickListener {
+            breakdownOn = !breakdownOn
+            prefs.stockCheckBreakdown = breakdownOn
+            refreshBreakdownButton()
+            rebuild()
+        }
+        refreshBreakdownButton()
 
         val saveLostButton = com.google.android.material.button.MaterialButton(this).apply {
             text = "Simpan barang hilang"
@@ -2717,6 +2828,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f; setTextColor(hintColor)
         })
         box.addView(summary)
+        box.addView(breakdownButton)
         box.addView(search)
         box.addView(list)
         box.addView(saveLostButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
