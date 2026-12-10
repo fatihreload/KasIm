@@ -1499,6 +1499,7 @@ class MainActivity : AppCompatActivity() {
         m.rowMoreSecurity.setOnClickListener { showSecuritySettings() }
         m.rowMoreGuide.setOnClickListener { startActivity(Intent(this, GuideActivity::class.java)) }
         updateSecurityStatus()
+        addMainMenuDirectory()
         addManagementMenuRows()
         setupMoreGroupCollapse()
         m.rowContactWhatsApp.setOnClickListener {
@@ -1773,6 +1774,77 @@ class MainActivity : AppCompatActivity() {
                 if (themeSwitchSnapshot === mine) { themeSwitchSnapshot = null; themeCarry = null }
             }, 800L)
         }
+    }
+
+    /**
+     * Direktori permanen untuk semua menu utama kasir.
+     * Daftar ini tidak mengikuti centang Menu Beranda: menu yang disembunyikan
+     * dari Beranda tetap bisa dibuka dari Lainnya > Semua Menu Utama.
+     * Klik diteruskan ke tile asli agar alur, PIN, dan fungsi lama tetap dipakai.
+     */
+    private fun addMainMenuDirectory() {
+        val root = binding.sectionMore.root as LinearLayout
+        if (root.findViewWithTag<View>("kasim_all_main_menus") != null) return
+
+        val heading = TextView(this).apply {
+            tag = "kasim_all_main_menus_heading"
+            text = "🧭  Semua Menu Utama"
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(4), dp(18), dp(4), dp(8))
+        }
+
+        val card = MaterialCardView(this).apply {
+            tag = "kasim_all_main_menus"
+            radius = dp(18).toFloat()
+            cardElevation = 0f
+            setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        card.addView(column)
+
+        val options = homeMenuOptions()
+        options.forEach { option ->
+            val description = when (option.id) {
+                "products" -> "Kelola daftar produk, harga, dan stok"
+                "receipt" -> "Buat transaksi penjualan"
+                "customers" -> "Kelola data pelanggan"
+                "debts" -> "Catatan hutang dan piutang"
+                "purchase_scan" -> "Pindai struk pembelian"
+                "archive" -> "Arsip dan pengelolaan riwayat"
+                "backup" -> "Buat atau pulihkan cadangan data"
+                "report" -> "Lihat laporan dan rekap"
+                "history" -> "Lihat riwayat penjualan"
+                "text" -> "Cetak teks melalui printer"
+                "store_type" -> "Atur jenis toko"
+                "code" -> "Buat atau pindai QR Code dan Barcode"
+                "stock_check" -> "Periksa dan cocokkan stok"
+                "lost_items" -> "Catat barang hilang"
+                "returns" -> "Kelola retur barang"
+                "telegram" -> "Buka fitur Telegram"
+                else -> "Buka ${option.title}"
+            }
+            managementRow(column, option.title, description, "📌") {
+                // Tile asli tetap menjadi satu-satunya sumber aksi dan pemeriksaan akses.
+                option.view.performClick()
+            }
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "Semua menu tetap tersedia di sini, termasuk menu yang tidak ditampilkan di Beranda."
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+        }
+
+        // Sisipkan setelah kartu Panduan, sebelum kelompok Dokumen & Cetak.
+        val insertAt = minOf(1, root.childCount)
+        root.addView(heading, insertAt)
+        root.addView(subtitle, insertAt + 1)
+        root.addView(card, insertAt + 2)
     }
 
     private fun addManagementMenuRows() {
