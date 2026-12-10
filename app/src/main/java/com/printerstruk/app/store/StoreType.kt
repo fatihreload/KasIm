@@ -14,8 +14,8 @@ object StoreType {
 
     val isGrosir: Boolean get() = current == GROSIR
 
-    /** Nama satuan dasar: "Renceng" untuk grosir, "Satuan" untuk eceran. */
-    val baseLabel: String get() = if (isGrosir) "Renceng" else "Satuan"
+    /** Nama satuan dasar: "Pcs" untuk grosir, "Satuan" untuk eceran. */
+    val baseLabel: String get() = if (isGrosir) "Pcs" else "Satuan"
     val baseWord: String get() = baseLabel.lowercase()
 
     /**
@@ -29,5 +29,6 @@ object StoreType {
 
     /** Mengganti kata renceng/Renceng pada teks tampilan sesuai jenis toko saat ini. */
     fun localize(text: String): String =
-        if (isGrosir) text else text.replace("Renceng", "Satuan").replace("renceng", "satuan")
+        if (isGrosir) text.replace("Renceng", "Pcs").replace("renceng", "pcs").replace("RENCENG", "PCS")
+        else text.replace("Renceng", "Satuan").replace("renceng", "satuan")
 }

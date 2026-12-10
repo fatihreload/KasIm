@@ -397,7 +397,7 @@ class GuideActivity : AppCompatActivity() {
             b("Untuk logo yang ikut tercetak di struk, siapkan juga lewat Cetak Gambar, lalu centang 'Cetak logo di atas struk' di halaman Transaksi.")
             h("Jenis toko: Eceran atau Grosir")
             b("Eceran: produk dijual per satuan saja.")
-            b("Grosir: produk dijual per renceng, pack, dan dus, dengan harga masing-masing.")
+            b("Grosir: produk dijual per pcs, pack, dan dus, dengan harga masing-masing.")
             step("Di Beranda ketuk ubin jenis toko (tertulis Toko Grosir / Toko Eceran).")
             step("Pilih jenis yang sesuai lalu Simpan.")
             warn("Daftar produk Eceran dan Grosir dipisah. Memilih jenis toko di awal sangat dianjurkan. Jika keranjang transaksi masih berisi barang, jenis toko belum bisa diganti.")

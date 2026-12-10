@@ -38,7 +38,7 @@ data class Product(
     /** Nama satuan dasar per produk, mis. Pcs atau Renceng. Kosong = bawaan jenis toko. */
     val baseUnitName: String = ""
 ) {
-    val baseUnitLabel: String get() = baseUnitName.trim().ifBlank { StoreType.baseLabel }
+    val baseUnitLabel: String get() = baseUnitName.trim().let { if (it.equals("renceng", ignoreCase = true)) "Pcs" else it }.ifBlank { StoreType.baseLabel }
     val baseUnitWord: String get() = baseUnitLabel.lowercase()
 
     /** True bila satuan dasar tetap menjadi pilihan jual. */

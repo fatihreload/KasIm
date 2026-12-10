@@ -930,7 +930,7 @@ class MainActivity : AppCompatActivity() {
         // Dua pilihan dengan ikon 3D: Eceran (toko) dan Grosir (kardus besar).
         val options = listOf(
             arrayOf(StoreType.ECERAN, "Eceran", "Produk dijual per satuan"),
-            arrayOf(StoreType.GROSIR, "Grosir", "Produk dijual per renceng, pack, dan dus")
+            arrayOf(StoreType.GROSIR, "Grosir", "Produk dijual per pcs, pack, dan dus")
         )
         val icons = mapOf(StoreType.ECERAN to R.drawable.more3d_store, StoreType.GROSIR to R.drawable.home3d_product)
         val column = LinearLayout(this).apply {
@@ -1909,9 +1909,9 @@ class MainActivity : AppCompatActivity() {
         val sellingPrice: EditText
     )
 
-    /** Pilihan satuan beli: grosir memakai Renceng, eceran memakai Pcs. */
+    /** Pilihan satuan beli: Pcs, Pack, Dus. */
     private fun purchaseUnitOptions(): Array<String> =
-        if (StoreType.isGrosir) arrayOf("Renceng", "Pack", "Dus") else arrayOf("Pcs", "Pack", "Dus")
+        arrayOf("Pcs", "Pack", "Dus")
 
     /** Adapter saran nama produk: cocok bila nama memuat ketikan (seperti pencarian), bukan hanya awalan. */
     private inner class ProductNameSuggestAdapter(names: List<String>) :
@@ -5284,7 +5284,7 @@ class MainActivity : AppCompatActivity() {
                         detailPart.removePrefix("RINCIAN:").split(" ; ").filter { it.isNotBlank() }.forEach { item ->
                             card.addView(TextView(this).apply {
                                 // Catatan lama menulis "satuan"; tampilkan sesuai jenis toko (Renceng untuk grosir).
-                                text = "– " + item.replace(Regex("= (\\d+) satuan"), "= $1 ${StoreType.baseWord}")
+                                text = "– " + StoreType.localize(item.replace(Regex("= (\\d+) satuan"), "= $1 ${StoreType.baseWord}"))
                                 textSize = 12f
                                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
                                 setPadding(0, dp(3), 0, 0)
@@ -6623,7 +6623,7 @@ class MainActivity : AppCompatActivity() {
     private fun unitTextRes(label: String): Int = when (label) {
         SellUnit.PACK -> R.drawable.unit3d_pack
         SellUnit.DUS -> R.drawable.unit3d_dus
-        else -> if (StoreType.isGrosir) R.drawable.unit3d_renceng else R.drawable.unit3d_satuan
+        else -> if (StoreType.isGrosir) R.drawable.unit3d_pcs else R.drawable.unit3d_satuan
     }
 
     /** Produk dengan pack/dus: tanya dulu dijual dalam renceng apa. Produk biasa langsung renceng. */
@@ -6782,7 +6782,7 @@ class MainActivity : AppCompatActivity() {
             pkb.txtPickerEmpty.isVisible = shown.isEmpty()
             val count = CartOps.totalQty(items)
             pkb.txtPickerInfo.text = if (count == 0) {
-                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah" + if (StoreType.isGrosir) "  •  Produk grosir: pilih Renceng/Pack/Dus" else ""
+                "Ketuk = tambah 1  •  Tekan lama = ketik jumlah" + if (StoreType.isGrosir) "  •  Produk grosir: pilih Pcs/Pack/Dus" else ""
             } else {
                 "Keranjang: $count barang  •  Total Rp ${ReceiptFormatter.rupiah(items.sumOf { it.subtotal })}"
             }
@@ -7533,8 +7533,8 @@ class MainActivity : AppCompatActivity() {
                 else -> totalPacks
             }
             pdb.txtDusPackCalculation.text = if (hasDus && hasPack) "$dusCount Dus × $packsPerDus Pack = $totalPacks Pack" else "Isi 1 Dus = $packsPerDus Pack"
-            pdb.txtPackBaseCalculation.text = if (hasPack && pdb.checkSellBase.isChecked) "$totalPacks Pack × $rencengPerPack Renceng = ${totalPacks * rencengPerPack} Renceng" else "Total stok Pack: $totalPacks Pack"
-            pdb.txtTotalBaseStock.text = "Total Renceng: $totalBase Renceng (otomatis)"
+            pdb.txtPackBaseCalculation.text = if (hasPack && pdb.checkSellBase.isChecked) "$totalPacks Pack × $rencengPerPack Pcs = ${totalPacks * rencengPerPack} Pcs" else "Total stok Pack: $totalPacks Pack"
+            pdb.txtTotalBaseStock.text = "Total Pcs: $totalBase Pcs (otomatis)"
             pdb.txtTotalBaseStock.isVisible = pdb.checkSellBase.isChecked
         }
         pdb.inputInitialDusStock.doAfterTextChanged { updateAutomaticStockPreview() }
@@ -7641,9 +7641,9 @@ class MainActivity : AppCompatActivity() {
                 HARGA & MODAL
                 Isi harga dan modal sesuai satuan yang dijual. Modal boleh dikosongkan, tetapi keuntungan tidak dapat dihitung.
 
-                SATUAN RENCENG / PACK / DUS
-                Pilih hanya satuan yang benar-benar dijual. Jika hanya menjual Pack, matikan Renceng lalu masukkan jumlah Pack pada kolom jumlah stok awal Pack. Stok akan dibuat otomatis.
-                Urutan stok awal adalah Dus, Pack, lalu Renceng. Jika Renceng diaktifkan bersama Pack/Dus, masukkan jumlah Dus dan Pack yang tersedia; total Renceng dihitung otomatis dari isi per kemasan, lalu tambahkan sisa Renceng bila ada. Jika hanya Pack aktif, stok tetap dimasukkan sebagai jumlah Pack. Jika hanya Dus aktif, stok tetap dimasukkan sebagai jumlah Dus. Jika Pack dan Dus aktif tanpa Renceng, stok memakai Pack sebagai dasar dan Dus mengurangi sesuai jumlah Pack per Dus.
+                SATUAN PCS / PACK / DUS
+                Pilih hanya satuan yang benar-benar dijual. Jika hanya menjual Pack, matikan Pcs lalu masukkan jumlah Pack pada kolom jumlah stok awal Pack. Stok akan dibuat otomatis.
+                Urutan stok awal adalah Dus, Pack, lalu Pcs. Jika Pcs diaktifkan bersama Pack/Dus, masukkan jumlah Dus dan Pack yang tersedia; total Pcs dihitung otomatis dari isi per kemasan, lalu tambahkan sisa Pcs bila ada. Jika hanya Pack aktif, stok tetap dimasukkan sebagai jumlah Pack. Jika hanya Dus aktif, stok tetap dimasukkan sebagai jumlah Dus. Jika Pack dan Dus aktif tanpa Pcs, stok memakai Pack sebagai dasar dan Dus mengurangi sesuai jumlah Pack per Dus.
 
                 DISKON DUS
                 Diskon hanya berlaku saat pelanggan membeli dalam bentuk Dus. Harga satuan dasar dan Pack tetap normal. Isi 0 untuk menonaktifkan.

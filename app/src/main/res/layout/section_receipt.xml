@@ -185,7 +185,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="2"
-                    android:hint="Harga renceng (Rp)">
+                    android:hint="Harga pcs (Rp)">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/inputItemPrice"

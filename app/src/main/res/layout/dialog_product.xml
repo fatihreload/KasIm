@@ -16,7 +16,7 @@
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductBarcode" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" />
         </com.google.android.material.textfield.TextInputLayout>
         <TextView android:id="@+id/txtProductProfit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:text="" android:textAppearance="?attr/textAppearanceBodySmall" android:visibility="gone" />
-        <TextView android:id="@+id/txtSellUnitHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jual per Dus / Pack / Renceng" android:textAppearance="?attr/textAppearanceTitleSmall" android:textStyle="bold" />
+        <TextView android:id="@+id/txtSellUnitHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jual per Dus / Pack / Pcs" android:textAppearance="?attr/textAppearanceTitleSmall" android:textStyle="bold" />
         <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkSellDus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Jual per Dus" />
         <LinearLayout android:clipChildren="false" android:clipToPadding="false" android:id="@+id/blockDus" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="8dp" android:visibility="gone">
             <LinearLayout android:clipChildren="false" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
@@ -43,11 +43,11 @@
                 <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:id="@+id/layoutInitialPackStock" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginEnd="6dp" android:hint="Total Pack">
                     <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputInitialPackStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="number" android:maxLength="6" android:focusable="false" android:clickable="false" />
                 </com.google.android.material.textfield.TextInputLayout>
-                <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="Renceng per Pack">
+                <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="Pcs per Pack">
                     <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputPackQty" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" android:maxLength="5" />
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
-            <TextView android:id="@+id/txtPackBaseCalculation" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="2dp" android:paddingBottom="8dp" android:text="Total Pack × isi Renceng per Pack = total Renceng" android:textAppearance="?attr/textAppearanceBodySmall" />
+            <TextView android:id="@+id/txtPackBaseCalculation" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="2dp" android:paddingBottom="8dp" android:text="Total Pack × isi Pcs per Pack = total Pcs" android:textAppearance="?attr/textAppearanceBodySmall" />
             <LinearLayout android:clipChildren="false" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                 <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="0dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:layout_height="wrap_content" android:hint="Modal">
                     <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputPackCost" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" />
@@ -57,8 +57,8 @@
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
         </LinearLayout>
-        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkSellBase" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Jual per Renceng" />
-        <TextView android:id="@+id/txtTotalBaseStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="4dp" android:paddingBottom="8dp" android:text="Total Renceng: 0 Renceng (otomatis)" android:textStyle="bold" android:textAppearance="?attr/textAppearanceBodyMedium" />
+        <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkSellBase" android:layout_width="match_parent" android:layout_height="wrap_content" android:checked="true" android:text="Jual per Pcs" />
+        <TextView android:id="@+id/txtTotalBaseStock" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="4dp" android:paddingBottom="8dp" android:text="Total Pcs: 0 Pcs (otomatis)" android:textStyle="bold" android:textAppearance="?attr/textAppearanceBodyMedium" />
         <com.google.android.material.textfield.TextInputLayout android:id="@+id/layoutBaseUnitName" style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Nama satuan dasar">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputBaseUnitName" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="textCapWords" android:maxLength="16" />
         </com.google.android.material.textfield.TextInputLayout>
@@ -76,7 +76,7 @@
         </com.google.android.material.textfield.TextInputLayout>
         <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/checkBanding" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Aktifkan banding (harga paket per kelipatan)" />
         <LinearLayout android:clipChildren="false" android:clipToPadding="false" android:id="@+id/blockBanding" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Kelipatan (jumlah Renceng)">
+            <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Kelipatan (jumlah Pcs)">
                 <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputBandingQty" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="number" android:maxLength="5" />
             </com.google.android.material.textfield.TextInputLayout>
             <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Harga banding (Rp)">

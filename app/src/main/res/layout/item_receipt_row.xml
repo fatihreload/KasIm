@@ -21,7 +21,7 @@
         android:layout_marginEnd="10dp"
         android:importantForAccessibility="no"
         android:scaleType="fitStart"
-        android:src="@drawable/unit3d_renceng" />
+        android:src="@drawable/unit3d_pcs" />
 
     <LinearLayout
         android:layout_width="0dp"
