@@ -545,6 +545,40 @@
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
+        <!-- Slot tambahan 13–16, dapat dipilih pemilik melalui Pengaturan Menu Beranda. -->
+        <LinearLayout
+            android:id="@+id/homeExtraMenuRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-3dp"
+            android:layout_marginEnd="-3dp"
+            android:orientation="horizontal">
+            <com.google.android.material.card.MaterialCardView android:id="@+id/tileStockCheck" style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_product" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Cek Stok" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView android:id="@+id/tileLostItems" style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_archive_new" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Barang Hilang" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView android:id="@+id/tileReturns" style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/home3d_history" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Retur Barang" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView android:id="@+id/tileTelegram" style="@style/HomeTileCompact">
+                <LinearLayout style="@style/HomeTileBody">
+                    <ImageView style="@style/HomeTileCompactIcon" android:src="@drawable/ic_nav_telegram" />
+                    <TextView style="@style/HomeTileCompactLabel" android:text="Telegram" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
         <!-- Transaksi terakhir -->
         <com.google.android.material.card.MaterialCardView
             style="@style/KasirCard"

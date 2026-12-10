@@ -26,6 +26,11 @@ class Prefs(context: Context) {
         get() = sp.getString("theme_mode", "system") ?: "system"
         set(value) = sp.edit().putString("theme_mode", value).apply()
 
+    /** ID menu yang ditampilkan pada Beranda. Default mempertahankan 12 menu lama. */
+    var homeMenuIds: Set<String>
+        get() = (sp.getStringSet("home_menu_ids", null) ?: DEFAULT_HOME_MENU_IDS).toSet()
+        set(value) = sp.edit().putStringSet("home_menu_ids", value.toSet()).apply()
+
     /** Halaman Produk: true = daftar semua produk ditampilkan, false = disembunyikan (tampil hanya saat dicari). */
     var showProductList: Boolean
         get() = sp.getBoolean("show_product_list", false)
@@ -121,6 +126,10 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        val DEFAULT_HOME_MENU_IDS = setOf(
+            "receipt", "products", "customers", "debts", "purchase_scan", "archive",
+            "backup", "report", "history", "text", "store_type", "code"
+        )
         const val DEFAULT_FOOTER = "Terima kasih atas kunjungan Anda"
     }
 }

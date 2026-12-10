@@ -1468,6 +1468,12 @@ class MainActivity : AppCompatActivity() {
         h.tileStoreType.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah jenis toko.", "store_profile") { showStoreTypeDialog() } }
         updateStoreTypeTile()
         h.tileCode.setOnClickListener { openPage(Page.CODE) }
+        h.tileStockCheck.setOnClickListener { openPage(Page.STOCKCHECK) }
+        h.tileLostItems.setOnClickListener { openPage(Page.LOSTITEMS) }
+        h.tileReturns.setOnClickListener { openPage(Page.RETURNS) }
+        h.tileTelegram.setOnClickListener { openPage(Page.TELEGRAM) }
+        binding.sectionMore.rowMoreHomeMenus.setOnClickListener { showHomeMenuPicker() }
+        renderHomeMenus()
         h.tileReport.setOnClickListener { openPage(Page.REPORT) }
         h.tileDebts.setOnClickListener { openPage(Page.DEBTS) }
         h.tilePurchaseScan.setOnClickListener { choosePurchaseReceiptSource() }
@@ -1546,6 +1552,75 @@ class MainActivity : AppCompatActivity() {
         clearShadows(binding.root)
     }
 
+    private data class HomeMenuOption(val id: String, val title: String, val view: View)
+
+    private fun homeMenuOptions(): List<HomeMenuOption> {
+        val h = binding.sectionHome
+        return listOf(
+            HomeMenuOption("receipt", "Transaksi", h.tileReceipt),
+            HomeMenuOption("products", "Produk", h.tileProducts),
+            HomeMenuOption("customers", "Pelanggan", h.tileCustomers),
+            HomeMenuOption("debts", "Hutang", h.tileDebts),
+            HomeMenuOption("purchase_scan", "Scan Struk Pembelian", h.tilePurchaseScan),
+            HomeMenuOption("archive", "Arsip", h.tileArchive),
+            HomeMenuOption("backup", "Backup & Restore", h.tileBackup),
+            HomeMenuOption("report", "Laporan", h.tileReport),
+            HomeMenuOption("history", "Riwayat", h.tileHistory),
+            HomeMenuOption("text", "Cetak Teks", h.tileText),
+            HomeMenuOption("store_type", "Jenis Toko", h.tileStoreType),
+            HomeMenuOption("code", "QR / Barcode", h.tileCode),
+            HomeMenuOption("stock_check", "Cek Stok", h.tileStockCheck),
+            HomeMenuOption("lost_items", "Barang Hilang", h.tileLostItems),
+            HomeMenuOption("returns", "Retur Barang", h.tileReturns),
+            HomeMenuOption("telegram", "Telegram", h.tileTelegram)
+        )
+    }
+
+    private fun renderHomeMenus() {
+        val selected = prefs.homeMenuIds
+        homeMenuOptions().forEach { option ->
+            option.view.visibility = if (option.id in selected) View.VISIBLE else View.GONE
+        }
+        binding.sectionHome.homeExtraMenuRow.visibility =
+            if (selected.any { it in setOf("stock_check", "lost_items", "returns", "telegram") }) View.VISIBLE else View.GONE
+        binding.sectionMore.txtMoreHomeMenus.text = "${selected.size.coerceIn(4, 16)} dari 16 menu ditampilkan"
+    }
+
+    private fun showHomeMenuPicker() {
+        val options = homeMenuOptions()
+        val selected = prefs.homeMenuIds.toMutableSet()
+        val labels = options.map { it.title }.toTypedArray()
+        val checked = BooleanArray(options.size) { options[it].id in selected }
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Atur Menu Beranda")
+            .setMessage("Pilih minimal 4 dan maksimal 16 menu yang ingin ditampilkan di halaman utama.")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                if (isChecked) selected.add(options[which].id) else selected.remove(options[which].id)
+            }
+            .setNegativeButton("Batal", null)
+            .setNeutralButton("Pilih Semua", null)
+            .setPositiveButton("Simpan", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                selected.clear()
+                selected.addAll(options.map { it.id })
+                options.indices.forEach { index -> dialog.listView.setItemChecked(index, true) }
+            }
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (selected.size !in 4..16) {
+                    toast("Pilih minimal 4 dan maksimal 16 menu.")
+                    return@setOnClickListener
+                }
+                prefs.homeMenuIds = selected
+                renderHomeMenus()
+                dialog.dismiss()
+                toast("Menu Beranda berhasil disimpan.")
+            }
+        }
+        dialog.show()
+    }
+
     private fun applyNeonHomeTiles() {
         if (!isNightModeActive()) return
         val h = binding.sectionHome
@@ -1556,7 +1631,8 @@ class MainActivity : AppCompatActivity() {
         val tiles = listOf(
             h.tileReceipt, h.tileProducts, h.tileCustomers, h.tileDebts,
             h.tilePurchaseScan, h.tileArchive, h.tileBackup, h.tileReport,
-            h.tileHistory, h.tileText, h.tileStoreType, h.tileCode
+            h.tileHistory, h.tileText, h.tileStoreType, h.tileCode,
+            h.tileStockCheck, h.tileLostItems, h.tileReturns, h.tileTelegram
         )
         tiles.forEachIndexed { index, tile ->
             val color = palette[index % palette.size]
@@ -9099,7 +9175,7 @@ class MainActivity : AppCompatActivity() {
             .create().also { dialog ->
                 dialog.setOnShowListener {
                     ButtonIcons.decorateDialog(dialog)
-                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val firstPayment = parseNumber(paid.text?.toString()) ?: 0L
                         if (firstPayment < 0L || firstPayment > total) {
                             toast("Pembayaran awal tidak boleh melebihi total belanja ${money(total)}")
@@ -9460,7 +9536,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
             .create()
         dialog.show()
-        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (closeMin <= openMin) { toast("Jam tutup harus setelah jam buka"); return@setOnClickListener }
             if (days.isEmpty()) { toast("Pilih minimal satu hari buka"); return@setOnClickListener }
             StoreSchedule.save(this, ScheduleConfig(enabled, openMin, closeMin, lead, days))
@@ -9602,10 +9678,10 @@ class MainActivity : AppCompatActivity() {
             dialog.setOnShowListener {
                 ButtonIcons.decorateDialog(dialog)
                 if (!debt.isPaid) {
-                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, false) }
-                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, true) }
+                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, false) }
+                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, true) }
                 } else {
-                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         MaterialAlertDialogBuilder(this)
                             .setTitle("Hapus catatan hutang lunas?")
                             .setMessage("Catatan ${debt.customerName} sebesar ${money(debt.principal)} beserta riwayat pembayarannya akan dihapus. Tindakan ini tidak bisa dibatalkan dan memerlukan PIN pemilik.")
@@ -9768,7 +9844,7 @@ class MainActivity : AppCompatActivity() {
             .create().also { dialog ->
                 dialog.setOnShowListener {
                     ButtonIcons.decorateDialog(dialog)
-                    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val value = parseNumber(amount.text?.toString())
                         if (value == null || value <= 0L) { toast("Masukkan nominal pembayaran"); return@setOnClickListener }
                         if (value > debt.remaining) { toast("Pembayaran melebihi sisa hutang ${money(debt.remaining)}"); return@setOnClickListener }
