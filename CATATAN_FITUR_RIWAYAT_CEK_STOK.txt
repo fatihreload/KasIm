@@ -15,3 +15,7 @@ Perubahan:
 PERAPIHAN TATA LETAK TOMBOL (halaman Cek Stok)
 - Tombol dibuat dua per baris: [Simpan hasil | Riwayat] dan [Simpan hilang | Samakan stok].
 - Label dipersingkat dan diberi ikon 3D (btn3d_save, btn3d_report, btn3d_box, btn3d_refresh).
+
+RESET ISIAN SETELAH SIMPAN
+- Setelah Simpan hasil, draft isian Cek stok otomatis dikosongkan (tidak perlu hapus satu per satu).
+- Status cek buka/tutup toko tidak diubah karena sudah tercatat saat isian dihitung.
