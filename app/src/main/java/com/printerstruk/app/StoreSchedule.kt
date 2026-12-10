@@ -80,6 +80,26 @@ object StoreSchedule {
     fun isOpenDay(cfg: ScheduleConfig, now: Calendar = Calendar.getInstance()): Boolean =
         now.get(Calendar.DAY_OF_WEEK) in cfg.days
 
+    /**
+     * Fase checklist hanya aktif mulai waktu pengingat yang dikonfigurasi
+     * (jam buka/tutup dikurangi leadMin). Sebelum waktunya, tidak ada kartu
+     * pengingat di Beranda.
+     */
+    fun activePhase(c: Context, now: Calendar = Calendar.getInstance()): Phase? {
+        val cfg = load(c)
+        if (!cfg.enabled || !isOpenDay(cfg, now)) return null
+
+        val minuteNow = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        val openReminderAt = cfg.openMin - cfg.leadMin
+        val closeReminderAt = cfg.closeMin - cfg.leadMin
+
+        return when {
+            minuteNow < openReminderAt -> null
+            minuteNow < closeReminderAt -> Phase.OPEN
+            else -> Phase.CLOSE
+        }
+    }
+
     // ---------- Catatan hasil cek hari ini (otomatis dibuang esok hari) ----------
 
     private fun dayKey() = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())

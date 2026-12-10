@@ -4560,9 +4560,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private var homeChecklistLastRefresh = 0L
+
     private val homeCashTicker = object : Runnable {
         override fun run() {
-            if (binding.scrollHome.isVisible) refreshHomeCash()
+            if (binding.scrollHome.isVisible) {
+                refreshHomeCash()
+                val now = System.currentTimeMillis()
+                // Perbarui kartu sesuai jadwal meskipun Beranda dibiarkan terbuka.
+                if (now - homeChecklistLastRefresh >= 30_000L) {
+                    homeChecklistLastRefresh = now
+                    refreshHomeChecklist()
+                }
+            }
             binding.root.postDelayed(this, 2000L)
         }
     }
@@ -9632,11 +9642,13 @@ class MainActivity : AppCompatActivity() {
     private fun refreshHomeChecklist() {
         if (!::binding.isInitialized) return
         val h = binding.sectionHome
+        val phase = StoreSchedule.activePhase(this)
+        if (phase == null) { h.cardHomeChecklist.isVisible = false; return }
         val cfg = StoreSchedule.load(this)
-        if (!cfg.enabled || !StoreSchedule.isOpenDay(cfg)) { h.cardHomeChecklist.isVisible = false; return }
-        val phase = StoreSchedule.phaseNow(this)
         val items = runCatching { buildChecklist(phase) }.getOrNull() ?: run { h.cardHomeChecklist.isVisible = false; return }
         val bad = items.count { !it.ok }
+        // Setelah semua item checklist sesuai, kartu pengingat tidak ditampilkan lagi.
+        if (bad == 0) { h.cardHomeChecklist.isVisible = false; return }
         val open = phase == StoreSchedule.Phase.OPEN
         h.txtHomeChecklistTitle.text = if (open) "Cek sebelum toko buka (${StoreSchedule.fmt(cfg.openMin)})"
             else "Cek sebelum toko tutup (${StoreSchedule.fmt(cfg.closeMin)})"
@@ -9722,6 +9734,7 @@ class MainActivity : AppCompatActivity() {
             .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Tutup", null)
             .create()
+        dialog?.setOnDismissListener { refreshHomeChecklist() }
         dialog?.show()
     }
 
