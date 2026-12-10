@@ -1827,7 +1827,7 @@ class MainActivity : AppCompatActivity() {
                 "telegram" -> "Buka fitur Telegram"
                 else -> "Buka ${option.title}"
             }
-            managementRow(column, option.title, description, "📌") {
+            managementRow(column, option.title, description, "📌", menuIconForId(option.id)) {
                 // Tile asli tetap menjadi satu-satunya sumber aksi dan pemeriksaan akses.
                 option.view.performClick()
             }
@@ -1845,6 +1845,27 @@ class MainActivity : AppCompatActivity() {
         root.addView(heading, insertAt)
         root.addView(subtitle, insertAt + 1)
         root.addView(card, insertAt + 2)
+        heading.isClickable = true
+        heading.isFocusable = true
+        heading.setOnClickListener { Motion.toggleMenu(card) }
+    }
+
+    /** Ikon direktori Lainnya memakai aset 3D yang sama persis dengan ikon Beranda. */
+    private fun menuIconForId(id: String): Int = when (id) {
+        "receipt" -> R.drawable.home3d_transaction
+        "products", "stock_check" -> R.drawable.home3d_product
+        "customers" -> R.drawable.home3d_customer
+        "debts" -> R.drawable.home3d_debt
+        "purchase_scan" -> R.drawable.home3d_scan
+        "archive", "lost_items" -> R.drawable.home3d_archive_new
+        "backup" -> R.drawable.home3d_backup
+        "report" -> R.drawable.home3d_report
+        "history", "returns" -> R.drawable.home3d_history
+        "text" -> R.drawable.home3d_print
+        "store_type" -> R.drawable.more3d_store_mode
+        "code" -> R.drawable.tile_qr
+        "telegram" -> R.drawable.ic_nav_telegram
+        else -> R.drawable.more3d_document
     }
 
     private fun addManagementMenuRows() {
@@ -1931,13 +1952,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun managementRow(parent: LinearLayout, title: String, subtitle: String, emoji: String, action: () -> Unit) {
+    private fun managementRow(parent: LinearLayout, title: String, subtitle: String, emoji: String, iconOverride: Int? = null, action: () -> Unit) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(13), dp(4), dp(13)); isClickable = true; isFocusable = true
             setOnClickListener { action() }
         }
-        val iconRes = when {
+        val iconRes = iconOverride ?: when {
             title.contains("cek buka", ignoreCase = true) -> R.drawable.btn3d_check
             title.contains("jadwal", ignoreCase = true) -> R.drawable.more3d_store
             title.contains("cek stok", ignoreCase = true) -> R.drawable.btn3d_check
