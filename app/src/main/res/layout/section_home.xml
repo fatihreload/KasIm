@@ -88,10 +88,10 @@
                 android:contentDescription="Printer Bluetooth. Ketuk untuk membuka menu printer"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
+                app:cardBackgroundColor="@android:color/transparent"
                 app:cardCornerRadius="20dp"
-                app:cardElevation="@dimen/neon_card_elevation"
-                app:strokeColor="@color/neon_line"
-                app:strokeWidth="1dp">
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -160,7 +160,7 @@
             android:layout_marginTop="14dp"
             android:orientation="horizontal">
 
-            <!-- Kas kasir real-time (kiri), di samping tombol mode siang/malam -->
+            <!-- Kas kasir real-time (kiri): warna sama dengan kartu Penjualan Hari Ini -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardHomeCash"
                 style="@style/KasirCard"
@@ -168,25 +168,22 @@
                 android:layout_height="match_parent"
                 android:layout_marginTop="0dp"
                 android:layout_weight="1"
-                app:cardBackgroundColor="@android:color/transparent"
+                app:cardBackgroundColor="@color/brand"
                 app:cardCornerRadius="22dp"
-                app:cardElevation="@dimen/neon_card_elevation"
-                app:strokeColor="#66FFFFFF"
-                app:strokeWidth="1dp">
+                app:cardElevation="6dp">
 
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="@drawable/bg_home_cash">
+                    android:background="@drawable/bg_sales_card">
 
-                    <!-- Hiasan lingkaran lembut di pojok kanan atas -->
-                    <View
-                        android:layout_width="110dp"
-                        android:layout_height="110dp"
-                        android:layout_gravity="end|top"
-                        android:layout_marginTop="-40dp"
-                        android:layout_marginEnd="-30dp"
-                        android:background="@drawable/bg_home_cash_glow" />
+                    <ImageView
+                        android:layout_width="120dp"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="end"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/deco_wave" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -210,48 +207,23 @@
                             android:layout_weight="1"
                             android:orientation="vertical">
 
-                            <LinearLayout
+                            <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Kas Kasir"
-                                    android:textColor="#CCFFFFFF"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="8dp"
-                                    android:background="@drawable/bg_home_cash_live"
-                                    android:paddingStart="7dp"
-                                    android:paddingTop="1dp"
-                                    android:paddingEnd="7dp"
-                                    android:paddingBottom="1dp"
-                                    android:text="● LIVE"
-                                    android:textColor="#7CF5B0"
-                                    android:textSize="9sp"
-                                    android:textStyle="bold" />
-                            </LinearLayout>
+                                android:text="Kas Kasir"
+                                android:textColor="#FFFFFF"
+                                android:textSize="17sp"
+                                android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/txtHomeCash"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:autoSizeMaxTextSize="26sp"
-                                android:autoSizeMinTextSize="14sp"
+                                android:autoSizeMaxTextSize="30sp"
+                                android:autoSizeMinTextSize="16sp"
                                 android:autoSizeTextType="uniform"
                                 android:maxLines="1"
-                                android:shadowColor="#5500E676"
-                                android:shadowDx="0"
-                                android:shadowDy="0"
-                                android:shadowRadius="10"
                                 android:text="Rp 0"
                                 android:textColor="#FFFFFF"
                                 android:textStyle="bold" />
@@ -259,10 +231,10 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="1dp"
+                                android:layout_marginTop="2dp"
                                 android:text="Perkiraan uang di laci"
-                                android:textColor="#B3FFFFFF"
-                                android:textSize="11sp" />
+                                android:textColor="#E6FFFFFF"
+                                android:textSize="13sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
@@ -280,10 +252,10 @@
                 android:contentDescription="Ganti mode siang atau malam"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
+                app:cardBackgroundColor="@android:color/transparent"
                 app:cardCornerRadius="20dp"
-                app:cardElevation="@dimen/neon_card_elevation"
-                app:strokeColor="@color/neon_line"
-                app:strokeWidth="1dp">
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
