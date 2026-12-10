@@ -1908,7 +1908,34 @@ class MainActivity : AppCompatActivity() {
         val sellingPrice: EditText
     )
 
-    private val purchaseUnitOptions = arrayOf("Pcs", "Renceng", "Pack", "Dus")
+    /** Pilihan satuan beli: grosir memakai Renceng, eceran memakai Pcs. */
+    private fun purchaseUnitOptions(): Array<String> =
+        if (StoreType.isGrosir) arrayOf("Renceng", "Pack", "Dus") else arrayOf("Pcs", "Pack", "Dus")
+
+    /** Adapter saran nama produk: cocok bila nama memuat ketikan (seperti pencarian), bukan hanya awalan. */
+    private inner class ProductNameSuggestAdapter(names: List<String>) :
+        ArrayAdapter<String>(this@MainActivity, android.R.layout.simple_dropdown_item_1line, ArrayList(names)) {
+        private val all = ArrayList(names)
+        private val shown = ArrayList<String>()
+        override fun getCount() = shown.size
+        override fun getItem(position: Int): String = shown[position]
+        override fun getFilter(): android.widget.Filter = object : android.widget.Filter() {
+            override fun performFiltering(constraint: CharSequence?): FilterResults {
+                val q = normalizePurchaseName(constraint?.toString().orEmpty())
+                val list = if (q.isEmpty()) emptyList()
+                else all.filter { normalizePurchaseName(it).contains(q) }
+                    .sortedBy { if (normalizePurchaseName(it).startsWith(q)) 0 else 1 }
+                    .take(8)
+                return FilterResults().apply { values = list; count = list.size }
+            }
+            @Suppress("UNCHECKED_CAST")
+            override fun publishResults(constraint: CharSequence?, results: FilterResults) {
+                shown.clear()
+                shown.addAll(results.values as List<String>)
+                notifyDataSetChanged()
+            }
+        }
+    }
 
     /** Jumlah satuan dasar dalam 1 [unit] untuk produk ini; null bila isi pack/dus belum diketahui. */
     private fun purchaseUnitMultiplier(product: Product?, unit: String): Int? = when (unit) {
@@ -2017,7 +2044,7 @@ class MainActivity : AppCompatActivity() {
         val parsed = parsePurchaseLines(ocrText)
         val density = resources.displayMetrics.density
         fun d(v: Int) = (v * density).toInt()
-        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(18), d(4), d(18), d(4)) }
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(4), d(4), d(4), d(4)) }
         val supplier = EditText(this).apply {
             hint = "Nama supplier / sales"
             setSingleLine(true)
@@ -2077,22 +2104,47 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = d(8) }
             }
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(10), d(8), d(10), d(8)) }
-            val name = EditText(this).apply { hint = "Nama produk"; setSingleLine(true); setText(nameValue); textSize = 14f }
-            val qty = EditText(this).apply { hint = "Jumlah"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(qtyValue); textSize = 13f }
-            val unit = Spinner(this).apply {
-                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, purchaseUnitOptions)
-                setSelection(0)
+            val textColor = ContextCompat.getColor(this, R.color.text_primary)
+            val name = android.widget.AutoCompleteTextView(this).apply {
+                hint = "Ketik nama produk (muncul saran)"; setSingleLine(true); setText(nameValue); textSize = 14f
+                threshold = 1
+                setAdapter(ProductNameSuggestAdapter(productStore.all().map { it.name }))
+                dropDownVerticalOffset = d(2)
             }
-            val total = EditText(this).apply { hint = "Total beli (Rp)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(totalValue); textSize = 13f }
-            val sell = EditText(this).apply { hint = "Harga jual/unit jika produk baru"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(sellValue); textSize = 13f }
+            val qty = EditText(this).apply { hint = "Jumlah"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(qtyValue); textSize = 14f }
+            val options = purchaseUnitOptions()
+            // Satuan terpilih selalu terlihat jelas di kotak, dengan panah di sisi kanan.
+            val unitAdapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, options) {
+                private fun styled(v: View, pad: Int): View {
+                    (v as TextView).apply {
+                        setTextColor(textColor); textSize = 15f
+                        setPadding(d(pad), d(10), d(pad), d(10))
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    }
+                    return v
+                }
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup) = styled(super.getView(position, convertView, parent), 10)
+                override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup) = styled(super.getDropDownView(position, convertView, parent), 14)
+            }
+            unitAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            val unit = Spinner(this).apply {
+                adapter = unitAdapter
+                setSelection(0)
+                setBackgroundResource(R.drawable.bg_field)
+            }
+            val total = EditText(this).apply { hint = "Total beli (Rp)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(totalValue); textSize = 14f }
+            val sell = EditText(this).apply { hint = "Harga jual (produk baru)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(sellValue); textSize = 14f }
             formatRupiahInput(total); formatRupiahInput(sell)
-            col.addView(name, LinearLayout.LayoutParams(-1, d(44)))
-            val numbers = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            numbers.addView(qty, LinearLayout.LayoutParams(0, d(48), 0.6f).apply { marginEnd = d(5) })
-            numbers.addView(unit, LinearLayout.LayoutParams(0, d(48), 1.0f).apply { marginEnd = d(5) })
-            numbers.addView(total, LinearLayout.LayoutParams(0, d(48), 1.25f).apply { marginEnd = d(5) })
-            numbers.addView(sell, LinearLayout.LayoutParams(0, d(48), 1.2f))
-            col.addView(numbers)
+            col.addView(name, LinearLayout.LayoutParams(-1, d(48)))
+            // Baris 2: jumlah + satuan. Baris 3: total beli + harga jual. Dua kolom saja supaya teks tidak terpotong.
+            val qtyRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            qtyRow.addView(qty, LinearLayout.LayoutParams(0, d(48), 1f).apply { marginEnd = d(8) })
+            qtyRow.addView(unit, LinearLayout.LayoutParams(0, d(44), 1.2f))
+            col.addView(qtyRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(4) })
+            val priceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            priceRow.addView(total, LinearLayout.LayoutParams(0, d(48), 1f).apply { marginEnd = d(8) })
+            priceRow.addView(sell, LinearLayout.LayoutParams(0, d(48), 1f))
+            col.addView(priceRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(2) })
             card.addView(col)
             rows.addView(card)
             drafts += PurchaseDraftLine(name, qty, unit, total, sell)
@@ -2107,7 +2159,7 @@ class MainActivity : AppCompatActivity() {
         // Tombol aksi ditempatkan di footer tetap di luar area scroll agar selalu terlihat.
         val dialogContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(d(16), d(4), d(16), d(8))
+            setPadding(d(6), d(4), d(6), d(8))
         }
         dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val actionBar = LinearLayout(this).apply {
@@ -2154,21 +2206,21 @@ class MainActivity : AppCompatActivity() {
                     purchaseCalendar.timeInMillis
                 }.getOrNull()
                 if (purchaseTime == null) { date.error = "Gunakan format dd/MM/yyyy"; return@setOnClickListener }
-                data class ValidLine(val name: String, val qty: Int, val total: Long, val selling: Long, val unit: String, val inputQty: Int)
+                data class ValidLine(val name: String, val qty: Int, val total: Long, val selling: Long, val unit: String, val inputQty: Int, val baseWord: String)
                 val lines = drafts.mapNotNull { row ->
                     val n = row.name.text?.toString()?.trim().orEmpty()
                     val q0 = row.quantity.text?.toString()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
-                    val unitName = row.unit.selectedItem?.toString() ?: "Pcs"
+                    val unitName = row.unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
                     val known = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(n) }
                     val mult = purchaseUnitMultiplier(known, unitName)
                     // Pack/Dus yang isinya belum diketahui ditandai qty = -1 agar bisa diberi pesan jelas.
                     val q = if (mult == null) -1 else q0 * mult
                     val t = row.total.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
                     val sp = row.sellingPrice.text?.toString()?.filter(Char::isDigit)?.toLongOrNull() ?: 0L
-                    if (n.isBlank() && q0 == 0 && t == 0L) null else ValidLine(n, if (q0 == 0) 0 else q, t, sp, unitName, q0)
+                    if (n.isBlank() && q0 == 0 && t == 0L) null else ValidLine(n, if (q0 == 0) 0 else q, t, sp, unitName, q0, known?.baseUnitWord ?: StoreType.baseWord)
                 }
                 lines.firstOrNull { it.qty < 0 }?.let {
-                    showError("Isi ${it.unit} untuk \"${it.name}\" belum diatur. Atur isi Pack/Dus di data produk dulu, atau pilih satuan Pcs/Renceng.")
+                    showError("Isi ${it.unit} untuk \"${it.name}\" belum diatur. Atur isi Pack/Dus di data produk dulu, atau pilih satuan ${purchaseUnitOptions().first()}.")
                     return@setOnClickListener
                 }
                 if (lines.isEmpty() || lines.any { it.name.isBlank() || it.qty <= 0 || it.total <= 0L }) {
@@ -2216,7 +2268,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     val expenseItems = lines.joinToString(" ; ") { line ->
-                        "${line.name} (${if (line.unit == "Pcs" || line.unit == "Renceng") "${line.qty} ${line.unit.lowercase()}" else "${line.inputQty} ${line.unit.lowercase()} = ${line.qty} satuan"}, Rp ${ReceiptFormatter.rupiah(line.total)})"
+                        "${line.name} (${if (line.unit == "Pack" || line.unit == "Dus") "${line.inputQty} ${line.unit.lowercase()} = ${line.qty} ${line.baseWord}" else "${line.qty} ${line.baseWord}"}, Rp ${ReceiptFormatter.rupiah(line.total)})"
                     }
                     expenseStore.add(
                         "Pembelian stok",
@@ -2248,6 +2300,8 @@ class MainActivity : AppCompatActivity() {
                 }.onFailure { showError("Gagal menyimpan pembelian: ${it.message}") }
         }
         dialog.show()
+        // Perlebar dialog agar isian tidak sempit.
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.97f).toInt(), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
     private fun normalizePurchaseName(value: String): String = value.lowercase(Locale.ROOT)
@@ -5141,7 +5195,8 @@ class MainActivity : AppCompatActivity() {
                         })
                         detailPart.removePrefix("RINCIAN:").split(" ; ").filter { it.isNotBlank() }.forEach { item ->
                             card.addView(TextView(this).apply {
-                                text = "– $item"
+                                // Catatan lama menulis "satuan"; tampilkan sesuai jenis toko (Renceng untuk grosir).
+                                text = "– " + item.replace(Regex("= (\\d+) satuan"), "= $1 ${StoreType.baseWord}")
                                 textSize = 12f
                                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
                                 setPadding(0, dp(3), 0, 0)
