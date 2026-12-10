@@ -133,6 +133,23 @@
         app:iconSize="24dp"
         app:iconTint="@null" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnToggleProductNameStock"
+        style="@style/Widget.Kasir.Button.Tonal"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginBottom="8dp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="Tampilkan nama &amp; stok saja"
+        android:textSize="14sp"
+        app:icon="@drawable/btn3d_box"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconSize="24dp"
+        app:iconTint="@null" />
+
     <LinearLayout
         android:id="@+id/layoutBulkProductActions"
         android:layout_width="match_parent"

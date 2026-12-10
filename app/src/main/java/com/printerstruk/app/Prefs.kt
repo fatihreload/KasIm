@@ -30,6 +30,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("show_product_list", false)
         set(value) = sp.edit().putBoolean("show_product_list", value).apply()
 
+    /** Halaman Produk: true = daftar tampil ringkas, hanya nama produk dan stok. */
+    var productNameStockOnly: Boolean
+        get() = sp.getBoolean("product_name_stock_only", false)
+        set(value) = sp.edit().putBoolean("product_name_stock_only", value).apply()
+
     /** Pengingat mengisi modal kas harian: dimatikan pemilik / dilewati untuk tanggal tertentu (yyyy-MM-dd). */
     var cashPromptOff: Boolean
         get() = sp.getBoolean("cash_prompt_off", false)

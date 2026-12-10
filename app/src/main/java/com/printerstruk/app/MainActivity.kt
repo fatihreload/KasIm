@@ -6944,7 +6944,23 @@ class MainActivity : AppCompatActivity() {
         }
         pr.inputProductSearch.doAfterTextChanged { renderProducts() }
         pr.btnToggleProducts.setOnClickListener {
-            prefs.showProductList = !prefs.showProductList
+            if (prefs.showProductList || prefs.productNameStockOnly) {
+                prefs.showProductList = false
+                prefs.productNameStockOnly = false
+            } else {
+                prefs.showProductList = true
+            }
+            renderProducts()
+        }
+        pr.btnToggleProductNameStock.setOnClickListener {
+            if (prefs.productNameStockOnly) {
+                // Kembali ke kartu lengkap.
+                prefs.productNameStockOnly = false
+                prefs.showProductList = true
+            } else {
+                prefs.productNameStockOnly = true
+                prefs.showProductList = false
+            }
             renderProducts()
         }
         pr.btnToggleProductSelection.setOnClickListener {
@@ -7210,6 +7226,42 @@ class MainActivity : AppCompatActivity() {
         animator.start()
     }
 
+    /** Baris ringkas produk: hanya nama dan stok. Ketuk = ubah produk, tahan = tambah stok. */
+    private fun buildProductNameStockRow(p: Product): View {
+        val alertRed = ContextCompat.getColor(this, R.color.status_error)
+        val okGreen = ContextCompat.getColor(this, R.color.status_ok)
+        val low = StockOps.isLow(p) || ExpiryOps.isExpired(p)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_product_card)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isClickable = true
+            isFocusable = true
+        }
+        row.addView(TextView(this).apply {
+            text = p.name
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (low) alertRed else ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        row.addView(TextView(this).apply {
+            if (p.trackStock) {
+                text = StockOps.formatQuantityLines(p, p.stock).replace("\n", " + ")
+                setTextColor(if (StockOps.isLow(p)) alertRed else okGreen)
+            } else {
+                text = "Tidak dihitung"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.status_off))
+            }
+            textSize = 13f
+            gravity = android.view.Gravity.END
+            setTypeface(typeface, Typeface.BOLD)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.setOnClickListener { showProductDialog(p) }
+        row.setOnLongClickListener { showRestockDialog(p); true }
+        return row
+    }
+
     private fun buildProductCard(p: Product, parent: ViewGroup): View {
         val c = ItemProductCardBinding.inflate(layoutInflater, parent, false)
         val alertRed = ContextCompat.getColor(this, R.color.status_error)
@@ -7355,14 +7407,24 @@ class MainActivity : AppCompatActivity() {
         val found = ProductSearch.filter(products, query)
         pr.productsContainer.removeAllViews()
         // Daftar bisa disembunyikan (pilihan pemilik); produk tetap tampil bila dicari.
-        val showAll = prefs.showProductList
+        val compact = prefs.productNameStockOnly
+        val showAll = prefs.showProductList || compact
         pr.btnToggleProducts.text = if (showAll) "Sembunyikan produk" else "Tampilkan semua produk"
         ButtonIcons.setIcon(
             pr.btnToggleProducts,
             if (showAll) R.drawable.btn3d_minus else R.drawable.btn3d_box,
             24, 8
         )
+        pr.btnToggleProductNameStock.text = if (compact) "Tampilkan kartu lengkap" else "Tampilkan nama & stok saja"
+        ButtonIcons.setIcon(pr.btnToggleProductNameStock, R.drawable.btn3d_box, 24, 8)
         val shown = if (productSelectionMode) found else if (query.isBlank() && !showAll) emptyList() else found
+        if (compact && !productSelectionMode) {
+            // Tampilan ringkas: satu baris per produk, hanya nama dan stok.
+            shown.take(MAX_PRODUCT_ROWS).forEach { p ->
+                pr.productsContainer.addView(buildProductNameStockRow(p), LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            }
+        } else
         // Kartu produk disusun 2 kolom: produk A di kiri, produk B di kanan, lalu ke bawah.
         shown.take(MAX_PRODUCT_ROWS).chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply {
