@@ -14,3 +14,9 @@ FITUR DETAIL PELANGGAN & RAPIHKAN DAFTAR PELANGGAN
 4. Data belanja sudah otomatis masuk per pelanggan: Sale menyimpan customerId + semua item. Syaratnya pelanggan
    dipilih di halaman Transaksi (Pelanggan umum tidak terhubung). Tidak ada format penyimpanan baru.
 5. GuideActivity.kt: panduan Pelanggan ditambah penjelasan Detail pelanggan.
+
+CARI RIWAYAT BELANJA PER TANGGAL (Detail pelanggan)
+- Tombol "Pilih tanggal" (kalender) + "Semua tanggal" di atas Riwayat belanja.
+- Memilih tanggal langsung menyaring daftar ke belanja pada tanggal itu, menampilkan total hari itu; tanpa membuka ulang dialog
+  (posisi gulir tetap). "Tampilkan lebih banyak" kini tombol di dalam daftar.
+- Ringkasan dan daftar produk tetap menghitung semua belanja pelanggan.

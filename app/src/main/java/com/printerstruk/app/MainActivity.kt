@@ -9918,7 +9918,7 @@ class MainActivity : AppCompatActivity() {
      * Detail pelanggan: data diri, ringkasan, produk yang pernah dibeli (digabung), dan daftar
      * transaksi lengkap dengan isi belanjanya. Ketuk transaksi / tombol Cetak struk untuk mencetak ulang.
      */
-    private fun showCustomerDetail(cu: Customer, sales: List<Sale>, shown: Int = 10) {
+    private fun showCustomerDetail(cu: Customer, sales: List<Sale>) {
         val dark = ContextCompat.getColor(this, R.color.text_primary)
         val soft = ContextCompat.getColor(this, R.color.text_secondary)
         val line = ContextCompat.getColor(this, R.color.divider)
@@ -10007,46 +10007,98 @@ class MainActivity : AppCompatActivity() {
             }
             if (products.size > 15) column.addView(text("+ ${products.size - 15} produk lainnya (lihat di riwayat transaksi)", 12f, color = soft, top = 4))
 
-            // ----- Riwayat transaksi -----
-            column.addView(heading("Riwayat belanja (${sales.size})"))
-            sales.take(shown).forEach { sale ->
-                column.addView(divider())
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    isClickable = true; isFocusable = true
-                    setOnClickListener { showSaleDetail(sale) }
-                }
-                card.addView(twoCols(timeFmt.format(Date(sale.time)), money(sale.total), bold = true))
-                var meta = "No. ${sale.receiptNo}"
-                if (!PayMethod.isCash(sale.method)) meta += " • ${PayMethod.label(sale.method)}"
-                card.addView(text(meta, 12f, color = soft))
-                sale.items.forEach { it2 ->
-                    card.addView(text("• ${it2.name} × ${it2.qty} = ${money(it2.subtotal)}", 13f, top = 3))
-                }
-                if (sale.discount > 0L) card.addView(text("Diskon -${money(sale.discount)}" +
-                    (if (sale.discountLabel.isNotBlank()) " (${sale.discountLabel})" else ""), 12f, color = soft, top = 3))
-                if (sale.pointsUsed > 0) card.addView(text("Poin dipakai ${sale.pointsUsed} (-${money(sale.pointsValue)})", 12f, color = soft, top = 2))
-                val debtOfSale = debts.filter { it.title == CreditSales.debtTitle(sale.receiptNo) }.sumOf { it.remaining }
-                if (debtOfSale > 0L) card.addView(text("Sisa hutang transaksi ini ${money(debtOfSale)}", 12f, true, bad, 3))
-                column.addView(card)
-                column.addView(pendingButton("Cetak struk", false) { sendReceipt(receiptDataOf(sale)) },
-                    LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+            // ----- Riwayat transaksi (bisa dicari per tanggal) -----
+            val historyTitle = heading("")
+            column.addView(historyTitle)
+            val dateFmt = SimpleDateFormat("EEE, d MMM yyyy", localeId)
+            var dayFilter: Long? = null      // awal hari (ms) yang dipilih; null = semua tanggal
+            var shown = 10
+            val historyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+            fun sameDay(time: Long, dayStart: Long): Boolean {
+                val end = Calendar.getInstance().apply { timeInMillis = dayStart; add(Calendar.DAY_OF_MONTH, 1) }.timeInMillis
+                return time in dayStart until end
             }
-            if (sales.size > shown) {
-                column.addView(divider())
-                column.addView(text("Menampilkan $shown dari ${sales.size} transaksi.", 12f, color = soft))
+
+            val pickButton = pendingButton("Pilih tanggal", false) { }
+            val allButton = pendingButton("Semua tanggal", false) { }
+            ButtonIcons.setIcon(pickButton, R.drawable.btn3d_calendar, 20, 6)
+            val filterRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(pickButton, LinearLayout.LayoutParams(0, wrap, 1f))
+                addView(allButton, LinearLayout.LayoutParams(0, wrap, 1f).apply { marginStart = dp(8) })
             }
+            column.addView(filterRow, LinearLayout.LayoutParams(match, wrap).apply { bottomMargin = dp(2) })
+            column.addView(historyBox)
+
+            fun renderHistory() {
+                historyBox.removeAllViews()
+                val day = dayFilter
+                val list = if (day == null) sales else sales.filter { sameDay(it.time, day) }
+                allButton.isVisible = day != null
+                historyTitle.text = if (day == null) "Riwayat belanja (${sales.size})"
+                    else "Belanja ${dateFmt.format(Date(day))} (${list.size})"
+                if (day != null) {
+                    historyBox.addView(text(
+                        if (list.isEmpty()) "Tidak ada belanja pada tanggal ini."
+                        else "Total belanja hari itu: ${money(list.sumOf { it.total })}",
+                        13f, list.isNotEmpty(), if (list.isEmpty()) soft else dark, 4
+                    ))
+                }
+                list.take(shown).forEach { sale ->
+                    historyBox.addView(divider())
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        isClickable = true; isFocusable = true
+                        setOnClickListener { showSaleDetail(sale) }
+                    }
+                    card.addView(twoCols(timeFmt.format(Date(sale.time)), money(sale.total), bold = true))
+                    var meta = "No. ${sale.receiptNo}"
+                    if (!PayMethod.isCash(sale.method)) meta += " • ${PayMethod.label(sale.method)}"
+                    card.addView(text(meta, 12f, color = soft))
+                    sale.items.forEach { it2 ->
+                        card.addView(text("• ${it2.name} × ${it2.qty} = ${money(it2.subtotal)}", 13f, top = 3))
+                    }
+                    if (sale.discount > 0L) card.addView(text("Diskon -${money(sale.discount)}" +
+                        (if (sale.discountLabel.isNotBlank()) " (${sale.discountLabel})" else ""), 12f, color = soft, top = 3))
+                    if (sale.pointsUsed > 0) card.addView(text("Poin dipakai ${sale.pointsUsed} (-${money(sale.pointsValue)})", 12f, color = soft, top = 2))
+                    val debtOfSale = debts.filter { it.title == CreditSales.debtTitle(sale.receiptNo) }.sumOf { it.remaining }
+                    if (debtOfSale > 0L) card.addView(text("Sisa hutang transaksi ini ${money(debtOfSale)}", 12f, true, bad, 3))
+                    historyBox.addView(card)
+                    historyBox.addView(pendingButton("Cetak struk", false) { sendReceipt(receiptDataOf(sale)) },
+                        LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+                }
+                if (list.size > shown) {
+                    historyBox.addView(divider())
+                    historyBox.addView(text("Menampilkan $shown dari ${list.size} transaksi.", 12f, color = soft))
+                    historyBox.addView(pendingButton("Tampilkan lebih banyak", false) { shown += 10; renderHistory() },
+                        LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+                }
+            }
+
+            pickButton.setOnClickListener {
+                val start = Calendar.getInstance().apply { timeInMillis = dayFilter ?: sales.first().time }
+                DatePickerDialog(this, { _, y, mo, d ->
+                    // Pilih tanggal -> daftar langsung menampilkan belanja pada tanggal itu.
+                    dayFilter = Calendar.getInstance().apply {
+                        set(y, mo, d, 0, 0, 0); set(Calendar.MILLISECOND, 0)
+                    }.timeInMillis
+                    shown = 10
+                    renderHistory()
+                }, start.get(Calendar.YEAR), start.get(Calendar.MONTH), start.get(Calendar.DAY_OF_MONTH)).apply {
+                    datePicker.maxDate = System.currentTimeMillis()
+                }.show()
+            }
+            allButton.setOnClickListener { dayFilter = null; shown = 10; renderHistory() }
+            renderHistory()
         }
 
-        val builder = MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle("Detail pelanggan")
             .setView(ScrollView(this).apply { addView(column) })
             .setPositiveButton("Mulai belanja") { _, _ -> startShoppingFor(cu) }
             .setNegativeButton("Tutup", null)
-        if (sales.size > shown) {
-            builder.setNeutralButton("Tampilkan lebih banyak") { _, _ -> showCustomerDetail(cu, sales, shown + 10) }
-        }
-        builder.show()
+            .show()
     }
 
     /** Ketuk nama pelanggan → langsung ke menu Transaksi atas nama pelanggan itu. */

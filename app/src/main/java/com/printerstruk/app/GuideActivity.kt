@@ -519,7 +519,7 @@ class GuideActivity : AppCompatActivity() {
             b("Begitu pelanggan Non aktif belanja lagi atas namanya, statusnya otomatis kembali Aktif. Tidak perlu diubah manual.")
             b("Gunakan tombol Semua, Aktif, dan Non aktif di atas daftar untuk menyaring. Daftar Non aktif diurutkan dari yang paling lama tidak belanja, cocok untuk dihubungi kembali. Angka di tombol menunjukkan jumlah pelanggannya.")
             b("Ketuk ikon struk untuk membuka Detail pelanggan: data diri, ringkasan (jumlah belanja, total, belanja terakhir, sisa hutang), produk apa saja yang pernah dibeli, dan riwayat semua transaksi lengkap dengan isi belanjanya.")
-            b("Di Detail pelanggan, tekan Cetak struk pada transaksi mana pun untuk mencetak ulang struknya, atau ketuk transaksinya untuk melihat pratinjau struk. Tekan Tampilkan lebih banyak untuk transaksi yang lebih lama.")
+            b("Di Detail pelanggan, tekan Cetak struk pada transaksi mana pun untuk mencetak ulang struknya, atau ketuk transaksinya untuk melihat pratinjau struk. Tekan Tampilkan lebih banyak untuk transaksi yang lebih lama. Untuk mencari belanja pada hari tertentu, tekan Pilih tanggal lalu pilih tanggalnya: riwayat langsung menampilkan belanja di tanggal itu beserta total hari itu. Tekan Semua tanggal untuk kembali.")
             b("Produk yang dibeli tercatat otomatis selama nama pelanggan dipilih saat transaksi. Transaksi atas Pelanggan umum tidak masuk ke data pelanggan.")
             b("Ketuk ikon pensil untuk mengubah atau menghapus pelanggan. Menghapus pelanggan tidak menghapus riwayat belanjanya.")
             b("Tombol Transaksi baru mengosongkan pelanggan, supaya pembeli berikutnya tidak tercatat atas nama orang sebelumnya.")
