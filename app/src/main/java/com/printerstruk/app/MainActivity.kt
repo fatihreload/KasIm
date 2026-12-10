@@ -652,6 +652,8 @@ class MainActivity : AppCompatActivity() {
         TelegramReporter.onAppResumed()
         updateTelegramUi()
         if (binding.scrollHome.isVisible) refreshHome()
+        binding.root.removeCallbacks(homeCashTicker)
+        binding.root.postDelayed(homeCashTicker, 2000L)
         if (::securitySettings.isInitialized && (securitySettings.lockAppOnReturn || (shownPage?.let { securitySettings.isLocked(it.name) } == true)) && !appSecurityUnlocked && !securityPromptShowing) {
             securityPromptShowing = true
             window.decorView.post {
@@ -676,6 +678,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        binding.root.removeCallbacks(homeCashTicker)
         super.onPause()
         trialExpiryHandler.removeCallbacks(trialExpiryCheck)
         saveReceiptSettings()
@@ -1165,22 +1168,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Menampilkan logo toko di header Beranda; bila belum ada, tampil kotak ajakan "Tambah logo". */
     private fun refreshHomeLogo() {
-        val h = binding.sectionHome
-        val bitmap = storeLogoStore.load()
-        if (bitmap != null) {
-            h.imgHomeLogo.setImageBitmap(bitmap)
-            h.imgHomeLogo.isVisible = true
-            h.layoutHomeLogoEmpty.isVisible = false
-            // Kartu dibuat transparan tanpa garis tepi agar latar logo benar-benar hilang.
-            h.cardHomeLogo.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
-            h.cardHomeLogo.strokeWidth = 0
-        } else {
-            h.imgHomeLogo.setImageDrawable(null)
-            h.imgHomeLogo.isVisible = false
-            h.layoutHomeLogoEmpty.isVisible = true
-            h.cardHomeLogo.setCardBackgroundColor(android.graphics.Color.argb(0x33, 0xFF, 0xFF, 0xFF))
-            h.cardHomeLogo.strokeWidth = dp(1)
-        }
+        // Kartu logo di Beranda sudah dihapus; logo tetap bisa diatur dari menu Lainnya.
     }
 
     /** Pilihan logo toko: upload dari galeri, atau hapus bila sudah ada. */
@@ -1468,8 +1456,6 @@ class MainActivity : AppCompatActivity() {
         val h = binding.sectionHome
         // Kartu printer di Beranda langsung membuka pengaturan Bluetooth HP.
         h.cardHomePrinter.setOnClickListener { openBluetoothSettings() }
-        // Logo toko di kanan atas: ketuk untuk upload / ganti / hapus logo.
-        h.cardHomeLogo.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk mengubah logo toko.", "store_profile") { showStoreLogoOptions() } }
         h.cardHomeSales.setOnClickListener { showTrafficDialog() }
         h.tileReceipt.setOnClickListener { openPage(Page.RECEIPT) }
         h.tileProducts.setOnClickListener { openPage(Page.PRODUCTS) }
@@ -4203,6 +4189,30 @@ class MainActivity : AppCompatActivity() {
         return CashCalc.summarize(sales, debtStore.all(), spent, p.from, p.to, otherCashIn)
     }
 
+    /** Kas kasir real-time di kartu printer Beranda: perkiraan uang di laci (modal + tunai masuk − pengeluaran). */
+    private fun refreshHomeCash() {
+        if (!::cashFloatStore.isInitialized) return
+        lifecycleScope.launch {
+            val total = withContext(Dispatchers.IO) {
+                runCatching {
+                    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    val opening = cashFloatStore.get(today)?.opening ?: 0L
+                    todayCashSummary().expected(opening)
+                }.getOrNull()
+            } ?: return@launch
+            val text = money(total)
+            val tv = binding.sectionHome.txtHomeCash
+            if (tv.text.toString() != text) tv.text = text
+        }
+    }
+
+    private val homeCashTicker = object : Runnable {
+        override fun run() {
+            if (binding.scrollHome.isVisible) refreshHomeCash()
+            binding.root.postDelayed(this, 2000L)
+        }
+    }
+
     /** Sekali tiap aplikasi dibuka: ingatkan mengisi modal kas bila hari ini belum diisi. */
     private fun maybePromptCashFloat() {
         if (cashPromptChecked) return
@@ -6432,6 +6442,7 @@ class MainActivity : AppCompatActivity() {
         h.txtHomeStore.text = StoreNameStyle.apply(prefs.storeName.trim().ifBlank { "Toko Saya" })
         refreshHomeLogo()
         updatePrinterBadges()
+        refreshHomeCash()
         refreshHomeChecklist()
 
         homeJob?.cancel()
@@ -6629,7 +6640,6 @@ class MainActivity : AppCompatActivity() {
             chosen != null -> "Printer: $chosen"
             else -> "Ketuk untuk memasangkan printer"
         }
-        h.txtHomePrinterName.isVisible = h.txtHomePrinterName.text.isNotBlank()
 
         binding.txtTopPrinter.text = if (connected) "Terhubung" else "Printer"
         binding.imgTopPrinterDot.setColorFilter(if (connected) okColor else if (problem != null) errorColor else 0xFFB9C3DA.toInt())

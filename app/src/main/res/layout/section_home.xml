@@ -76,135 +76,59 @@
                     android:textStyle="italic" />
             </LinearLayout>
 
-            <!-- Logo toko (kanan atas). Ketuk untuk memilih / mengganti / menghapus logo. -->
-            <FrameLayout
-                android:layout_width="88dp"
-                android:layout_height="88dp"
-                android:layout_marginStart="12dp">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/cardHomeLogo"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_margin="2dp"
-                    android:clickable="true"
-                    android:contentDescription="Logo toko. Ketuk untuk mengubah logo"
-                    android:focusable="true"
-                    app:cardBackgroundColor="#33FFFFFF"
-                    app:cardCornerRadius="24dp"
-                    app:cardElevation="0dp"
-                    app:strokeColor="#66FFFFFF"
-                    app:strokeWidth="1dp">
-
-                    <!-- Logo yang diunggah (tampil utuh, tidak dipotong) -->
-                    <ImageView
-                        android:id="@+id/imgHomeLogo"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:importantForAccessibility="no"
-                        android:padding="8dp"
-                        android:scaleType="fitCenter"
-                        android:visibility="gone" />
-
-                    <!-- Tampilan kosong: ajakan untuk menambahkan logo -->
-                    <LinearLayout
-                        android:id="@+id/layoutHomeLogoEmpty"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:gravity="center"
-                        android:orientation="vertical">
-
-                        <ImageView
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_store"
-                            android:tint="@color/on_hero" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Tambah\nlogo"
-                            android:textAlignment="center"
-                            android:textColor="@color/on_hero"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-            </FrameLayout>
-        </LinearLayout>
-
-        <!-- Baris: Printer Bluetooth (kiri) + tombol mode siang/malam (kanan) -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:orientation="horizontal">
-
-            <!-- Printer Bluetooth: sederhana, ketuk untuk membuka pengaturan Bluetooth -->
+            <!-- Printer Bluetooth + kas kasir real-time (ringkas, kanan atas) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardHomePrinter"
                 style="@style/KasirCard"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
                 android:layout_marginTop="0dp"
-                android:layout_weight="1"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="@dimen/neon_card_elevation"
                 app:strokeColor="@color/neon_line"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="88dp"
-                    android:orientation="horizontal"
-                    android:padding="12dp">
-
-                    <ImageView
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:importantForAccessibility="no"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/more3d_printer" />
+                    android:minWidth="128dp"
+                    android:orientation="vertical"
+                    android:padding="10dp">
 
                     <LinearLayout
-                        android:layout_width="0dp"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Printer Bluetooth"
-                            android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/more3d_printer" />
 
                         <LinearLayout
                             android:id="@+id/pillHomePrinter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="5dp"
+                            android:layout_marginStart="6dp"
                             android:background="@drawable/bg_pill_off"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingStart="7dp"
-                            android:paddingTop="4dp"
-                            android:paddingEnd="9dp"
-                            android:paddingBottom="4dp">
+                            android:paddingStart="5dp"
+                            android:paddingTop="2dp"
+                            android:paddingEnd="7dp"
+                            android:paddingBottom="2dp">
 
                             <ImageView
                                 android:id="@+id/imgHomePrinterStatus"
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
+                                android:layout_width="11dp"
+                                android:layout_height="11dp"
                                 android:importantForAccessibility="no"
                                 android:src="@drawable/ic_status_off" />
 
@@ -212,34 +136,58 @@
                                 android:id="@+id/txtHomePrinterStatus"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
+                                android:layout_marginStart="3dp"
+                                android:singleLine="true"
                                 android:text="Bluetooth aktif"
                                 android:textColor="@color/status_off"
-                                android:textSize="11sp"
+                                android:textSize="9sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/txtHomePrinterName"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="end"
-                            android:maxLines="2"
-                            android:text="Ketuk untuk memasangkan printer"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp" />
                     </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Kas kasir"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txtHomeCash"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:singleLine="true"
+                        android:text="Rp 0"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <!-- Nama printer disembunyikan agar kartu tetap ringkas -->
+                    <TextView
+                        android:id="@+id/txtHomePrinterName"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
-            <!-- Tombol mode siang/malam (matahari & bulan), di sebelah kanan printer -->
+        <!-- Baris: Printer Bluetooth (kiri) + tombol mode siang/malam (kanan) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <!-- Tombol mode siang/malam (matahari & bulan) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/toggleDayNight"
                 style="@style/KasirCard"
                 android:layout_width="96dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="10dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="0dp"
                 android:clickable="true"
                 android:contentDescription="Ganti mode siang atau malam"
