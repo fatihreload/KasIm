@@ -70,7 +70,12 @@ object StockOps {
         if (!p.sellsBase) {
             if (p.hasPack && p.hasDus && p.dusPackQty > 0) {
                 val dus = remaining / p.dusPackQty
-                return if (dus > 0) "$remaining Pack (setara $dus Dus)" else "$remaining Pack"
+                val packs = remaining % p.dusPackQty
+                return when {
+                    dus > 0 && packs > 0 -> "$dus Dus $packs Pack"
+                    dus > 0 -> "$dus Dus"
+                    else -> "$packs Pack"
+                }
             }
             return when {
                 p.hasPack -> "$remaining Pack"
