@@ -16,6 +16,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAddProduct"
+            app:iconGravity="textStart"
                     android:singleLine="true"
                     android:maxLines="1"
                     android:ellipsize="end"
@@ -34,6 +35,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnScanProduct"
+            app:iconGravity="textStart"
                     android:singleLine="true"
                     android:maxLines="1"
                     android:ellipsize="end"
@@ -60,6 +62,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBatchCode"
+            app:iconGravity="textStart"
             style="@style/Widget.Kasir.Button.Tonal"
             android:layout_width="0dp"
             android:layout_height="56dp"
@@ -81,6 +84,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDuplicateProduct"
+            app:iconGravity="textStart"
             style="@style/Widget.Kasir.Button.Tonal"
             android:layout_width="0dp"
             android:layout_height="56dp"

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon Latar Belakang: layar wallpaper dengan bulan dan bukit -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:pathData="M10,44.5 A14,2 0 1 0 38,44.5 A14,2 0 1 0 10,44.5 Z"
+        android:fillColor="#FF4B3FD0"
+        android:fillAlpha="0.2" />
+    <path android:pathData="M16,4 H32 A7,7 0 0 1 39,11 V37 A7,7 0 0 1 32,44 H16 A7,7 0 0 1 9,37 V11 A7,7 0 0 1 16,4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="9" android:startY="4" android:endX="39" android:endY="44">
+                <item android:offset="0" android:color="#FF8EC5FF" />
+                <item android:offset="1" android:color="#FF6A4CF0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M27,11 A4.5,4.5 0 1 0 33,17.5 A3.4,3.4 0 0 1 27,11 Z"
+        android:fillColor="#FFFFE58F" />
+    <path android:pathData="M9,36 C16,28 22,30 26,34 C30,30 35,29 39,32 V37 A7,7 0 0 1 32,44 H16 A7,7 0 0 1 9,37 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.85" />
+</vector>

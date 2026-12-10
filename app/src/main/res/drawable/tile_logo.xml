@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon Logo Toko: etalase toko dengan kanopi -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:pathData="M10,44.5 A14,2 0 1 0 38,44.5 A14,2 0 1 0 10,44.5 Z"
+        android:fillColor="#FF0E8F7E"
+        android:fillAlpha="0.2" />
+    <path android:pathData="M9,20 H39 V40 A3,3 0 0 1 36,43 H12 A3,3 0 0 1 9,40 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="9" android:startY="20" android:endX="39" android:endY="43">
+                <item android:offset="0" android:color="#FF7BF0DC" />
+                <item android:offset="1" android:color="#FF14B8A6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M10,6 H38 L43,19 H5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="5" android:startY="6" android:endX="43" android:endY="19">
+                <item android:offset="0" android:color="#FFFFA06B" />
+                <item android:offset="1" android:color="#FFF0476B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M17.5,6 H22 L21,19 H14 Z M26,6 H30.5 L34,19 H27 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.88" />
+    <path android:pathData="M20,30 H28 V43 H20 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.92" />
+    <path android:pathData="M13,27 H18 V33 H13 Z M30,27 H35 V33 H30 Z"
+        android:fillColor="#FFFFFFFF"
+        android:fillAlpha="0.7" />
+</vector>
