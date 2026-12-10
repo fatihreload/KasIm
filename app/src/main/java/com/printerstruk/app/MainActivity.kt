@@ -57,6 +57,7 @@ import android.widget.Button
 import androidx.core.content.FileProvider
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -9175,7 +9176,7 @@ class MainActivity : AppCompatActivity() {
             .create().also { dialog ->
                 dialog.setOnShowListener {
                     ButtonIcons.decorateDialog(dialog)
-                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val firstPayment = parseNumber(paid.text?.toString()) ?: 0L
                         if (firstPayment < 0L || firstPayment > total) {
                             toast("Pembayaran awal tidak boleh melebihi total belanja ${money(total)}")
@@ -9536,7 +9537,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
             .create()
         dialog.show()
-        dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (closeMin <= openMin) { toast("Jam tutup harus setelah jam buka"); return@setOnClickListener }
             if (days.isEmpty()) { toast("Pilih minimal satu hari buka"); return@setOnClickListener }
             StoreSchedule.save(this, ScheduleConfig(enabled, openMin, closeMin, lead, days))
@@ -9678,10 +9679,10 @@ class MainActivity : AppCompatActivity() {
             dialog.setOnShowListener {
                 ButtonIcons.decorateDialog(dialog)
                 if (!debt.isPaid) {
-                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, false) }
-                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, true) }
+                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, false) }
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { dialog.dismiss(); showDebtPaymentDialog(debt.id, true) }
                 } else {
-                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         MaterialAlertDialogBuilder(this)
                             .setTitle("Hapus catatan hutang lunas?")
                             .setMessage("Catatan ${debt.customerName} sebesar ${money(debt.principal)} beserta riwayat pembayarannya akan dihapus. Tindakan ini tidak bisa dibatalkan dan memerlukan PIN pemilik.")
@@ -9844,7 +9845,7 @@ class MainActivity : AppCompatActivity() {
             .create().also { dialog ->
                 dialog.setOnShowListener {
                     ButtonIcons.decorateDialog(dialog)
-                    dialog.getButton(androidx.appcompat.app.androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val value = parseNumber(amount.text?.toString())
                         if (value == null || value <= 0L) { toast("Masukkan nominal pembayaran"); return@setOnClickListener }
                         if (value > debt.remaining) { toast("Pembayaran melebihi sisa hutang ${money(debt.remaining)}"); return@setOnClickListener }
