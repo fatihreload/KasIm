@@ -4293,7 +4293,7 @@ class MainActivity : AppCompatActivity() {
         askLong(
             "Hitung uang di laci",
             "Hitung semua uang di laci sekarang, lalu isi totalnya.\nPerkiraan aplikasi: ${money(expected)}",
-            0L, 11
+            0L, 11, rupiah = true
         ) { actual ->
             cashFloatStore.saveClosing(date, actual, expected, System.currentTimeMillis())
             LocalBackup.autoBackupAsync(this)
@@ -4646,11 +4646,13 @@ class MainActivity : AppCompatActivity() {
         updateSaleStatus()
     }
 
-    private fun askLong(title: String, message: String?, initial: Long, maxDigits: Int, onResult: (Long) -> Unit) {
+    private fun askLong(title: String, message: String?, initial: Long, maxDigits: Int, rupiah: Boolean = false, onResult: (Long) -> Unit) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             imeOptions = EditorInfo.IME_ACTION_DONE
-            filters = arrayOf<InputFilter>(InputFilter.LengthFilter(maxDigits))
+            // Mode Rupiah: batas digit diatur oleh format Rp. (titik ribuan ikut dihitung bila memakai filter panjang).
+            if (!rupiah) filters = arrayOf<InputFilter>(InputFilter.LengthFilter(maxDigits))
+            else formatRupiahInput(this)
             if (initial > 0L) setText(initial.toString())
             selectAll()
         }
@@ -4662,7 +4664,7 @@ class MainActivity : AppCompatActivity() {
         if (message != null) builder.setMessage(message)
         val dialog = builder
             .setPositiveButton("OK") { _, _ ->
-                input.text?.toString()?.trim()?.toLongOrNull()?.let(onResult)
+                input.text?.toString()?.filter { it.isDigit() }?.toLongOrNull()?.let(onResult)
             }
             .setNegativeButton("Batal", null)
             .create()

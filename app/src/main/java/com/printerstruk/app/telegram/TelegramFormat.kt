@@ -136,14 +136,14 @@ object TelegramFormat {
             // Transaksi cicilan: yang dibayar hanya DP, sisanya hutang. Jangan ditulis Lunas.
             sb.append("\nBayar (DP): ").append(rp(credit.cashIn))
             if (credit.remainingAfter > 0L) {
-                sb.append(" · Status: Belum lunas")
+                sb.append("\nStatus: Belum lunas")
                 sb.append("\nSisa hutang: ").append(rp(credit.remainingAfter))
-            } else sb.append(" · Status: Lunas")
+            } else sb.append("\nStatus: Lunas")
         } else sale.paid?.let { paid ->
             if (sale.prepaid > 0L) {
                 // Pembayaran akhir dan DP awal adalah dua bagian dari total yang sama.
                 sb.append("\nBayar: ").append(rp(paid))
-                    .append(" + DP Awal: ").append(rp(sale.prepaid))
+                    .append("\nDP awal: ").append(rp(sale.prepaid))
                 val totalPaid = paid + sale.prepaid
                 when {
                     totalPaid > sale.total -> sb.append("\nKembalian: ").append(rp(totalPaid - sale.total))
@@ -152,24 +152,25 @@ object TelegramFormat {
             } else {
                 sb.append("\nBayar: ").append(rp(paid))
                 when {
-                    paid > sale.total -> sb.append(" · Kembalian: ").append(rp(paid - sale.total))
-                    paid < sale.total -> sb.append(" · Kurang bayar: ").append(rp(sale.total - paid))
-                    else -> sb.append(" · Status: Lunas")
+                    paid > sale.total -> sb.append("\nKembalian: ").append(rp(paid - sale.total))
+                    paid < sale.total -> sb.append("\nKurang bayar: ").append(rp(sale.total - paid))
+                    else -> sb.append("\nStatus: Lunas")
                 }
             }
         }
         if (showProfit) {
             sb.append("\nUntung: ").append(rp(sale.profit))
-            if (sale.cost > 0) sb.append(" (modal ").append(rp(sale.cost)).append(")")
+            if (sale.cost > 0) sb.append("\nModal: ").append(rp(sale.cost))
             if (sale.hasUnknownCost) sb.append("\n<i>* sebagian barang belum ada modalnya</i>")
         }
         if (previous != null) {
             sb.append("\nSebelumnya: ").append(rp(previous.total)).append(" (").append(previous.qty).append(" barang)")
-                .append(" → sekarang ").append(rp(sale.total))
+                .append("\nSekarang: ").append(rp(sale.total))
         }
         if (today != null) {
-            sb.append("\n📊 Hari ini: ").append(today.transactions).append(" transaksi · ").append(rp(today.revenue))
-            if (showProfit) sb.append(" · untung ").append(rp(today.profit))
+            sb.append("\n\n📊 <b>Hari ini</b>: ").append(today.transactions).append(" transaksi")
+            sb.append("\nOmzet: ").append(rp(today.revenue))
+            if (showProfit) sb.append("\nUntung: ").append(rp(today.profit))
         }
         return sb.toString()
     }
