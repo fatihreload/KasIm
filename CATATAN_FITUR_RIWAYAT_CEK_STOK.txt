@@ -11,3 +11,7 @@ Perubahan:
    - Tombol "Riwayat cek stok (N)": daftar catatan -> ketuk untuk rincian (yang beda di atas) -> Hapus.
    - "Hapus semua" di daftar riwayat. Semua hapus butuh PIN pemilik ("delete_records"), dicatat di Catatan aktivitas, auto-backup.
 3. GuideActivity.kt: bagian "Menyimpan hasil cek stok (riwayat)" di panduan Cek stok & barang hilang.
+
+PERAPIHAN TATA LETAK TOMBOL (halaman Cek Stok)
+- Tombol dibuat dua per baris: [Simpan hasil | Riwayat] dan [Simpan hilang | Samakan stok].
+- Label dipersingkat dan diberi ikon 3D (btn3d_save, btn3d_report, btn3d_box, btn3d_refresh).
