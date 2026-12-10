@@ -2425,7 +2425,7 @@ class MainActivity : AppCompatActivity() {
                         prefs.storeName,
                         supplierName,
                         dateText,
-                        lines.map { Triple(it.name, it.qty, it.total) },
+                        lines.map { TelegramFormat.PurchaseItem(it.name, it.inputQty, it.unit, it.qty, it.baseWord, it.total) },
                         totalPurchase,
                         nowText()
                     )

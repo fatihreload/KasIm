@@ -145,8 +145,13 @@ object ProductCodec {
             fun num(i: Int) = parts.getOrElse(i) { "" }.trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
             var packQty = num(8).coerceAtMost(99_999L).toInt(); var packPrice = num(9); var packCost = num(10)
             var dusQty = num(11).coerceAtMost(99_999L).toInt(); var dusPrice = num(12); var dusCost = num(13)
-            if (packQty < 2 || packPrice <= 0L) { packQty = 0; packPrice = 0L; packCost = 0L }
-            if (dusQty < 2 || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
+            // Produk yang tidak dijual per renceng (hanya Pack/Dus) menyimpan isi 1: stoknya dihitung langsung
+            // dalam Pack/Dus. Isi 1 itu sah dan tidak boleh dibuang, kalau tidak produk kembali jadi Pcs.
+            val sellsBaseStored = parts.getOrElse(17) { "1" }.trim() != "0"
+            val minPack = if (sellsBaseStored) 2 else 1
+            val minDus = if (sellsBaseStored) 2 else 1
+            if (packQty < minPack || packPrice <= 0L) { packQty = 0; packPrice = 0L; packCost = 0L }
+            if (dusQty < minDus || dusPrice <= 0L) { dusQty = 0; dusPrice = 0L; dusCost = 0L }
             var bandingQty = num(14).coerceAtMost(99_999L).toInt(); var bandingPrice = num(15)
             if (bandingQty < 2 || bandingPrice <= 0L) { bandingQty = 0; bandingPrice = 0L }
             val storedDusPackQty = num(18).coerceAtMost(99_999L).toInt().let { stored ->
@@ -157,7 +162,7 @@ object ProductCodec {
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
                 bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt(),
-                sellBase = parts.getOrElse(17) { "1" }.trim() != "0",
+                sellBase = sellsBaseStored,
                 dusPackQty = storedDusPackQty,
                 baseUnitName = parts.getOrElse(19) { "" }.trim().take(16))
         }

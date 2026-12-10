@@ -206,12 +206,32 @@ object TelegramFormat {
         return sb.toString()
     }
 
+    /**
+     * Satu baris pembelian stok. [inputQty] + [unit] = jumlah dan satuan yang dipilih saat input (mis. 10 Dus),
+     * [baseQty] + [baseWord] = jumlah dalam satuan stok produk.
+     */
+    data class PurchaseItem(
+        val name: String,
+        val inputQty: Int,
+        val unit: String,
+        val baseQty: Int,
+        val baseWord: String,
+        val total: Long
+    ) {
+        fun qtyText(): String {
+            val chosen = unit.lowercase()
+            return if (baseQty != inputQty && (chosen == "pack" || chosen == "dus"))
+                "$inputQty $chosen (= $baseQty $baseWord)"
+            else "$baseQty $baseWord"
+        }
+    }
+
     /** Laporan pembelian stok dengan rincian terstruktur agar mudah dibaca di Telegram. */
     fun purchaseStock(
         store: String,
         supplier: String,
         purchaseDate: String,
-        items: List<Triple<String, Int, Long>>,
+        items: List<PurchaseItem>,
         total: Long,
         dateTime: String
     ): String {
@@ -220,7 +240,7 @@ object TelegramFormat {
         sb.append("\nTanggal beli: ").append(esc(purchaseDate))
         sb.append("\n\n<b>Rincian barang</b>")
         val rows = items.take(MAX_ITEM_LINES).mapIndexed { index, item ->
-            "${index + 1}. ${cut(item.first, MAX_NAME)}\n   ${item.second} pcs × ${rp(item.third / item.second.coerceAtLeast(1))} = ${rp(item.third)}"
+            "${index + 1}. ${cut(item.name, MAX_NAME)}\n   ${item.qtyText()} × ${rp(item.total / item.inputQty.coerceAtLeast(1))} = ${rp(item.total)}"
         }
         if (rows.isNotEmpty()) sb.append("\n").append(rows.joinToString("\n"))
         if (items.size > MAX_ITEM_LINES) sb.append("\n… dan ").append(items.size - MAX_ITEM_LINES).append(" item lainnya")
