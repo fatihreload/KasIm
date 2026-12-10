@@ -9753,15 +9753,19 @@ class MainActivity : AppCompatActivity() {
             }
             row.txtCustomerName.text = cu.name
             val stat = customerStats[cu.id]
-            val info = mutableListOf<String>()
-            if (cu.phone.isNotBlank()) info += cu.phone
-            info += if (stat == null) "Belum pernah belanja"
-            else "${stat.transactions}x belanja • Rp ${ReceiptFormatter.rupiah(stat.total)}"
+            // Baris 1: nomor HP + poin. Baris 2: ringkasan belanja. Baris 3 (merah): sisa hutang.
+            val contact = mutableListOf<String>()
+            if (cu.phone.isNotBlank()) contact += cu.phone
+            if (loyalty.pointsEnabled) contact += "${pointBalanceOf(cu.id)} poin"
+            row.txtCustomerInfo.text = contact.joinToString(" • ")
+            row.txtCustomerInfo.isVisible = contact.isNotEmpty()
+            row.txtCustomerStats.text = if (stat == null) "Belum pernah belanja"
+            else "${stat.transactions}x belanja • ${money(stat.total)}"
             val debtBalance = debts.filter { it.customerId == cu.id }.sumOf { it.remaining }
-            if (debtBalance > 0L) info += "Sisa hutang ${money(debtBalance)}"
-            if (loyalty.pointsEnabled) info += "${pointBalanceOf(cu.id)} poin"
-            row.txtCustomerInfo.text = info.joinToString(" • ")
+            row.txtCustomerDebt.isVisible = debtBalance > 0L
+            if (debtBalance > 0L) row.txtCustomerDebt.text = "Sisa hutang ${money(debtBalance)}"
             row.root.setOnClickListener { startShoppingFor(cu) }
+            row.btnDetailCustomer.setOnClickListener { openCustomerDetail(cu) }
             row.btnEditCustomer.setOnClickListener { showCustomerDialog(cu) }
             c.customersContainer.addView(row.root)
         }
@@ -9775,6 +9779,147 @@ class MainActivity : AppCompatActivity() {
         } else {
             "Pelanggan tidak ditemukan."
         }
+    }
+
+    // ---------- Detail belanja pelanggan ----------
+
+    /** Memuat semua transaksi pelanggan dari penyimpanan penjualan (di thread latar), lalu menampilkan detailnya. */
+    private fun openCustomerDetail(cu: Customer) {
+        lifecycleScope.launch {
+            val sales = withContext(Dispatchers.IO) {
+                runCatching { saleStore.all().filter { it.customerId == cu.id }.sortedByDescending { it.time } }
+                    .getOrDefault(emptyList())
+            }
+            showCustomerDetail(cu, sales)
+        }
+    }
+
+    /**
+     * Detail pelanggan: data diri, ringkasan, produk yang pernah dibeli (digabung), dan daftar
+     * transaksi lengkap dengan isi belanjanya. Ketuk transaksi / tombol Cetak struk untuk mencetak ulang.
+     */
+    private fun showCustomerDetail(cu: Customer, sales: List<Sale>, shown: Int = 10) {
+        val dark = ContextCompat.getColor(this, R.color.text_primary)
+        val soft = ContextCompat.getColor(this, R.color.text_secondary)
+        val line = ContextCompat.getColor(this, R.color.divider)
+        val bad = ContextCompat.getColor(this, R.color.status_error)
+        val match = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        val timeFmt = SimpleDateFormat("EEE, d MMM yyyy HH:mm", localeId)
+
+        fun text(value: String, size: Float = 14f, bold: Boolean = false, color: Int = dark, top: Int = 0) = TextView(this).apply {
+            this.text = value; textSize = size; setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(top), 0, 0)
+        }
+        fun heading(value: String) = text(value, 16f, true, dark, 16).apply { setPadding(0, dp(16), 0, dp(4)) }
+        fun twoCols(left: String, right: String, rightColor: Int = dark, bold: Boolean = false) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(3), 0, dp(3))
+            addView(TextView(this@MainActivity).apply { text = left; textSize = 14f; setTextColor(soft) },
+                LinearLayout.LayoutParams(0, wrap, 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = right; textSize = 14f; setTextColor(rightColor); gravity = Gravity.END
+                if (bold) setTypeface(typeface, Typeface.BOLD)
+            })
+        }
+        fun divider() = View(this).apply {
+            setBackgroundColor(line)
+            layoutParams = LinearLayout.LayoutParams(match, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(8) }
+        }
+
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+
+        // ----- Data diri -----
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val faceFile = cu.facePhoto.takeIf { it.isNotBlank() }?.let(::File)
+        if (faceFile != null && faceFile.exists()) {
+            head.addView(ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setImageURI(Uri.fromFile(faceFile))
+            }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(14) })
+        } else {
+            head.addView(TextView(this).apply {
+                text = customerInitial(cu.name); gravity = Gravity.CENTER
+                textSize = 24f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.on_brand))
+                setBackgroundResource(R.drawable.bg_circle_brand)
+            }, LinearLayout.LayoutParams(dp(64), dp(64)).apply { marginEnd = dp(14) })
+        }
+        val who = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        who.addView(text(cu.name, 19f, true))
+        if (cu.phone.isNotBlank()) who.addView(text(cu.phone, 14f, color = soft, top = 2))
+        if (cu.address.isNotBlank()) who.addView(text(cu.address, 13f, color = soft, top = 2))
+        head.addView(who, LinearLayout.LayoutParams(0, wrap, 1f))
+        column.addView(head)
+        if (cu.note.isNotBlank()) column.addView(text("Catatan: ${cu.note}", 13f, color = soft, top = 8))
+
+        // ----- Ringkasan -----
+        val debtLeft = debts.filter { it.customerId == cu.id }.sumOf { it.remaining }
+        column.addView(heading("Ringkasan"))
+        column.addView(twoCols("Jumlah belanja", "${sales.size}x"))
+        column.addView(twoCols("Total belanja", money(sales.sumOf { it.total }), bold = true))
+        sales.firstOrNull()?.let { column.addView(twoCols("Belanja terakhir", timeFmt.format(Date(it.time)))) }
+        if (sales.isNotEmpty()) column.addView(twoCols("Rata-rata per belanja", money(sales.sumOf { it.total } / sales.size)))
+        if (debtLeft > 0L) column.addView(twoCols("Sisa hutang", money(debtLeft), bad, bold = true))
+        if (loyalty.pointsEnabled) column.addView(twoCols("Poin", "${pointBalanceOf(cu.id)}"))
+
+        if (sales.isEmpty()) {
+            column.addView(text("Pelanggan ini belum pernah belanja. Setelah belanja atas namanya, produk yang dibeli otomatis tercatat di sini.", 14f, color = soft, top = 16))
+        } else {
+            // ----- Produk yang pernah dibeli (digabung per nama) -----
+            val products = sales.flatMap { it.items }.groupBy { it.name.trim().lowercase(Locale.ROOT) }.values
+                .map { list -> Triple(list.first().name.trim(), list.sumOf { it.qty }, list.sumOf { it.subtotal }) }
+                .sortedWith(compareByDescending<Triple<String, Int, Long>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
+            column.addView(heading("Produk yang pernah dibeli (${products.size})"))
+            products.take(15).forEach { (name, qty, total) ->
+                column.addView(twoCols("$name × $qty", money(total)))
+            }
+            if (products.size > 15) column.addView(text("+ ${products.size - 15} produk lainnya (lihat di riwayat transaksi)", 12f, color = soft, top = 4))
+
+            // ----- Riwayat transaksi -----
+            column.addView(heading("Riwayat belanja (${sales.size})"))
+            sales.take(shown).forEach { sale ->
+                column.addView(divider())
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    isClickable = true; isFocusable = true
+                    setOnClickListener { showSaleDetail(sale) }
+                }
+                card.addView(twoCols(timeFmt.format(Date(sale.time)), money(sale.total), bold = true))
+                var meta = "No. ${sale.receiptNo}"
+                if (!PayMethod.isCash(sale.method)) meta += " • ${PayMethod.label(sale.method)}"
+                card.addView(text(meta, 12f, color = soft))
+                sale.items.forEach { it2 ->
+                    card.addView(text("• ${it2.name} × ${it2.qty} = ${money(it2.subtotal)}", 13f, top = 3))
+                }
+                if (sale.discount > 0L) card.addView(text("Diskon -${money(sale.discount)}" +
+                    (if (sale.discountLabel.isNotBlank()) " (${sale.discountLabel})" else ""), 12f, color = soft, top = 3))
+                if (sale.pointsUsed > 0) card.addView(text("Poin dipakai ${sale.pointsUsed} (-${money(sale.pointsValue)})", 12f, color = soft, top = 2))
+                val debtOfSale = debts.filter { it.title == CreditSales.debtTitle(sale.receiptNo) }.sumOf { it.remaining }
+                if (debtOfSale > 0L) card.addView(text("Sisa hutang transaksi ini ${money(debtOfSale)}", 12f, true, bad, 3))
+                column.addView(card)
+                column.addView(pendingButton("Cetak struk", false) { sendReceipt(receiptDataOf(sale)) },
+                    LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
+            }
+            if (sales.size > shown) {
+                column.addView(divider())
+                column.addView(text("Menampilkan $shown dari ${sales.size} transaksi.", 12f, color = soft))
+            }
+        }
+
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle("Detail pelanggan")
+            .setView(ScrollView(this).apply { addView(column) })
+            .setPositiveButton("Mulai belanja") { _, _ -> startShoppingFor(cu) }
+            .setNegativeButton("Tutup", null)
+        if (sales.size > shown) {
+            builder.setNeutralButton("Tampilkan lebih banyak") { _, _ -> showCustomerDetail(cu, sales, shown + 10) }
+        }
+        builder.show()
     }
 
     /** Ketuk nama pelanggan → langsung ke menu Transaksi atas nama pelanggan itu. */

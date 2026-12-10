@@ -1,0 +1,16 @@
+FITUR DETAIL PELANGGAN & RAPIHKAN DAFTAR PELANGGAN
+
+1. res/layout/item_customer_row.xml
+   - Info pelanggan dipecah jadi 3 baris pendek (tidak lagi satu paragraf panjang):
+     txtCustomerInfo (HP + poin), txtCustomerStats (x belanja + total), txtCustomerDebt (sisa hutang, merah, hanya bila ada).
+   - Tombol baru btnDetailCustomer (ikon struk 3D) di sebelah tombol pensil.
+2. res/layout/section_customers.xml: teks petunjuk dibuat 3 poin singkat.
+3. MainActivity.kt
+   - openCustomerDetail(): memuat transaksi pelanggan (berdasarkan customerId) di thread latar.
+   - showCustomerDetail(): data diri, ringkasan, produk yang pernah dibeli (digabung per nama, urut terbanyak),
+     dan riwayat transaksi lengkap dengan isi belanja, diskon, poin, sisa hutang transaksi.
+   - Tiap transaksi: ketuk = pratinjau struk (showSaleDetail), tombol "Cetak struk" = sendReceipt(receiptDataOf(sale)).
+   - Tampil 10 transaksi, tombol "Tampilkan lebih banyak".
+4. Data belanja sudah otomatis masuk per pelanggan: Sale menyimpan customerId + semua item. Syaratnya pelanggan
+   dipilih di halaman Transaksi (Pelanggan umum tidak terhubung). Tidak ada format penyimpanan baru.
+5. GuideActivity.kt: panduan Pelanggan ditambah penjelasan Detail pelanggan.

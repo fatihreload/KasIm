@@ -80,5 +80,5 @@
     <TextView
         style="@style/HintText"
         android:layout_marginTop="14dp"
-        android:text="Ketuk nama pelanggan untuk langsung membuka menu Transaksi atas nama pelanggan itu. Ketuk ikon pensil untuk mengubah atau menghapus data pelanggan." />
+        android:text="• Ketuk nama: mulai belanja.\n• Ikon struk: detail produk yang pernah dibeli &amp; cetak struk.\n• Ikon pensil: ubah atau hapus data." />
 </LinearLayout>

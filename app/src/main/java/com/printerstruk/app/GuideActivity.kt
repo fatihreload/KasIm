@@ -513,6 +513,9 @@ class GuideActivity : AppCompatActivity() {
             step("Cetak atau simpan seperti biasa. Nama pelanggan tercetak di struk, tersimpan di Riwayat, dan ikut ke laporan Telegram.")
             h("Hal lain yang perlu diketahui")
             b("Di daftar terlihat nomor HP, jumlah belanja, dan total belanja tiap pelanggan.")
+            b("Ketuk ikon struk untuk membuka Detail pelanggan: data diri, ringkasan (jumlah belanja, total, belanja terakhir, sisa hutang), produk apa saja yang pernah dibeli, dan riwayat semua transaksi lengkap dengan isi belanjanya.")
+            b("Di Detail pelanggan, tekan Cetak struk pada transaksi mana pun untuk mencetak ulang struknya, atau ketuk transaksinya untuk melihat pratinjau struk. Tekan Tampilkan lebih banyak untuk transaksi yang lebih lama.")
+            b("Produk yang dibeli tercatat otomatis selama nama pelanggan dipilih saat transaksi. Transaksi atas Pelanggan umum tidak masuk ke data pelanggan.")
             b("Ketuk ikon pensil untuk mengubah atau menghapus pelanggan. Menghapus pelanggan tidak menghapus riwayat belanjanya.")
             b("Tombol Transaksi baru mengosongkan pelanggan, supaya pembeli berikutnya tidak tercatat atas nama orang sebelumnya.")
         }
