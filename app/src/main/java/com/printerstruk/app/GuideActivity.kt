@@ -669,6 +669,8 @@ class GuideActivity : AppCompatActivity() {
             b("Isi uang recehan awal yang disiapkan untuk kembalian saat buka toko. Pengingat muncul sekali tiap aplikasi dibuka bila modal hari itu belum diisi (Isi modal / Nanti / Lewati hari ini).")
             b("Perkiraan uang di laci = modal awal + penjualan tunai + pembayaran hutang diterima − pengeluaran.")
             b("Tekan Hitung uang di laci untuk membandingkan dengan uang asli. Hasilnya lebih, kurang, atau pas dan tersimpan sebagai riwayat.")
+            b("Riwayat modal kas menampilkan semua hari sebelumnya. Ketuk satu hari untuk melihat pecahan, catatan, dan hasil hitung laci. Dari rincian itu tekan Hapus untuk membuang catatan hari tersebut.")
+            b("Tombol Hapus semua riwayat membuang semua hari sebelumnya sekaligus. Modal hari ini dan data penjualan tidak ikut terhapus. Menghapus butuh PIN pemilik dan tercatat di Catatan aktivitas.")
             h("Lainnya di daftar ini")
             b("Asisten suara kasir: aktif atau matikan suara pembacaan produk dan total. Ada tombol Tes suara.")
             b("Retur barang: catat barang reject yang diambil sales untuk diganti. Status BELUM DITUKAR (merah) menjadi SUDAH DITUKAR (hijau) saat barang pengganti datang.")

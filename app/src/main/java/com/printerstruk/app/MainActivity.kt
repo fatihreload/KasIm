@@ -98,6 +98,7 @@ import com.printerstruk.app.management.PendingItem
 import com.printerstruk.app.management.PendingMatch
 import com.printerstruk.app.management.PendingOrder
 import com.printerstruk.app.management.PendingOrderStore
+import com.printerstruk.app.management.CashFloatDay
 import com.printerstruk.app.management.CashCalc
 import com.printerstruk.app.management.ActivityLogStore
 import com.printerstruk.app.management.CashInMovementStore
@@ -4235,7 +4236,7 @@ class MainActivity : AppCompatActivity() {
             box.addView(card, LinearLayout.LayoutParams(match, wrap))
             return card
         }
-        fun line(parent: LinearLayout, label: String, value: String, bold: Boolean = false, color: Int = dark) {
+        fun line(parent: LinearLayout, label: String, value: String, bold: Boolean = false, color: Int = dark): LinearLayout {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(4), 0, dp(4)) }
             row.addView(TextView(this).apply {
                 text = label; textSize = if (bold) 16f else 14f; setTextColor(if (bold) dark else soft)
@@ -4246,6 +4247,7 @@ class MainActivity : AppCompatActivity() {
                 if (bold) setTypeface(typeface, Typeface.BOLD)
             })
             parent.addView(row, LinearLayout.LayoutParams(match, wrap))
+            return row
         }
 
         // ----- Modal awal -----
@@ -4270,6 +4272,8 @@ class MainActivity : AppCompatActivity() {
             openCard.addView(pendingButton("Ubah modal (PIN pemilik)", false) {
                 requireOwnerPin("Mengubah modal kas hanya boleh dengan PIN pemilik toko.", "cash_float") { showCashFloatDialog() }
             }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+            openCard.addView(pendingButton("Hapus modal hari ini", false) { confirmDeleteCashFloat(day) },
+                LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(6) })
         }
 
         // ----- Perkiraan uang di laci -----
@@ -4309,18 +4313,22 @@ class MainActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, on -> prefs.cashPromptOff = !on }
         }, LinearLayout.LayoutParams(match, wrap))
 
-        // ----- Riwayat -----
-        val history = cashFloatStore.all().filter { it.date != today }.sortedByDescending { it.date }.take(7)
+        // ----- Riwayat (semua hari, ketuk untuk lihat detail / hapus) -----
+        val history = cashFloatStore.all().filter { it.date != today }.sortedByDescending { it.date }
         if (history.isNotEmpty()) {
-            val histCard = section("Riwayat modal kas")
+            val histCard = section("Riwayat modal kas (${history.size} hari)")
+            histCard.addView(TextView(this).apply {
+                text = "Ketuk satu hari untuk melihat rincian atau menghapusnya."
+                textSize = 12f; setTextColor(soft); setPadding(0, 0, 0, dp(6))
+            })
             val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val show = SimpleDateFormat("EEE, d MMM", localeId)
-            history.forEach { h ->
+            val show = SimpleDateFormat("EEE, d MMM yyyy", localeId)
+            history.take(cashHistoryShown).forEach { h ->
                 val label = runCatching { show.format(parse.parse(h.date)!!) }.getOrDefault(h.date)
-                line(histCard, label, "Modal ${money(h.opening)}")
-                if (h.isClosed) {
+                val row = line(histCard, label, "Modal ${money(h.opening)}  ›")
+                val extra = if (h.isClosed) {
                     val diff = h.difference
-                    histCard.addView(TextView(this).apply {
+                    TextView(this).apply {
                         text = "Hitung ${money(h.closing)} · " + when {
                             diff == 0L -> "pas"
                             diff > 0L -> "lebih ${money(diff)}"
@@ -4328,10 +4336,104 @@ class MainActivity : AppCompatActivity() {
                         }
                         textSize = 12f; setTextColor(if (diff == 0L) okColor else badColor)
                         setPadding(0, 0, 0, dp(4))
-                    })
+                        setOnClickListener { showCashHistoryDetail(h) }
+                    }
+                } else null
+                row.setOnClickListener { showCashHistoryDetail(h) }
+                if (extra != null) histCard.addView(extra)
+            }
+            if (history.size > cashHistoryShown) {
+                histCard.addView(pendingButton("Tampilkan lebih banyak (${history.size - cashHistoryShown} lagi)", false) {
+                    cashHistoryShown += 10
+                    renderCashPage()
+                }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+            }
+            histCard.addView(pendingButton("Hapus semua riwayat (${history.size} hari)", false) {
+                confirmDeleteAllCashHistory(history)
+            }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
+        }
+    }
+
+    /** Jumlah hari riwayat modal kas yang ditampilkan; bertambah saat "Tampilkan lebih banyak". */
+    private var cashHistoryShown = 10
+
+    /** Rincian modal kas satu hari: pecahan, catatan, dan hasil hitung saat tutup kas, plus tombol hapus. */
+    private fun showCashHistoryDetail(day: CashFloatDay) {
+        val parse = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val show = SimpleDateFormat("EEEE, d MMMM yyyy", localeId)
+        val dateLabel = runCatching { show.format(parse.parse(day.date)!!) }.getOrDefault(day.date)
+        val counts = CashCalc.parseCounts(day.counts)
+        val message = buildString {
+            append("Modal awal: ${money(day.opening)}")
+            if (counts.isNotEmpty()) {
+                append("\n\nPecahan:\n")
+                append(counts.entries.sortedBy { it.key }.joinToString("\n") { "• ${ReceiptFormatter.rupiah(it.key)} × ${it.value}" })
+            }
+            if (day.note.isNotBlank()) append("\n\nCatatan: ${day.note}")
+            append("\n\n")
+            if (day.isClosed) {
+                val diff = day.difference
+                append("Hitung uang di laci: ${money(day.closing)}")
+                append("\nPerkiraan aplikasi: ${money(day.expectedAtClose)}")
+                append("\nSelisih: " + when {
+                    diff == 0L -> "pas"
+                    diff > 0L -> "lebih ${money(diff)}"
+                    else -> "kurang ${money(-diff)}"
+                })
+                if (day.closingTime > 0L) {
+                    append("\nDihitung pada: " + SimpleDateFormat("d MMM yyyy HH:mm", localeId).format(Date(day.closingTime)))
                 }
+            } else {
+                append("Uang di laci belum dihitung pada hari itu.")
             }
         }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(dateLabel)
+            .setMessage(message)
+            .setPositiveButton("Tutup", null)
+            .setNegativeButton("Hapus") { _, _ -> confirmDeleteCashFloat(day) }
+            .show()
+    }
+
+    /** Hapus catatan modal kas satu hari (perlu PIN pemilik). Penjualan & pengeluaran tidak berubah. */
+    private fun confirmDeleteCashFloat(day: CashFloatDay) {
+        val isToday = day.date == todayKey()
+        val note = if (isToday) "\n\nPerkiraan uang di laci hari ini hilang sampai modal diisi lagi."
+            else "\n\nData penjualan dan pengeluaran tidak ikut terhapus."
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus modal kas?")
+            .setMessage("Modal ${money(day.opening)} tanggal ${day.date}" +
+                (if (day.isClosed) " beserta hasil hitung lacinya" else "") + " akan dihapus." + note)
+            .setPositiveButton("Hapus") { _, _ ->
+                requireOwnerPin("Masukkan PIN pemilik toko untuk menghapus riwayat modal kas.", "delete_records") {
+                    cashFloatStore.delete(day.date)
+                    logActivity("Hapus modal kas", "${day.date} · ${money(day.opening)}")
+                    LocalBackup.autoBackupAsync(this)
+                    toast("Modal kas dihapus")
+                    if (shownPage == Page.CASH) renderCashPage()
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    /** Hapus seluruh riwayat modal kas hari-hari sebelumnya (modal hari ini tidak disentuh). */
+    private fun confirmDeleteAllCashHistory(history: List<CashFloatDay>) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus semua riwayat?")
+            .setMessage("${history.size} hari riwayat modal kas akan dihapus. Modal hari ini tidak ikut terhapus, dan data penjualan tidak berubah.")
+            .setPositiveButton("Hapus semua") { _, _ ->
+                requireOwnerPin("Masukkan PIN pemilik toko untuk menghapus semua riwayat modal kas.", "delete_records") {
+                    cashFloatStore.deleteMany(history.map { it.date }.toSet())
+                    logActivity("Hapus riwayat modal kas", "${history.size} hari")
+                    LocalBackup.autoBackupAsync(this)
+                    toast("${history.size} hari riwayat dihapus")
+                    cashHistoryShown = 10
+                    if (shownPage == Page.CASH) renderCashPage()
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     // ---------- Poin & diskon (aturannya dibuat pemilik toko) ----------

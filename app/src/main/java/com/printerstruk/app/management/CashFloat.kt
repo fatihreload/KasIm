@@ -66,7 +66,21 @@ class CashFloatStore(context: Context) {
     }
 
     private fun upsert(day: CashFloatDay) {
-        val list = all().filterNot { it.date == day.date } + day
+        writeAll(all().filterNot { it.date == day.date } + day)
+    }
+
+    /** Hapus catatan modal kas satu hari (tanggal yyyy-MM-dd). Penjualan & pengeluaran tidak ikut terhapus. */
+    @Synchronized
+    fun delete(date: String) = deleteMany(setOf(date))
+
+    /** Hapus catatan modal kas untuk beberapa tanggal sekaligus. */
+    @Synchronized
+    fun deleteMany(dates: Set<String>) {
+        if (dates.isEmpty()) return
+        writeAll(all().filterNot { it.date in dates })
+    }
+
+    private fun writeAll(list: List<CashFloatDay>) {
         val text = list.sortedBy { it.date }.joinToString("\n") {
             "${it.date}\t${it.opening}\t${clean(it.note)}\t${it.counts}\t${it.closing}\t${it.expectedAtClose}\t${it.closingTime}"
         }

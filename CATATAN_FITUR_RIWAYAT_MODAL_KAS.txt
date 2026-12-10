@@ -1,0 +1,16 @@
+FITUR RIWAYAT MODAL KAS: LIHAT LAGI & HAPUS
+
+Sebelumnya riwayat hanya menampilkan 7 hari terakhir dan tidak bisa diketuk/dihapus.
+
+Perubahan:
+1. management/CashFloat.kt
+   - CashFloatStore.delete(date) dan deleteMany(dates) untuk menghapus catatan modal kas.
+   - Penulisan file dirapikan ke writeAll() (tetap atomik lewat file sementara).
+2. MainActivity.kt (halaman Modal Kas / renderCashPage)
+   - Riwayat menampilkan semua hari sebelumnya (10 hari pertama, tombol "Tampilkan lebih banyak").
+   - Ketuk satu hari -> showCashHistoryDetail: modal awal, pecahan, catatan, hasil hitung laci, selisih, waktu hitung.
+   - Tombol Hapus per hari (confirmDeleteCashFloat) dan "Hapus semua riwayat" (confirmDeleteAllCashHistory).
+   - Kartu modal hari ini punya tombol "Hapus modal hari ini".
+   - Semua penghapusan butuh PIN pemilik (fitur "delete_records"), dicatat di Catatan aktivitas, dan memicu auto-backup.
+   - Data penjualan & pengeluaran tidak ikut terhapus.
+3. GuideActivity.kt: teks panduan Modal kas harian ditambah penjelasan riwayat dan hapus.
