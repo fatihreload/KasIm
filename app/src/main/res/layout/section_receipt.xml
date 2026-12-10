@@ -40,6 +40,24 @@
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnVoiceToCart"
+                style="@style/Widget.Kasir.Button.Tonal"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="Input produk dengan suara"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                app:icon="@android:drawable/ic_btn_speak_now"
+                app:iconTint="#2456D9"
+                app:iconSize="28dp"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnScanToCart"
                 style="@style/Widget.Kasir.Button.Tonal"
                 android:layout_width="64dp"

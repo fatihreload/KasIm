@@ -9,6 +9,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.app.AlarmManager
 import android.app.DatePickerDialog
 import android.app.PendingIntent
@@ -497,6 +498,15 @@ class MainActivity : AppCompatActivity() {
         }
 
     /** Hasil scan barcode dari kamera diteruskan ke [scanCallback]. */
+    private val voiceProductLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull().orEmpty()
+                if (spoken.isNotBlank()) addVoiceProductToCart(spoken)
+            }
+        }
+
     private val scanLauncher =
         registerForActivityResult(ScanContract()) { result: ScanIntentResult ->
             val code = result.contents?.trim()
@@ -6936,6 +6946,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         r.btnScanToCart.setOnClickListener { scanToCart() }
+        r.btnVoiceToCart.setOnClickListener { startVoiceProductInput() }
         r.btnDiscount.setOnClickListener { showDiscountPicker() }
         r.btnUsePoints.setOnClickListener { showUsePointsDialog() }
         r.btnAddItem.setOnClickListener { addItemFromInputs() }
@@ -7338,10 +7349,9 @@ class MainActivity : AppCompatActivity() {
         val units = p.sellUnits()
         if (units.size == 1) { onChosen(units[0]); return }
         val labels = units.map { u ->
-            val isi = if (u.unitQty > 1) " (isi ${u.unitQty})" else ""
             val salePrice = p.priceForUnit(u.unitQty, u.price)
             val inCart = CartOps.qtyOf(items, u.cartName(p), salePrice, p.id, u.unitQty)
-            "${u.label}$isi  •  Rp ${ReceiptFormatter.rupiah(salePrice)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
+            "${u.label}  •  Rp ${ReceiptFormatter.rupiah(salePrice)}" + if (inCart > 0) "  •  di keranjang ×$inCart" else ""
         }
         // Baris biasa (bukan ListView) agar semua pilihan renceng terlihat tanpa perlu digulir.
         val column = LinearLayout(this).apply {
@@ -7525,6 +7535,68 @@ class MainActivity : AppCompatActivity() {
             .setView(pkb.root)
             .setPositiveButton("Selesai", null)
             .show()
+    }
+
+    /** Membuka pengenalan suara Android berbahasa Indonesia untuk input produk transaksi. */
+    private fun startVoiceProductInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "id-ID")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Sebutkan jumlah, nama produk, dan satuan. Contoh: satu pack jambu biji")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        }
+        try {
+            voiceProductLauncher.launch(intent)
+        } catch (_: ActivityNotFoundException) {
+            toast("Pengenalan suara tidak tersedia di perangkat ini.")
+        }
+    }
+
+    /** Mencocokkan ucapan kasir dengan produk tersimpan dan langsung menambahkannya ke keranjang. */
+    private fun addVoiceProductToCart(rawSpeech: String) {
+        val speech = rawSpeech.lowercase(Locale("id", "ID"))
+        val qtyMatch = Regex("\\b(\\d+)\\b").find(speech)
+        val qtyWord = listOf("satu" to 1, "dua" to 2, "tiga" to 3, "empat" to 4, "lima" to 5,
+            "enam" to 6, "tujuh" to 7, "delapan" to 8, "sembilan" to 9, "sepuluh" to 10)
+        val qty = qtyMatch?.groupValues?.get(1)?.toIntOrNull()
+            ?: qtyWord.firstOrNull { Regex("\\b${it.first}\\b").containsMatchIn(speech) }?.second ?: 1
+        val unitWord = when {
+            Regex("\\b(dus|kardus)\\b").containsMatchIn(speech) -> SellUnit.DUS
+            Regex("\\b(pack|pak)\\b").containsMatchIn(speech) -> SellUnit.PACK
+            else -> ""
+        }
+        val cleaned = speech
+            .replace(Regex("\\b\\d+\\b"), " ")
+            .replace(Regex("\\b(satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|pcs|buah|pack|pak|dus|kardus|marimas)\\b"), " ")
+            .replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+        val tokens = cleaned.split(" ").filter { it.length >= 2 }.toSet()
+        val ranked = products.map { product ->
+            val nameTokens = product.name.lowercase(Locale("id", "ID")).split(Regex("[^a-z0-9]+"))
+                .filter { it.length >= 2 }.toSet()
+            product to nameTokens.intersect(tokens).size
+        }.filter { it.second > 0 }.sortedByDescending { it.second }
+        val product = ranked.firstOrNull()?.first
+        if (product == null || (ranked.size > 1 && ranked[0].second == ranked[1].second)) {
+            toast("Produk belum cocok: \"$rawSpeech\". Silakan cari manual.")
+            binding.sectionReceipt.inputGridSearch.setText(cleaned)
+            return
+        }
+        val matchingUnit = product.sellUnits().firstOrNull { unit ->
+            when (unitWord) {
+                SellUnit.PACK -> unit.label.equals(SellUnit.PACK, true)
+                SellUnit.DUS -> unit.label.equals(SellUnit.DUS, true)
+                else -> unit.unitQty == 1
+            }
+        }
+        if (matchingUnit == null) {
+            toast("Satuan $unitWord tidak tersedia untuk ${product.name}.")
+            chooseSellUnit(product) { addUnitToCart(product, it, qty) }
+        } else {
+            addUnitToCart(product, matchingUnit, qty) {
+                toast("$qty ${matchingUnit.label} ${product.name} masuk keranjang")
+            }
+        }
     }
 
     /** Scan barcode barang dengan kamera HP lalu masukkan ke daftar belanja. */
