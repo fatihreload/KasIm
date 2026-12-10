@@ -1735,7 +1735,7 @@ class MainActivity : AppCompatActivity() {
             setCardBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.card))
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
-            managementRow(column, "Cek buka & tutup toko", "Daftar yang harus dicek: stok, modal kas, hutang, dan lainnya", "📋") { showChecklistDialog(StoreSchedule.phaseNow(this)) }
+            managementRow(column, "Cek buka & tutup toko", "Daftar yang harus dicek: stok, modal kas, hutang, dan lainnya", "📋") { showChecklistDialog(StoreSchedule.phaseNow(this@MainActivity)) }
             managementRow(column, "Jadwal toko & pengingat", "Atur jam buka, jam tutup, dan pengingat sebelum buka/tutup", "⏰") { showScheduleSettings() }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
