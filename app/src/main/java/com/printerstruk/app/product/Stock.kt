@@ -52,6 +52,17 @@ object StockOps {
         }
     }
 
+    /**
+     * Stok gabungan untuk kartu produk: satu satuan per baris ("7 Dus" / "3 Pack" / "5 pcs")
+     * agar rapi di kolom sempit dan kata tidak terpotong di tengah.
+     */
+    fun formatQuantityLines(p: Product, quantity: Int): String {
+        val text = formatQuantity(p, quantity)
+        if (text.contains('(')) return text
+        val parts = Regex("\\d+ \\D+?(?= \\d|$)").findAll(text).map { it.value.trim() }.toList()
+        return if (parts.size > 1) parts.joinToString("\n") else text
+    }
+
     /** Tampilkan stok gabungan sebagai Dus + Pack + satuan dasar bila hierarki tersedia. */
     fun formatQuantity(p: Product, quantity: Int): String {
         var remaining = quantity.coerceAtLeast(0)

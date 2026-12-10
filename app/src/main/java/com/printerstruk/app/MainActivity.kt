@@ -7183,8 +7183,9 @@ class MainActivity : AppCompatActivity() {
                 c.txtCardStockRest.isVisible = false
             }
             else -> {
-                c.txtCardStockLabel.text = "Stok tersedia"
-                c.txtCardStock.text = StockOps.formatQuantity(p, p.stock)
+                c.txtCardStockLabel.text = "Stok"
+                c.txtCardStock.text = StockOps.formatQuantityLines(p, p.stock)
+                c.txtCardStock.maxLines = 4
                 c.txtCardStock.textSize = 16f
                 c.txtCardStockRest.isVisible = false
                 c.txtCardStock.setTextColor(if (StockOps.isLow(p)) alertRed else okGreen)
