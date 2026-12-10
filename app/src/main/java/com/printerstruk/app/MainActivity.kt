@@ -2798,8 +2798,10 @@ class MainActivity : AppCompatActivity() {
         refreshBreakdownButton()
 
         val saveLostButton = com.google.android.material.button.MaterialButton(this).apply {
-            text = "Simpan barang hilang"
+            text = "Simpan hilang"
             isAllCaps = false
+            textSize = 13f; maxLines = 2
+            ButtonIcons.setIcon(this, R.drawable.btn3d_box, 20, 6)
             backgroundTintList = android.content.res.ColorStateList.valueOf(badColor)
             setTextColor(0xFFFFFFFF.toInt())
             setOnClickListener {
@@ -2814,9 +2816,10 @@ class MainActivity : AppCompatActivity() {
         val syncButton = com.google.android.material.button.MaterialButton(
             this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
         ).apply {
-            text = "Samakan stok yang lebih"
+            text = "Samakan stok"
             isAllCaps = false
-            ButtonIcons.setIcon(this, R.drawable.btn3d_refresh, 22, 8)
+            textSize = 13f; maxLines = 2
+            ButtonIcons.setIcon(this, R.drawable.btn3d_refresh, 20, 6)
             setOnClickListener {
                 val extra = tracked.mapNotNull { p -> physical(p)?.takeIf { it > p.stock }?.let { p to it } }
                 if (extra.isEmpty()) {
@@ -2860,7 +2863,7 @@ class MainActivity : AppCompatActivity() {
 
         box.addView(TextView(this).apply {
             text = "Hitung barang di toko, lalu isi jumlahnya. ✓ = sama dengan aplikasi, ✗ = berbeda. " +
-                "Barang yang kurang ditandai HILANG beserta nominalnya. Tekan Simpan hasil cek stok agar hasil hitung tercatat dan bisa dilihat lagi."
+                "Barang yang kurang ditandai HILANG beserta nominalnya. Tekan Simpan hasil agar hasil hitung tercatat dan bisa dilihat lagi."
             textSize = 13f; setTextColor(hintColor)
         })
         box.addView(summary)
@@ -2868,8 +2871,10 @@ class MainActivity : AppCompatActivity() {
         box.addView(search)
         box.addView(list)
         val saveResultButton = com.google.android.material.button.MaterialButton(this).apply {
-            text = "Simpan hasil cek stok"
+            text = "Simpan hasil"
             isAllCaps = false
+            textSize = 13f; maxLines = 2
+            ButtonIcons.setIcon(this, R.drawable.btn3d_save, 20, 6)
             setOnClickListener {
                 val checked = tracked.mapNotNull { p -> physical(p)?.let { StockCheckEntry(p.id, p.name, p.stock, it) } }
                 if (checked.isEmpty()) {
@@ -2883,14 +2888,21 @@ class MainActivity : AppCompatActivity() {
             this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
         ).apply {
             val n = stockCheckStore.all().size
-            text = if (n > 0) "Riwayat cek stok ($n)" else "Riwayat cek stok"
+            text = if (n > 0) "Riwayat ($n)" else "Riwayat"
             isAllCaps = false
+            textSize = 13f; maxLines = 2
+            ButtonIcons.setIcon(this, R.drawable.btn3d_report, 20, 6)
             setOnClickListener { showStockCheckHistory() }
         }
-        box.addView(saveResultButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-        box.addView(historyButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        box.addView(saveLostButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        box.addView(syncButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        // Dua tombol per baris agar ringkas: [Simpan hasil | Riwayat] dan [Simpan hilang | Samakan stok]
+        fun buttonRow(left: View, right: View, top: Int) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
+            row.addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+            box.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = top })
+        }
+        buttonRow(saveResultButton, historyButton, dp(12))
+        buttonRow(saveLostButton, syncButton, dp(8))
         refreshSummary()
         rebuild()
     }
@@ -2941,7 +2953,7 @@ class MainActivity : AppCompatActivity() {
         if (records.isEmpty()) {
             MaterialAlertDialogBuilder(this)
                 .setTitle("Riwayat cek stok")
-                .setMessage("Belum ada hasil cek stok yang disimpan. Isi jumlah stok di toko, lalu tekan Simpan hasil cek stok.")
+                .setMessage("Belum ada hasil cek stok yang disimpan. Isi jumlah stok di toko, lalu tekan Simpan hasil.")
                 .setPositiveButton("Tutup", null)
                 .show()
             return
