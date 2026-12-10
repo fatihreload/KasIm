@@ -1454,6 +1454,9 @@ class MainActivity : AppCompatActivity() {
 
         // Beranda
         val h = binding.sectionHome
+        // Kartu mode & printer dijaga tetap transparan/biru, tidak dicat ulang oleh Mode Kaca.
+        h.toggleDayNight.setTag(R.id.tag_glass_applied, true)
+        h.cardHomePrinter.setTag(R.id.tag_glass_applied, true)
         // Kartu printer di Beranda membuka menu Printer Bluetooth di aplikasi.
         h.cardHomePrinter.setOnClickListener { openPage(Page.PRINTER) }
         h.cardHomeSales.setOnClickListener { showTrafficDialog() }
@@ -1633,33 +1636,14 @@ class MainActivity : AppCompatActivity() {
      */
     private fun setupDayNightToggle() {
         val h = binding.sectionHome
-        // Jarak geser bulatan: lebar jalur 72dp - 2 x 3dp margin - bulatan 30dp = 36dp.
-        val travel = 36f * resources.displayMetrics.density
-
         fun render(mode: String, animate: Boolean = false) {
-            val night = mode != "light"
-            val thumbX = if (night) travel else 0f
-            val sunAlpha = if (night) 0.55f else 1f
-            val moonAlpha = if (night) 1f else 0.55f
-            h.viewToggleThumb.animate().cancel()
-            h.imgToggleSun.animate().cancel()
-            h.imgToggleMoon.animate().cancel()
-            if (animate) {
-                // Bulatan bergeser lembut; awal tampil (animate = false) tetap langsung.
-                val ip = android.view.animation.AccelerateDecelerateInterpolator()
-                h.viewToggleThumb.animate().translationX(thumbX).setDuration(200L).setInterpolator(ip).start()
-                h.imgToggleSun.animate().alpha(sunAlpha).setDuration(200L).start()
-                h.imgToggleMoon.animate().alpha(moonAlpha).setDuration(200L).start()
-            } else {
-                h.viewToggleThumb.translationX = thumbX
-                h.imgToggleSun.alpha = sunAlpha
-                h.imgToggleMoon.alpha = moonAlpha
+            // Hanya satu ikon sesuai mode aktif: siang = matahari, malam = bulan, kaca = panel kaca.
+            val icon = when (mode) {
+                GlassTheme.MODE -> R.drawable.btn3d_glass
+                "dark" -> R.drawable.btn3d_moon
+                else -> R.drawable.btn3d_sun
             }
-            h.txtThemeLabel.text = when (mode) {
-                GlassTheme.MODE -> "Mode Kaca"
-                "dark" -> "Mode Malam"
-                else -> "Mode Siang"
-            }
+            h.imgThemeIcon.setImageResource(icon)
             h.toggleDayNight.contentDescription = when (mode) {
                 GlassTheme.MODE -> "Mode kaca aktif. Ketuk untuk mode siang"
                 "dark" -> "Mode malam aktif. Ketuk untuk mode kaca"

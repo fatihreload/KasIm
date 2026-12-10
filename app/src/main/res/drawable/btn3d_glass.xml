@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon 3D panel kaca (frosted glass) untuk tombol Mode Kaca -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Bayangan lembut -->
+    <path
+        android:fillColor="#33000000"
+        android:pathData="M22,26 L78,26 A12,12 0 0 1 90,38 L90,80 A12,12 0 0 1 78,92 L22,92 A12,12 0 0 1 10,80 L10,38 A12,12 0 0 1 22,26 Z" />
+    <!-- Badan kaca -->
+    <path android:pathData="M20,16 L76,16 A12,12 0 0 1 88,28 L88,70 A12,12 0 0 1 76,82 L20,82 A12,12 0 0 1 8,70 L8,28 A12,12 0 0 1 20,16 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="88"
+                android:endY="82"
+                android:startX="8"
+                android:startY="16"
+                android:type="linear">
+                <item android:color="#FFBFE3FF" android:offset="0" />
+                <item android:color="#FF6FB1F5" android:offset="0.55" />
+                <item android:color="#FF3E6FE0" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Tepi kaca -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M20,17 L76,17 A11,11 0 0 1 87,28 L87,70 A11,11 0 0 1 76,81 L20,81 A11,11 0 0 1 9,70 L9,28 A11,11 0 0 1 20,17 Z"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeWidth="1.5" />
+    <!-- Kilau diagonal -->
+    <path
+        android:fillColor="#59FFFFFF"
+        android:pathData="M14,34 L40,16 L56,16 L14,50 Z" />
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M52,82 L88,52 L88,70 A12,12 0 0 1 76,82 Z" />
+    <!-- Kilau bintang kecil -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M66,30 L68,36 L74,38 L68,40 L66,46 L64,40 L58,38 L64,36 Z" />
+</vector>

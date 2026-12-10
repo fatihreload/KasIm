@@ -76,80 +76,31 @@
                     android:textStyle="italic" />
             </LinearLayout>
 
-            <!-- Printer Bluetooth (ringkas, kanan atas): ikon + status. Ketuk untuk membuka menu Printer Bluetooth. -->
+            <!-- Mode tampilan (kanan atas): satu ikon sesuai mode aktif. Ketuk: Siang -> Malam -> Kaca. -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardHomePrinter"
+                android:id="@+id/toggleDayNight"
                 style="@style/KasirCard"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
                 android:layout_marginStart="12dp"
                 android:layout_marginTop="0dp"
                 android:clickable="true"
-                android:contentDescription="Printer Bluetooth. Ketuk untuk membuka menu printer"
+                android:contentDescription="Ganti mode tampilan"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
                 app:cardBackgroundColor="@android:color/transparent"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="32dp"
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
-                    android:minWidth="84dp"
-                    android:orientation="vertical"
-                    android:paddingStart="12dp"
-                    android:paddingTop="12dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="10dp">
-
-                    <ImageView
-                        android:layout_width="46dp"
-                        android:layout_height="46dp"
-                        android:importantForAccessibility="no"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/more3d_printer" />
-
-                    <LinearLayout
-                        android:id="@+id/pillHomePrinter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/bg_pill_off"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="6dp"
-                        android:paddingTop="3dp"
-                        android:paddingEnd="8dp"
-                        android:paddingBottom="3dp">
-
-                        <ImageView
-                            android:id="@+id/imgHomePrinterStatus"
-                            android:layout_width="12dp"
-                            android:layout_height="12dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_status_off" />
-
-                        <TextView
-                            android:id="@+id/txtHomePrinterStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:singleLine="true"
-                            android:text="Aktif"
-                            android:textColor="@color/status_off"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <!-- Nama printer disembunyikan agar kartu tetap ringkas -->
-                    <TextView
-                        android:id="@+id/txtHomePrinterName"
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        android:visibility="gone" />
-                </LinearLayout>
+                <ImageView
+                    android:id="@+id/imgThemeIcon"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/btn3d_sun" />
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
@@ -240,74 +191,79 @@
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Tombol mode siang/malam (matahari & bulan) -->
+            <!-- Printer Bluetooth (kanan bawah): ikon + status, latar biru transparan. Ketuk untuk membuka menu Printer Bluetooth. -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/toggleDayNight"
+                android:id="@+id/cardHomePrinter"
                 style="@style/KasirCard"
                 android:layout_width="96dp"
                 android:layout_height="match_parent"
                 android:layout_marginStart="10dp"
                 android:layout_marginTop="0dp"
                 android:clickable="true"
-                android:contentDescription="Ganti mode siang atau malam"
+                android:contentDescription="Printer Bluetooth. Ketuk untuk membuka menu printer"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
-                app:cardBackgroundColor="@android:color/transparent"
+                app:cardBackgroundColor="#4D3B7BF8"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:strokeWidth="0dp">
+                app:strokeColor="#803B7BF8"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center"
                     android:orientation="vertical"
-                    android:padding="8dp">
+                    android:paddingStart="12dp"
+                    android:paddingTop="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="10dp">
 
-                    <FrameLayout
-                        android:layout_width="72dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_toggle_daynight">
+                    <ImageView
+                        android:layout_width="46dp"
+                        android:layout_height="46dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/more3d_printer" />
 
-                        <!-- Bulatan putih yang bergeser ke ikon yang aktif -->
-                        <View
-                            android:id="@+id/viewToggleThumb"
-                            android:layout_width="30dp"
-                            android:layout_height="30dp"
-                            android:layout_gravity="start|center_vertical"
-                            android:layout_marginStart="3dp"
-                            android:background="@drawable/bg_toggle_thumb" />
-
-                        <ImageView
-                            android:id="@+id/imgToggleSun"
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="start|center_vertical"
-                            android:layout_marginStart="7dp"
-                            android:importantForAccessibility="no"
-                            android:scaleType="fitCenter"
-                            android:src="@drawable/btn3d_sun" />
-
-                        <ImageView
-                            android:id="@+id/imgToggleMoon"
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="end|center_vertical"
-                            android:layout_marginEnd="7dp"
-                            android:importantForAccessibility="no"
-                            android:scaleType="fitCenter"
-                            android:src="@drawable/btn3d_moon" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/txtThemeLabel"
+                    <LinearLayout
+                        android:id="@+id/pillHomePrinter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Mode Siang"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_pill_off"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="6dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="3dp">
+
+                        <ImageView
+                            android:id="@+id/imgHomePrinterStatus"
+                            android:layout_width="12dp"
+                            android:layout_height="12dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_status_off" />
+
+                        <TextView
+                            android:id="@+id/txtHomePrinterStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:singleLine="true"
+                            android:text="Aktif"
+                            android:textColor="@color/status_off"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Nama printer disembunyikan agar kartu tetap ringkas -->
+                    <TextView
+                        android:id="@+id/txtHomePrinterName"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
