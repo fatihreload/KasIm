@@ -50,6 +50,11 @@ class Prefs(context: Context) {
         get() = sp.getString("cash_prompt_skip_date", "") ?: ""
         set(value) = sp.edit().putString("cash_prompt_skip_date", value).apply()
 
+    /** Pelanggan dianggap non aktif (jarang belanja) bila tidak belanja selama sekian hari. Default 7 hari. Terpisah per jenis toko. */
+    var customerInactiveDays: Int
+        get() = sp.getInt("customer_inactive_days_" + StoreType.current, 7).coerceIn(1, 3650)
+        set(value) = sp.edit().putInt("customer_inactive_days_" + StoreType.current, value.coerceIn(1, 3650)).apply()
+
     /** Jenis toko: "eceran" atau "grosir" (default grosir). */
     var storeType: String
         get() = sp.getString("store_type", "grosir") ?: "grosir"

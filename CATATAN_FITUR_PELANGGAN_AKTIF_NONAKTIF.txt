@@ -1,0 +1,15 @@
+FITUR PELANGGAN AKTIF / NON AKTIF (JARANG BELANJA)
+
+Aturan: pelanggan NON AKTIF bila (sekarang - belanja terakhir) >= batas hari yang diatur pemilik. Selain itu AKTIF.
+Pelanggan yang belum pernah belanja bertanda BARU (tidak masuk Aktif maupun Non aktif).
+Status TIDAK disimpan: dihitung ulang dari riwayat penjualan tiap daftar tampil, jadi belanja baru otomatis
+mengaktifkan lagi tanpa langkah tambahan. (Daftar dihitung ulang tiap halaman Pelanggan dibuka.)
+
+Perubahan:
+1. Prefs.kt: customerInactiveDays (default 7 hari, terpisah per jenis toko).
+2. section_customers.xml: tombol filter Semua | Aktif | Non aktif (dengan jumlah), teks aturan, tombol "Atur batas".
+3. item_customer_row.xml: tanda status (pill) di samping nama, baris "Terakhir belanja ...".
+4. MainActivity.kt: customerStatusOf(), filter di renderCustomers() (Non aktif diurutkan paling lama tidak belanja),
+   showInactiveLimitDialog() (angka + Hari/Minggu/Bulan, minimal 1, maksimal 10 tahun; perlu PIN pemilik
+   fitur "customer_data"; dicatat di Catatan aktivitas), status juga tampil di Detail pelanggan.
+5. GuideActivity.kt: panduan ditambah penjelasan aktif/non aktif.

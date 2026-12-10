@@ -9706,7 +9706,98 @@ class MainActivity : AppCompatActivity() {
         val c = binding.sectionCustomers
         c.btnAddCustomer.setOnClickListener { showCustomerDialog(null) }
         c.inputCustomerSearch.doAfterTextChanged { renderCustomers() }
+        c.groupCustomerFilter.check(when (customerFilter) { 1 -> R.id.btnFilterActive; 2 -> R.id.btnFilterInactive; else -> R.id.btnFilterAll })
+        c.groupCustomerFilter.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            customerFilter = when (id) { R.id.btnFilterActive -> 1; R.id.btnFilterInactive -> 2; else -> 0 }
+            renderCustomers()
+        }
+        c.btnInactiveSetting.setOnClickListener {
+            requireOwnerPin("Masukkan PIN pemilik untuk mengatur batas pelanggan non aktif.", "customer_data") { showInactiveLimitDialog() }
+        }
         renderCustomers()
+    }
+
+    /** Filter daftar pelanggan: 0 = semua, 1 = aktif, 2 = non aktif (jarang belanja). */
+    private var customerFilter = 0
+
+    private val dayMs = 86_400_000L
+
+    /** Status pelanggan dari belanja terakhirnya: 0 = belum pernah belanja, 1 = aktif, 2 = non aktif. Dihitung ulang tiap tampil, jadi belanja baru otomatis mengaktifkan lagi. */
+    private fun customerStatusOf(stat: CustomerStats?, now: Long = System.currentTimeMillis()): Int = when {
+        stat == null -> 0
+        now - stat.lastTime >= prefs.customerInactiveDays * dayMs -> 2
+        else -> 1
+    }
+
+    private fun durationText(days: Int): String = when {
+        days % 30 == 0 -> "${days / 30} bulan"
+        days % 7 == 0 -> "${days / 7} minggu"
+        else -> "$days hari"
+    }
+
+    private fun agoText(time: Long, now: Long = System.currentTimeMillis()): String {
+        val days = ((now - time) / dayMs).toInt()
+        return when {
+            days <= 0 -> "hari ini"
+            days == 1 -> "kemarin"
+            days < 30 -> "$days hari lalu"
+            else -> "${days / 30} bulan lalu"
+        }
+    }
+
+    /** Pemilik toko mengatur lama tidak belanja sebelum pelanggan masuk daftar non aktif (jarang belanja). */
+    private fun showInactiveLimitDialog() {
+        val days = prefs.customerInactiveDays
+        val units = arrayOf("Hari", "Minggu", "Bulan")
+        val unitDays = intArrayOf(1, 7, 30)
+        val startUnit = when { days % 30 == 0 -> 2; days % 7 == 0 -> 1; else -> 0 }
+        val startValue = days / unitDays[startUnit]
+
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(4))
+            setText(startValue.toString()); setSelection(text.length)
+            gravity = Gravity.CENTER
+        }
+        val spinner = android.widget.Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, units)
+            setSelection(startUnit)
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(spinner, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+        }
+        val note = TextView(this).apply {
+            text = "Pelanggan yang tidak belanja selama batas ini atau lebih ditandai NON AKTIF (jarang belanja). " +
+                "Begitu belanja lagi, otomatis kembali AKTIF."
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, 0, 0, dp(12))
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(note); addView(row)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Batas pelanggan non aktif")
+            .setView(box)
+            .setPositiveButton("Simpan") { _, _ ->
+                val value = input.text?.toString()?.toIntOrNull() ?: 0
+                val total = value.toLong() * unitDays[spinner.selectedItemPosition]
+                if (value <= 0 || total > 3650L) {
+                    toast("Isi angka lebih dari 0 (maksimal 10 tahun)")
+                    return@setPositiveButton
+                }
+                prefs.customerInactiveDays = total.toInt()
+                logActivity("Atur batas pelanggan non aktif", durationText(total.toInt()))
+                toast("Batas disimpan: ${durationText(total.toInt())}")
+                renderCustomers()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     /** Menghitung ulang jumlah & total belanja tiap pelanggan dari Riwayat, lalu menampilkan daftar. */
@@ -9728,7 +9819,21 @@ class MainActivity : AppCompatActivity() {
     private fun renderCustomers() {
         val c = binding.sectionCustomers
         val query = c.inputCustomerSearch.text?.toString().orEmpty()
-        val found = CustomerSearch.filter(customers, query)
+        val now = System.currentTimeMillis()
+        val searched = CustomerSearch.filter(customers, query)
+        // Jumlah di tombol filter dihitung dari semua pelanggan; urutan: non aktif = paling lama tidak belanja dulu.
+        val statusCounts = customers.groupingBy { customerStatusOf(customerStats[it.id], now) }.eachCount()
+        c.btnFilterAll.text = "Semua (${customers.size})"
+        c.btnFilterActive.text = "Aktif (${statusCounts[1] ?: 0})"
+        c.btnFilterInactive.text = "Non aktif (${statusCounts[2] ?: 0})"
+        c.txtInactiveRule.text = "Non aktif = tidak belanja ${durationText(prefs.customerInactiveDays)} atau lebih. Belanja lagi = otomatis aktif."
+        val found = when (customerFilter) {
+            1 -> searched.filter { customerStatusOf(customerStats[it.id], now) == 1 }
+                .sortedByDescending { customerStats[it.id]?.lastTime ?: 0L }
+            2 -> searched.filter { customerStatusOf(customerStats[it.id], now) == 2 }
+                .sortedBy { customerStats[it.id]?.lastTime ?: 0L }
+            else -> searched
+        }
         c.customersContainer.removeAllViews()
         found.take(MAX_CUSTOMER_ROWS).forEachIndexed { index, cu ->
             if (index > 0) {
@@ -9753,7 +9858,18 @@ class MainActivity : AppCompatActivity() {
             }
             row.txtCustomerName.text = cu.name
             val stat = customerStats[cu.id]
-            // Baris 1: nomor HP + poin. Baris 2: ringkasan belanja. Baris 3 (merah): sisa hutang.
+            // Tanda status: Aktif (hijau) / Non aktif (merah) / Baru (belum pernah belanja).
+            val status = customerStatusOf(stat, now)
+            row.txtCustomerStatus.isVisible = true
+            when (status) {
+                1 -> { row.txtCustomerStatus.text = "Aktif"; row.txtCustomerStatus.setBackgroundResource(R.drawable.bg_pill_ok)
+                    row.txtCustomerStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok)) }
+                2 -> { row.txtCustomerStatus.text = "Non aktif"; row.txtCustomerStatus.setBackgroundResource(R.drawable.bg_pill_error)
+                    row.txtCustomerStatus.setTextColor(ContextCompat.getColor(this, R.color.status_error)) }
+                else -> { row.txtCustomerStatus.text = "Baru"; row.txtCustomerStatus.setBackgroundResource(R.drawable.bg_pill_off)
+                    row.txtCustomerStatus.setTextColor(ContextCompat.getColor(this, R.color.status_off)) }
+            }
+            // Baris 1: nomor HP + poin. Baris 2: ringkasan belanja. Baris 3: terakhir belanja. Baris 4 (merah): sisa hutang.
             val contact = mutableListOf<String>()
             if (cu.phone.isNotBlank()) contact += cu.phone
             if (loyalty.pointsEnabled) contact += "${pointBalanceOf(cu.id)} poin"
@@ -9761,6 +9877,8 @@ class MainActivity : AppCompatActivity() {
             row.txtCustomerInfo.isVisible = contact.isNotEmpty()
             row.txtCustomerStats.text = if (stat == null) "Belum pernah belanja"
             else "${stat.transactions}x belanja • ${money(stat.total)}"
+            row.txtCustomerLast.isVisible = stat != null
+            if (stat != null) row.txtCustomerLast.text = "Terakhir belanja ${agoText(stat.lastTime, now)}"
             val debtBalance = debts.filter { it.customerId == cu.id }.sumOf { it.remaining }
             row.txtCustomerDebt.isVisible = debtBalance > 0L
             if (debtBalance > 0L) row.txtCustomerDebt.text = "Sisa hutang ${money(debtBalance)}"
@@ -9770,14 +9888,16 @@ class MainActivity : AppCompatActivity() {
             c.customersContainer.addView(row.root)
         }
 
-        var countText = if (query.isBlank()) "${customers.size} pelanggan" else "${found.size} dari ${customers.size} pelanggan"
+        val filtering = query.isNotBlank() || customerFilter != 0
+        var countText = if (!filtering) "${customers.size} pelanggan" else "${found.size} dari ${customers.size} pelanggan"
         if (found.size > MAX_CUSTOMER_ROWS) countText += " (tampil $MAX_CUSTOMER_ROWS, pakai pencarian)"
         c.txtCustomerCount.text = countText
         c.txtEmptyCustomers.isVisible = found.isEmpty()
-        c.txtEmptyCustomers.text = if (customers.isEmpty()) {
-            "Belum ada pelanggan.\nTekan \"Tambah pelanggan\" untuk mulai."
-        } else {
-            "Pelanggan tidak ditemukan."
+        c.txtEmptyCustomers.text = when {
+            customers.isEmpty() -> "Belum ada pelanggan.\nTekan \"Tambah pelanggan\" untuk mulai."
+            customerFilter == 1 && query.isBlank() -> "Belum ada pelanggan yang aktif."
+            customerFilter == 2 && query.isBlank() -> "Tidak ada pelanggan non aktif."
+            else -> "Pelanggan tidak ditemukan."
         }
     }
 
@@ -9862,7 +9982,14 @@ class MainActivity : AppCompatActivity() {
         column.addView(heading("Ringkasan"))
         column.addView(twoCols("Jumlah belanja", "${sales.size}x"))
         column.addView(twoCols("Total belanja", money(sales.sumOf { it.total }), bold = true))
-        sales.firstOrNull()?.let { column.addView(twoCols("Belanja terakhir", timeFmt.format(Date(it.time)))) }
+        val detailStatus = customerStatusOf(customerStats[cu.id] ?: sales.firstOrNull()?.let {
+            CustomerStats(sales.size, sales.sumOf { s -> s.total }, it.time)
+        })
+        column.addView(twoCols("Status", when (detailStatus) { 1 -> "Aktif"; 2 -> "Non aktif (jarang belanja)"; else -> "Belum pernah belanja" },
+            when (detailStatus) { 1 -> ContextCompat.getColor(this, R.color.status_ok); 2 -> bad; else -> soft }, bold = true))
+        sales.firstOrNull()?.let {
+            column.addView(twoCols("Belanja terakhir", "${timeFmt.format(Date(it.time))} (${agoText(it.time)})"))
+        }
         if (sales.isNotEmpty()) column.addView(twoCols("Rata-rata per belanja", money(sales.sumOf { it.total } / sales.size)))
         if (debtLeft > 0L) column.addView(twoCols("Sisa hutang", money(debtLeft), bad, bold = true))
         if (loyalty.pointsEnabled) column.addView(twoCols("Poin", "${pointBalanceOf(cu.id)}"))
