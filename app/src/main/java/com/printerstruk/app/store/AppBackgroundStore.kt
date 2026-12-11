@@ -50,7 +50,7 @@ class AppBackgroundStore(context: Context) {
 
     fun saveCustomSelected() { if (hasCustom()) selected = CUSTOM }
 
-    fun selectSample(index: Int) { if (index in SAMPLES.indices) selected = index }
+    fun selectSample(index: Int) { if (index in 0 until sampleCount()) selected = index }
 
     /** Menyimpan hanya JPEG/JPG, PNG, atau GIF. GIF disimpan utuh agar animasinya tetap bergerak. */
     fun saveCustom(uri: Uri) {
@@ -211,7 +211,7 @@ class AppBackgroundStore(context: Context) {
         bmp
     }
 
-    fun loadSampleDrawable(index: Int): Drawable? {
+    fun loadSampleDrawable(index: Int = selected): Drawable? {
         if (!isSampleGif(index)) return null
         val asset = SAMPLE_GIF_FILES[index - SAMPLES.size - SAMPLE_IMAGE_NAMES.size]
         val movie = runCatching { appContext.assets.open("background_samples/$asset").use { Movie.decodeStream(it) } }.getOrNull() ?: return null
@@ -285,6 +285,24 @@ class AppBackgroundStore(context: Context) {
         private const val KEY_SELECTED = "selected"
         private const val KEY_FORMAT = "custom_format"
         private const val MAX_SIDE = 1600
+
+        // Nama dan berkas aset contoh foto serta GIF di assets/background_samples.
+        val SAMPLE_IMAGE_NAMES = listOf("Alam", "Neon", "Bunga", "Pantai", "Elegan")
+        val SAMPLE_IMAGE_FILES = listOf(
+            "sample_1_alam.jpg",
+            "sample_2_neon.png",
+            "sample_3_bunga.jpg",
+            "sample_4_pantai.png",
+            "sample_5_elegan.jpg"
+        )
+        val SAMPLE_GIF_NAMES = listOf("Partikel", "Love", "Daun", "Kupu-Kupu", "Galaksi")
+        val SAMPLE_GIF_FILES = listOf(
+            "sample_gif_1_alam.gif",
+            "sample_gif_2_neon.gif",
+            "sample_gif_3_bunga.gif",
+            "sample_gif_4_pantai.gif",
+            "sample_gif_5_elegan.gif"
+        )
 
         val SAMPLES: List<Sample> = listOf(
             Sample("Biru Samudra", 0xFF0B3AD0.toInt(), 0xFF2F66F0.toInt(), 0xFF9DBBF9.toInt(), 0xFFEEF3FC.toInt()),

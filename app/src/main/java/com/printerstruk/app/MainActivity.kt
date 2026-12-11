@@ -1239,8 +1239,8 @@ class MainActivity : AppCompatActivity() {
         if ((appBackgroundStore.selected == AppBackgroundStore.CUSTOM && appBackgroundStore.isCustomGif()) || appBackgroundStore.isSampleGif()) {
             val veilColor = if (prefs.themeMode == GlassTheme.MODE) 0xFF0B1030.toInt()
                 else ContextCompat.getColor(this, R.color.app_bg)
-            val rootGif = if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM) appBackgroundStore.loadCustomDrawable() else appBackgroundStore.loadSampleDrawable()
-            val headerGif = if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM) appBackgroundStore.loadCustomDrawable() else appBackgroundStore.loadSampleDrawable()
+            val rootGif = if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM) appBackgroundStore.loadCustomDrawable() else appBackgroundStore.loadSampleDrawable(appBackgroundStore.selected)
+            val headerGif = if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM) appBackgroundStore.loadCustomDrawable() else appBackgroundStore.loadSampleDrawable(appBackgroundStore.selected)
             if (rootGif != null && headerGif != null) {
                 binding.rootLayout.background = android.graphics.drawable.LayerDrawable(arrayOf(
                     rootGif,
@@ -1300,7 +1300,7 @@ class MainActivity : AppCompatActivity() {
         val tw = 180; val th = 320
         val selected = store.selected
 
-        fun thumb(label: String, bitmap: Bitmap?, isSelected: Boolean, onClick: () -> Unit, animated: android.graphics.drawable.Drawable? = null): View {
+        fun thumb(label: String, bitmap: Bitmap?, isSelected: Boolean, animated: android.graphics.drawable.Drawable? = null, onClick: () -> Unit): View {
             val card = com.google.android.material.card.MaterialCardView(ctx).apply {
                 radius = dp(12).toFloat(); cardElevation = 0f
                 strokeWidth = if (isSelected) dp(3) else dp(1)
@@ -1345,9 +1345,14 @@ class MainActivity : AppCompatActivity() {
         for (i in AppBackgroundStore.SAMPLES.size until store.sampleCount()) {
             val label = store.sampleName(i)
             val gif = store.isSampleGif(i)
-            items += thumb(label, store.sample(i, tw, th), selected == i, {
+            items += thumb(
+                label,
+                store.sample(i, tw, th),
+                selected == i,
+                if (gif) store.loadSampleDrawable(i) else null
+            ) {
                 store.selectSample(i); applyAppBackground(); backgroundDialog?.dismiss(); toast("Latar: $label")
-            }, if (gif) store.loadSampleDrawable(i) else null)
+            }
         }
         items.chunked(2).forEach { pair ->
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
