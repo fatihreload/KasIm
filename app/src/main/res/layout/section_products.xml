@@ -120,31 +120,6 @@
             android:inputType="text" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-        <Spinner
-            android:id="@+id/spinnerProductCategoryFilter"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_cart_row"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnManageProductCategoriesList"
-            style="@style/Widget.Kasir.Button.Tonal"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginStart="6dp"
-            android:minWidth="0dp"
-            android:text="Kategori"
-            android:textSize="12sp" />
-    </LinearLayout>
-
     <!-- Satu baris ringkas: tampil/sembunyi produk, nama & stok saja, dan ikon pilih-hapus -->
     <LinearLayout
         android:layout_width="match_parent"
