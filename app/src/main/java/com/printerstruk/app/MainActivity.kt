@@ -9904,91 +9904,81 @@ class MainActivity : AppCompatActivity() {
     private fun showDebtDetails(debtId: Long) {
         val debt = debtStore.all().firstOrNull { it.id == debtId } ?: return
         val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
+        val message = buildString {
+            append("Pelanggan: ${debt.customerName}\n")
+            val linkedPhone = debt.customerPhone.ifBlank { customers.firstOrNull { it.id == debt.customerId }?.phone.orEmpty() }
+            if (linkedPhone.isNotBlank()) append("Nomor HP: $linkedPhone\n")
+            append("Keterangan: ${debt.title}\n")
+            append("Tanggal dibuat: ${dateFmt.format(Date(debt.createdAt))}\n")
+            if (debt.dueDate.isNotBlank()) append("Jatuh tempo: ${debt.dueDate}\n")
+            append("\nTotal hutang: ${money(debt.principal)}\n")
+            append("Sudah dibayar: ${money(debt.paid)}\n")
+            append("Sisa hutang: ${money(debt.remaining)}\n")
+            append("Status: ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}\n")
+            if (debt.note.isNotBlank()) append("Catatan: ${debt.note}\n")
         }
-        val detailContent = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(14))
-        }
-        val primaryText = ContextCompat.getColor(this, R.color.text_primary)
-        val secondaryText = ContextCompat.getColor(this, R.color.text_secondary)
-        fun addDebtDetailLine(value: String, size: Float = 14f, bold: Boolean = false, color: Int = primaryText, top: Int = 2, bottom: Int = 2) {
-            detailContent.addView(TextView(this).apply {
-                text = value
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-                setTextColor(color)
-                if (bold) setTypeface(typeface, Typeface.BOLD)
-                setPadding(dp(2), dp(top), dp(2), dp(bottom))
-                maxWidth = resources.displayMetrics.widthPixels - dp(76)
-                setSingleLine(false)
-                maxLines = 8
-                breakStrategy = android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
-                hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NORMAL
-            }, LinearLayout.LayoutParams(-1, -2))
-        }
-        addDebtDetailLine("Pelanggan: ${debt.customerName}", 15f, true, top = 3)
-        val linkedPhone = debt.customerPhone.ifBlank { customers.firstOrNull { it.id == debt.customerId }?.phone.orEmpty() }
-        if (linkedPhone.isNotBlank()) addDebtDetailLine("Nomor HP: $linkedPhone", color = secondaryText)
-        addDebtDetailLine("Keterangan: ${debt.title}", color = secondaryText)
-        addDebtDetailLine("Tanggal dibuat: ${dateFmt.format(Date(debt.createdAt))}", color = secondaryText)
-        if (debt.dueDate.isNotBlank()) addDebtDetailLine("Jatuh tempo: ${debt.dueDate}", color = secondaryText)
-        addDebtDetailLine("Total hutang: ${money(debt.principal)}", 15f, true, top = 10)
-        addDebtDetailLine("Total pembayaran: ${money(debt.paid)}", 14f, true)
-        addDebtDetailLine("Sisa hutang: ${money(debt.remaining)}", 15f, true)
-        addDebtDetailLine("Status: ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}", 14f, true,
-            if (debt.isPaid) ContextCompat.getColor(this, R.color.status_ok) else ContextCompat.getColor(this, R.color.text_primary), bottom = 8)
-        if (debt.note.isNotBlank()) addDebtDetailLine("Catatan: ${debt.note}", color = secondaryText, bottom = 8)
-        addDebtDetailLine("RIWAYAT PEMBAYARAN", 15f, true, top = 12, bottom = 6)
+        val scroll = ScrollView(this)
+        val detailContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        detailContent.addView(TextView(this).apply {
+            text = message; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary)); setPadding(dp(22), dp(8), dp(22), dp(12))
+        })
+        // Riwayat pembayaran dibuat per kartu agar DP dan setiap angsuran terbaca terpisah.
+        detailContent.addView(TextView(this).apply {
+            text = "RIWAYAT PEMBAYARAN"
+            setTypeface(typeface, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(dp(22), dp(8), dp(22), dp(8))
+        })
         if (debt.payments.isEmpty()) {
-            addDebtDetailLine("Belum ada pembayaran.", color = secondaryText)
+            detailContent.addView(TextView(this).apply {
+                text = "Belum ada pembayaran."
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(dp(22), dp(4), dp(22), dp(12))
+            })
         } else {
-            debt.payments.sortedBy { it.time }.forEachIndexed { index, payment ->
-                val paymentCard = LinearLayout(this).apply {
+            val orderedPayments = debt.payments.sortedBy { it.time }
+            val hasInitialDp = orderedPayments.firstOrNull()?.note?.contains("awal", ignoreCase = true) == true
+            orderedPayments.forEachIndexed { index, payment ->
+                val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(12), dp(9), dp(12), dp(9))
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
                     background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(ContextCompat.getColor(this@MainActivity, R.color.card))
+                        setColor(ContextCompat.getColor(this@MainActivity, R.color.archive_row))
                         cornerRadius = dp(12).toFloat()
                         setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.outline))
                     }
                 }
-                paymentCard.addView(TextView(this).apply {
-                    text = when {
-                        payment.note.contains("Pembayaran awal transaksi", ignoreCase = true) -> "DP AWAL TRANSAKSI"
-                        Regex("angsuran\\s+ke\\s+(\\d+)", RegexOption.IGNORE_CASE).find(payment.note)?.groupValues?.getOrNull(1) != null ->
-                            "ANGSURAN KE-${Regex("angsuran\\s+ke\\s+(\\d+)", RegexOption.IGNORE_CASE).find(payment.note)!!.groupValues[1]}"
-                        else -> "PEMBAYARAN ${index + 1}"
-                    }
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                val isInitialDp = index == 0 && hasInitialDp
+                val installmentNumber = if (hasInitialDp) index else index + 1
+                val heading = if (isInitialDp) "DP AWAL TRANSAKSI" else "ANGSURAN KE-$installmentNumber"
+                card.addView(TextView(this).apply {
+                    text = heading
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 })
-                paymentCard.addView(TextView(this).apply {
+                card.addView(TextView(this).apply {
                     text = money(payment.amount)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(primaryText)
-                    setPadding(0, dp(2), 0, dp(2))
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    setPadding(0, dp(3), 0, dp(2))
                 })
-                paymentCard.addView(TextView(this).apply {
-                    text = "${dateFmt.format(Date(payment.time))} · ${com.printerstruk.app.sales.PayMethod.label(payment.method)}"
+                card.addView(TextView(this).apply {
+                    text = "${dateFmt.format(Date(payment.time))}  •  ${com.printerstruk.app.sales.PayMethod.label(payment.method)}"
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTextColor(secondaryText)
-                    setSingleLine(false)
                 })
-                if (payment.note.isNotBlank()) paymentCard.addView(TextView(this).apply {
+                if (payment.note.isNotBlank()) card.addView(TextView(this).apply {
                     text = payment.note
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(primaryText)
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     setPadding(0, dp(4), 0, 0)
-                    setSingleLine(false)
-                    maxLines = 5
-                    breakStrategy = android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
                 })
-                detailContent.addView(paymentCard, LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = dp(8)
+                detailContent.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                    setMargins(dp(22), dp(3), dp(22), dp(7))
                 })
             }
         }
@@ -11887,9 +11877,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun reportDebtTelegram(title: String, debt: Debt, detail: String) {
         val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
-        val payments = debt.payments.sortedBy { it.time }.joinToString("\n") { p ->
-            "• ${dateFmt.format(Date(p.time))}: ${money(p.amount)} • ${com.printerstruk.app.sales.PayMethod.label(p.method)}${if (p.note.isNotBlank()) " (${p.note})" else ""}"
-        }.ifBlank { "Belum ada pembayaran" }
+        val orderedPayments = debt.payments.sortedBy { it.time }
+        val hasInitialDp = orderedPayments.firstOrNull()?.note?.contains("awal", ignoreCase = true) == true
+        val payments = orderedPayments.mapIndexed { index, p ->
+            val label = if (index == 0 && hasInitialDp) "DP AWAL TRANSAKSI" else "ANGSURAN KE-${if (hasInitialDp) index else index + 1}"
+            "<b>${telegramEscape(label)}</b>\nNominal: ${money(p.amount)}\nTanggal: ${dateFmt.format(Date(p.time))}\nMetode: ${telegramEscape(com.printerstruk.app.sales.PayMethod.label(p.method))}" +
+                if (p.note.isNotBlank()) "\nCatatan: ${telegramEscape(p.note)}" else ""
+        }.joinToString("\n\n").ifBlank { "Belum ada pembayaran" }
         val body = buildString {
             append("<b>${telegramEscape(title)}</b>\n")
             append("No. hutang: ${debt.id}\nPelanggan: ${telegramEscape(debt.customerName)}\n")
@@ -11897,7 +11891,7 @@ class MainActivity : AppCompatActivity() {
             append("Dibuat: ${dateFmt.format(Date(debt.createdAt))}\nJatuh tempo: ${telegramEscape(debt.dueDate.ifBlank { "-" })}\n")
             append("Total hutang: ${money(debt.principal)}\nTerbayar: ${money(debt.paid)}\nSisa: ${money(debt.remaining)}\n")
             append("Status: ${if (debt.isPaid) "LUNAS" else "BELUM LUNAS"}\nCatatan: ${telegramEscape(debt.note.ifBlank { "-" })}\n")
-            append("\n<b>Riwayat pembayaran</b>\n${telegramEscape(payments)}\n")
+            append("\n<b>RIWAYAT PEMBAYARAN</b>\n$payments\n")
             append("\n${telegramEscape(detail)}\nWaktu notifikasi: ${telegramEscape(nowText())}")
         }
         TelegramReporter.report(body)

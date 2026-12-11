@@ -1,0 +1,7 @@
+PERBAIKAN TAMPILAN RIWAYAT PEMBAYARAN HUTANG
+
+- Riwayat pembayaran pada dialog detail hutang kini ditampilkan dalam kartu terpisah.
+- Setiap kartu menampilkan jenis pembayaran (DP awal transaksi atau angsuran ke-n), nominal, tanggal/jam, metode pembayaran, dan catatan jika ada.
+- DP dan angsuran tidak digabung menjadi satu paragraf atau satu nominal.
+- Format notifikasi Telegram diubah menjadi blok per pembayaran dengan baris terpisah untuk nominal, tanggal, metode, dan catatan.
+- Perhitungan total hutang, jumlah terbayar, sisa hutang, dan kas tidak diubah.
