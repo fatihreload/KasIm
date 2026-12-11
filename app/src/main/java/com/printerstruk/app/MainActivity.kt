@@ -6878,7 +6878,12 @@ class MainActivity : AppCompatActivity() {
                 all, Periods.of(PeriodKind.TODAY, System.currentTimeMillis(), TimeZone.getDefault())
             )
             val recap = SalesRecap.summarize(today)
-            Motion.countUp(h.txtHomeSales, recap.revenue, 700L) { "Rp ${ReceiptFormatter.rupiah(it)}" }
+            // Kartu Penjualan Hari Ini mengikuti omzet reguler pada Laporan & Rekap:
+            // hanya Cash + Transfer/QRIS. Transaksi cicilan dan angsuran tidak ditambahkan ke omzet ini.
+            val homeRegularRevenue = today
+                .filter { !it.isCredit && !it.isInstallment }
+                .sumOf { it.salesRevenue }
+            Motion.countUp(h.txtHomeSales, homeRegularRevenue, 700L) { "Rp ${ReceiptFormatter.rupiah(it)}" }
             Motion.countUp(h.txtHomeTxCount, recap.transactions.toLong(), 500L) { "$it Transaksi" }
             homeTraffic = TrafficCalc.byHour(today, TimeZone.getDefault())
             homeYesterdaySoFar = TrafficCalc.yesterdaySoFar(all, System.currentTimeMillis(), TimeZone.getDefault())
