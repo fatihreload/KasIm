@@ -231,6 +231,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var productStore: ProductStore
     private var products: List<Product> = emptyList()
     private var productSelectionMode = false
+    private var productActionsOpen = false
     private val productCategoryStore by lazy { ProductCategoryStore(this) }
     /** Filter kategori di halaman Produk: null = semua produk, ProductSearch.NO_CATEGORY = tanpa kategori. */
     private var productCategoryFilter: String? = null
@@ -7844,6 +7845,8 @@ class MainActivity : AppCompatActivity() {
         }
         pr.inputProductSearch.doAfterTextChanged { renderProducts() }
         pr.btnCategory.setOnClickListener { showCategoryDialog() }
+        pr.btnToggleProductActions.setOnClickListener { setProductActionsVisible(!productActionsOpen, true) }
+        setProductActionsVisible(productActionsOpen, false)
         pr.btnToggleProducts.setOnClickListener {
             if (prefs.showProductList || prefs.productNameStockOnly) {
                 prefs.showProductList = false
@@ -8303,6 +8306,46 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Kategori produk ----------
 
+    /** Menampilkan / menyembunyikan 4 menu atas halaman Produk dengan gerakan slide ke bawah. */
+    private fun setProductActionsVisible(show: Boolean, animate: Boolean) {
+        val pr = binding.sectionProducts
+        val box = pr.containerProductActions
+        productActionsOpen = show
+        ButtonIcons.setIcon(pr.btnToggleProductActions, if (show) R.drawable.btn3d_minus else R.drawable.btn3d_plus, 28, 0)
+        pr.btnToggleProductActions.contentDescription = if (show) "Sembunyikan menu produk" else "Tampilkan menu produk"
+        if (!animate) {
+            box.layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
+            box.isVisible = show
+            return
+        }
+        val parent = box.parent as View
+        box.measure(
+            View.MeasureSpec.makeMeasureSpec(parent.width - parent.paddingLeft - parent.paddingRight, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val full = box.measuredHeight
+        val from = if (show) 0 else box.height
+        val to = if (show) full else 0
+        if (show) { box.layoutParams.height = 0; box.alpha = 0f; box.isVisible = true }
+        android.animation.ValueAnimator.ofInt(from, to).apply {
+            duration = 260
+            addUpdateListener {
+                box.layoutParams.height = it.animatedValue as Int
+                box.alpha = if (show) it.animatedFraction else 1f - it.animatedFraction
+                box.requestLayout()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    box.layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
+                    box.alpha = 1f
+                    box.isVisible = productActionsOpen
+                    box.requestLayout()
+                }
+            })
+            start()
+        }
+    }
+
     /** Produk yang sedang tampil: sesuai kata pencarian dan kategori yang dipilih. */
     private fun visibleProducts(): List<Product> =
         ProductSearch.filter(products, binding.sectionProducts.inputProductSearch.text?.toString().orEmpty(), productCategoryFilter)
@@ -8345,7 +8388,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginEnd = dp(6) })
         }
-        if (productCategoryFilter != null) chip("Semua", null)
+        // Saat sebuah kategori dipilih, hanya kategori itu yang tampil (ketuk untuk kembali ke semua).
+        if (productCategoryFilter != null) {
+            chip(categoryLabel(productCategoryFilter) + "  ✕", productCategoryFilter)
+            return
+        }
         val names = allCategoryNames()
         names.forEach { chip(it, it) }
         if (names.isNotEmpty() && products.any { it.category.isBlank() }) chip("Tanpa kategori", ProductSearch.NO_CATEGORY)

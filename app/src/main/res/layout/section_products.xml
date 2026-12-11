@@ -8,6 +8,33 @@
     android:paddingEnd="16dp"
     android:paddingBottom="24dp">
 
+    <!-- Tombol + di tengah: menampilkan / menyembunyikan 4 menu (Tambah produk, Scan, Buat barcode, Duplikat) -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnToggleProductActions"
+        style="@style/Widget.Kasir.Button.Tonal"
+        android:layout_width="72dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
+        android:contentDescription="Tampilkan menu produk"
+        android:insetBottom="0dp"
+        android:insetTop="0dp"
+        android:minHeight="0dp"
+        android:minWidth="0dp"
+        android:padding="0dp"
+        app:icon="@drawable/btn3d_plus"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconSize="28dp"
+        app:iconTint="@null" />
+
+    <LinearLayout
+        android:id="@+id/containerProductActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -102,6 +129,8 @@
             app:iconPadding="6dp"
             app:iconSize="24dp"
             app:iconTint="@null" />
+    </LinearLayout>
+
     </LinearLayout>
 
     <com.google.android.material.textfield.TextInputLayout
