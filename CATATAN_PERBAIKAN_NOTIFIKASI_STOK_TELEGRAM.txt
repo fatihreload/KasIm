@@ -1,0 +1,9 @@
+PERBAIKAN NOTIFIKASI STOK TELEGRAM
+
+- Notifikasi stok setelah transaksi sekarang menampilkan rincian per produk.
+- Jumlah terjual dikelompokkan berdasarkan satuan transaksi yang dipilih di kasir:
+  Dus, Pack, dan satuan dasar produk (misalnya Pcs).
+- Sisa stok menggunakan konversi stok produk yang sama dengan daftar stok KasIm.
+- Rincian menggunakan baris terpisah agar tidak menjadi paragraf panjang di Telegram.
+- Peringatan stok menipis/habis tetap ditampilkan.
+- Perhitungan stok, penyimpanan transaksi, dan sistem konversi tidak diubah.

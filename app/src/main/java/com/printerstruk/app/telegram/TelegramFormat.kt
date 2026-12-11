@@ -176,18 +176,51 @@ object TelegramFormat {
     }
 
 
-    /** Pemberitahuan stok setelah transaksi penjualan berhasil disimpan. */
+    /** Pemberitahuan stok setelah transaksi penjualan berhasil disimpan.
+     * Jumlah terjual mengikuti satuan yang dipilih di kasir (Dus/Pack/Pcs),
+     * sedangkan sisa stok dikonversi kembali ke hierarki satuan milik produk.
+     */
     fun stockSold(store: String, sold: List<ReceiptItem>, products: List<Product>, dateTime: String): String {
-        val qty = StockOps.qtyByProduct(sold)
+        val soldByProduct = sold.filter { it.productId > 0L }.groupBy { it.productId }
+        val updated = products.filter { it.trackStock && !soldByProduct[it.id].isNullOrEmpty() }
+        if (updated.isEmpty()) return ""
+
         val sb = header("📦", "Stok produk diperbarui", store)
-        val rows = products.filter { it.trackStock && (qty[it.id] ?: 0) > 0 }
-            .map { p -> "${cut(p.name, MAX_NAME)}: terjual ${qty[p.id]} · sisa ${p.stock}" }
-        if (rows.isEmpty()) return ""
-        sb.append("\n<pre>").append(esc(rows.joinToString("\n"))).append("</pre>")
-        val low = products.filter { it.trackStock && it.stock <= 5 && (qty[it.id] ?: 0) > 0 }
-        if (low.isNotEmpty()) sb.append("\n⚠️ Stok menipis/habis: ").append(esc(low.joinToString(", ") { it.name }))
         sb.append("\nWaktu: ").append(esc(dateTime))
-        return sb.toString()
+        sb.append("\n\n<b>Rincian stok</b>")
+
+        updated.forEachIndexed { index, product ->
+            val productSales = soldByProduct[product.id].orEmpty()
+            val soldUnits = productSales.groupBy { it.unitQty.coerceAtLeast(1) }
+                .map { (unitQty, entries) ->
+                    val label = product.unitLabelOf(unitQty)
+                    label to entries.sumOf { it.qty.toLong() }
+                }
+                .sortedWith(compareBy<Pair<String, Long>> {
+                    when (it.first.lowercase()) {
+                        "dus" -> 0
+                        "pack" -> 1
+                        product.baseUnitWord.lowercase(), "pcs", "renceng" -> 2
+                        else -> 3
+                    }
+                }.thenBy { it.first })
+
+            sb.append("\n\n<b>").append(index + 1).append(". ")
+                .append(esc(cut(product.name, MAX_NAME))).append("</b>")
+            sb.append("\nTerjual:")
+            soldUnits.forEach { (unit, amount) ->
+                sb.append("\n• ").append(amount).append(" ").append(esc(unit))
+            }
+            sb.append("\nSisa stok:")
+            val remainingLines = StockOps.formatQuantityLines(product, product.stock).lines()
+            remainingLines.forEach { line ->
+                sb.append("\n• ").append(esc(line.trim()))
+            }
+            if (product.stock <= StockOps.LOW_STOCK) {
+                sb.append("\n⚠️ ").append(if (product.stock <= 0) "Stok habis" else "Stok menipis")
+            }
+        }
+        return if (sb.length > MAX_MESSAGE) sb.substring(0, MAX_MESSAGE - 1) + "…" else sb.toString()
     }
 
     /** Pemberitahuan riwayat dihapus. */
