@@ -6762,6 +6762,7 @@ class MainActivity : AppCompatActivity() {
 
         val previousPage = shownPage
         shownPage = page
+        updateStickySearch(page)
         if (page != Page.RECEIPT) binding.cartBar.isVisible = false
         if (previousPage != page) animatePageChange(page, previousPage)
 
@@ -7286,10 +7287,27 @@ class MainActivity : AppCompatActivity() {
     private val gridBadges = mutableMapOf<Long, TextView>()
     private val gridStocks = mutableMapOf<Long, TextView>()
 
+    /** Pindahkan baris pencarian Transaksi ke wadah tetap (di luar ScrollView) sekali saja. */
+    private fun ensureStickySearch() {
+        val row = binding.sectionReceipt.rowGridSearch
+        if (row.parent !== binding.stickySearchHost) {
+            (row.parent as? ViewGroup)?.removeView(row)
+            binding.stickySearchHost.addView(row, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    /** Baris pencarian hanya tampil di Transaksi langkah 1 dan tetap terlihat saat daftar digeser. */
+    private fun updateStickySearch(page: Page?) {
+        ensureStickySearch()
+        binding.stickySearchHost.isVisible = page == Page.RECEIPT && receiptStep == 1
+    }
+
     private fun applyReceiptStep() {
         val r = binding.sectionReceipt
         r.stepProducts.isVisible = receiptStep == 1
         r.stepPayment.isVisible = receiptStep == 2
+        updateStickySearch(shownPage)
         updateCartBar()
         if (shownPage == Page.RECEIPT) {
             val canGoBack = pageStack.size > 1 || receiptStep == 2
