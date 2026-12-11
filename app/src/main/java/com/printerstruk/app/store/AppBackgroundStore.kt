@@ -20,7 +20,7 @@ import java.io.File
 import java.util.Random
 
 /**
- * Latar belakang aplikasi: 10 tema gradasi, 5 foto contoh JPG/PNG, 5 GIF animasi,
+ * Latar belakang aplikasi: salah satu dari 10 gambar contoh (digambar lewat kode, tanpa file gambar),
  * atau gambar milik pengguna yang diunggah dari galeri. Pilihan disimpan per HP.
  */
 class AppBackgroundStore(context: Context) {
@@ -50,7 +50,7 @@ class AppBackgroundStore(context: Context) {
 
     fun saveCustomSelected() { if (hasCustom()) selected = CUSTOM }
 
-    fun selectSample(index: Int) { if (index in 0 until sampleCount()) selected = index }
+    fun selectSample(index: Int) { if (index in SAMPLES.indices) selected = index }
 
     /** Menyimpan hanya JPEG/JPG, PNG, atau GIF. GIF disimpan utuh agar animasinya tetap bergerak. */
     fun saveCustom(uri: Uri) {
@@ -178,55 +178,12 @@ class AppBackgroundStore(context: Context) {
         bmp
     }
 
-    fun isSampleGif(index: Int = selected): Boolean = index in (SAMPLES.size + SAMPLE_IMAGE_NAMES.size) until sampleCount()
-
-    fun sampleCount(): Int = SAMPLES.size + SAMPLE_IMAGE_NAMES.size + SAMPLE_GIF_NAMES.size
-
-    fun sampleName(index: Int): String = when {
-        index in SAMPLES.indices -> SAMPLES[index].name
-        index in SAMPLES.size until (SAMPLES.size + SAMPLE_IMAGE_NAMES.size) -> "Foto • ${SAMPLE_IMAGE_NAMES[index - SAMPLES.size]}"
-        index in (SAMPLES.size + SAMPLE_IMAGE_NAMES.size) until sampleCount() -> "GIF • ${SAMPLE_GIF_NAMES[index - SAMPLES.size - SAMPLE_IMAGE_NAMES.size]}"
-        else -> "Contoh"
-    }
-
     fun sample(index: Int, width: Int, height: Int): Bitmap = synchronized(cache) {
         val key = "s$index:$width:$height"
         cache[key]?.let { if (!it.isRecycled) return it }
-        val bmp = when {
-            index in SAMPLES.indices -> render(SAMPLES[index], index, width, height)
-            index in SAMPLES.size until (SAMPLES.size + SAMPLE_IMAGE_NAMES.size) -> {
-                val asset = SAMPLE_IMAGE_FILES[index - SAMPLES.size]
-                appContext.assets.open("background_samples/$asset").use { input ->
-                    BitmapFactory.decodeStream(input)?.let { source ->
-                        val scaled = Bitmap.createScaledBitmap(source, width, height, true)
-                        if (scaled !== source) source.recycle()
-                        scaled
-                    }
-                } ?: render(SAMPLES[0], index, width, height)
-            }
-            isSampleGif(index) -> sampleGifFrame(index, width, height)
-            else -> render(SAMPLES[0], index, width, height)
-        }
+        val bmp = render(SAMPLES[index], index, width, height)
         cache[key] = bmp
         bmp
-    }
-
-    fun loadSampleDrawable(index: Int = selected): Drawable? {
-        if (!isSampleGif(index)) return null
-        val asset = SAMPLE_GIF_FILES[index - SAMPLES.size - SAMPLE_IMAGE_NAMES.size]
-        val movie = runCatching { appContext.assets.open("background_samples/$asset").use { Movie.decodeStream(it) } }.getOrNull() ?: return null
-        return MovieBackgroundDrawable(movie)
-    }
-
-    private fun sampleGifFrame(index: Int, width: Int, height: Int): Bitmap {
-        val asset = SAMPLE_GIF_FILES[index - SAMPLES.size - SAMPLE_IMAGE_NAMES.size]
-        val movie = appContext.assets.open("background_samples/$asset").use { Movie.decodeStream(it) }
-            ?: return render(SAMPLES[0], index, width, height)
-        val frame = Bitmap.createBitmap(movie.width().coerceAtLeast(1), movie.height().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        movie.setTime(0); movie.draw(Canvas(frame), 0f, 0f)
-        val scaled = Bitmap.createScaledBitmap(frame, width, height, true)
-        if (scaled !== frame) frame.recycle()
-        return scaled
     }
 
     private fun render(s: Sample, index: Int, w: Int, h: Int): Bitmap {
@@ -285,24 +242,6 @@ class AppBackgroundStore(context: Context) {
         private const val KEY_SELECTED = "selected"
         private const val KEY_FORMAT = "custom_format"
         private const val MAX_SIDE = 1600
-
-        // Nama dan berkas aset contoh foto serta GIF di assets/background_samples.
-        val SAMPLE_IMAGE_NAMES = listOf("Alam", "Neon", "Bunga", "Pantai", "Elegan")
-        val SAMPLE_IMAGE_FILES = listOf(
-            "sample_1_alam.jpg",
-            "sample_2_neon.png",
-            "sample_3_bunga.jpg",
-            "sample_4_pantai.png",
-            "sample_5_elegan.jpg"
-        )
-        val SAMPLE_GIF_NAMES = listOf("Partikel", "Love", "Daun", "Kupu-Kupu", "Galaksi")
-        val SAMPLE_GIF_FILES = listOf(
-            "sample_gif_1_alam.gif",
-            "sample_gif_2_neon.gif",
-            "sample_gif_3_bunga.gif",
-            "sample_gif_4_pantai.gif",
-            "sample_gif_5_elegan.gif"
-        )
 
         val SAMPLES: List<Sample> = listOf(
             Sample("Biru Samudra", 0xFF0B3AD0.toInt(), 0xFF2F66F0.toInt(), 0xFF9DBBF9.toInt(), 0xFFEEF3FC.toInt()),
