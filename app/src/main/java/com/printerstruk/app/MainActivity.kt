@@ -231,7 +231,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var productStore: ProductStore
     private var products: List<Product> = emptyList()
     private var productSelectionMode = false
-    private var productActionsOpen = false
     private val productCategoryStore by lazy { ProductCategoryStore(this) }
     /** Filter kategori di halaman Produk: null = semua produk, ProductSearch.NO_CATEGORY = tanpa kategori. */
     private var productCategoryFilter: String? = null
@@ -7845,9 +7844,6 @@ class MainActivity : AppCompatActivity() {
         }
         pr.inputProductSearch.doAfterTextChanged { renderProducts() }
         pr.btnCategory.setOnClickListener { showCategoryDialog() }
-        pr.tabProductActions.setOnClickListener { setProductActionsVisible(!productActionsOpen, true) }
-        setProductActionsVisible(productActionsOpen, false)
-        attachProductTabToHeader()
         pr.btnToggleProducts.setOnClickListener {
             if (prefs.showProductList || prefs.productNameStockOnly) {
                 prefs.showProductList = false
@@ -8160,7 +8156,9 @@ class MainActivity : AppCompatActivity() {
             textSize = 13f
             gravity = android.view.Gravity.END
             setTypeface(typeface, Typeface.BOLD)
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            // Stok secukupnya saja (maks. separuh lebar layar) agar nama produk mendapat ruang selebar mungkin.
+            maxWidth = (resources.displayMetrics.widthPixels * 0.5f).toInt()
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         row.setOnClickListener { showProductDialog(p) }
         row.setOnLongClickListener { showRestockDialog(p); true }
         return row
@@ -8306,64 +8304,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------- Kategori produk ----------
-
-    /** Merapatkan tab + ke tepi bawah bilah judul (mengukur celahnya setelah tata letak, lalu menutupnya). */
-    private fun attachProductTabToHeader() {
-        val tab = binding.sectionProducts.tabProductActions
-        tab.viewTreeObserver.addOnGlobalLayoutListener {
-            val bar = binding.topBar
-            if (!tab.isShown || bar.height == 0) return@addOnGlobalLayoutListener
-            val a = IntArray(2); val b = IntArray(2)
-            bar.getLocationInWindow(a); tab.getLocationInWindow(b)
-            val overlap = dp(2)
-            val delta = (b[1] - (a[1] + bar.height)) + overlap
-            if (kotlin.math.abs(delta) > 1) {
-                val lp = tab.layoutParams as LinearLayout.LayoutParams
-                lp.topMargin -= delta
-                tab.layoutParams = lp
-            }
-        }
-    }
-
-    /** Menampilkan / menyembunyikan 4 menu atas halaman Produk dengan gerakan slide ke bawah. */
-    private fun setProductActionsVisible(show: Boolean, animate: Boolean) {
-        val pr = binding.sectionProducts
-        val box = pr.containerProductActions
-        productActionsOpen = show
-        pr.imgToggleProductActions.setImageResource(if (show) R.drawable.btn3d_minus else R.drawable.btn3d_plus)
-        pr.tabProductActions.contentDescription = if (show) "Sembunyikan menu produk" else "Tampilkan menu produk"
-        if (!animate) {
-            box.layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
-            box.isVisible = show
-            return
-        }
-        val parent = box.parent as View
-        box.measure(
-            View.MeasureSpec.makeMeasureSpec(parent.width - parent.paddingLeft - parent.paddingRight, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val full = box.measuredHeight
-        val from = if (show) 0 else box.height
-        val to = if (show) full else 0
-        if (show) { box.layoutParams.height = 0; box.alpha = 0f; box.isVisible = true }
-        android.animation.ValueAnimator.ofInt(from, to).apply {
-            duration = 260
-            addUpdateListener {
-                box.layoutParams.height = it.animatedValue as Int
-                box.alpha = if (show) it.animatedFraction else 1f - it.animatedFraction
-                box.requestLayout()
-            }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    box.layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
-                    box.alpha = 1f
-                    box.isVisible = productActionsOpen
-                    box.requestLayout()
-                }
-            })
-            start()
-        }
-    }
 
     /** Produk yang sedang tampil: sesuai kata pencarian dan kategori yang dipilih. */
     private fun visibleProducts(): List<Product> =

@@ -74,20 +74,6 @@ object GlassTheme {
                     view.elevation = 0f
                     view.setTag(R.id.tag_glass_applied, true)
                 }
-                view.id == R.id.tabProductActions -> {
-                    // Tab + di bawah bilah judul: gaya kaca yang sama dengan bilah judul, garis atas disembunyikan.
-                    val stroke = dp(view, 1).toInt().coerceAtLeast(1)
-                    val r = dp(view, 22)
-                    val shape = GradientDrawable().apply {
-                        setColor(BAR_FILL)
-                        setStroke(stroke, CARD_STROKE)
-                        cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
-                    }
-                    view.background = android.graphics.drawable.LayerDrawable(arrayOf(shape)).apply {
-                        setLayerInset(0, 0, -(stroke * 2), 0, 0)
-                    }
-                    view.setTag(R.id.tag_glass_applied, true)
-                }
                 view.id == R.id.imgHomeHeaderBg && view is ImageView -> {
                     // Latar header Beranda dibuat bening agar gradien kaca terlihat.
                     view.setImageDrawable(null)
