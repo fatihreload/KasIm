@@ -54,6 +54,19 @@ data class Sale(
     val recognizedCost: Long get() = share?.cost ?: cost
     val recognizedProfit: Long get() = share?.profit ?: profit
 
+    /**
+     * Nilai untuk laporan penjualan berdasarkan tanggal barang dibeli, bukan tanggal uang diterima.
+     * Transfer/QRIS tetap dihitung sebagai omzet. Transaksi cicilan dihitung sebesar nilai belanja penuh
+     * (bukan hanya DP), sedangkan baris angsuran susulan tidak dihitung ulang sebagai omzet.
+     */
+    val salesRevenue: Long get() = when {
+        isInstallment -> 0L
+        isCredit -> share?.creditTotal ?: total
+        else -> total
+    }
+    val salesCost: Long get() = if (isInstallment) 0L else cost
+    val salesProfit: Long get() = if (isInstallment) 0L else profit
+
     /** True bila baris ini adalah angsuran yang dibayar belakangan, bukan transaksi belanjanya. */
     val isInstallment: Boolean get() = share?.installment == true
     val isCredit: Boolean get() = share != null
@@ -359,20 +372,20 @@ object SalesRecap {
         var unknownQty = 0
         var unknownRevenue = 0L
         for (s in sales) {
-            // Uang yang masuk, bukan nilai belanja: cicilan hanya terhitung sebesar yang sudah dibayar.
-            revenue += s.cashIn
-            cost += s.recognizedCost
-            profit += s.recognizedProfit
+            // Rekap omzet memakai nilai barang terjual: Cash + Transfer/QRIS + nilai penuh transaksi cicilan.
+            // Angsuran susulan hanya arus kas masuk, bukan penjualan baru, sehingga tidak dihitung ulang.
             if (!s.isInstallment) {
+                revenue += s.salesRevenue
+                cost += s.salesCost
+                profit += s.salesProfit
                 transactions++
                 qty += s.qty
             }
             val unknown = s.items.filter { it.cost <= 0L }
-            if (!s.isInstallment) unknownQty += unknown.sumOf { it.qty }
-            val unknownSubtotal = unknown.sumOf { it.subtotal }
-            val share = s.share
-            unknownRevenue += if (s.isNonCash) 0L else if (share == null || share.creditTotal <= 0L) unknownSubtotal
-            else unknownSubtotal * share.cashIn / share.creditTotal
+            if (!s.isInstallment) {
+                unknownQty += unknown.sumOf { it.qty }
+                unknownRevenue += unknown.sumOf { it.subtotal }
+            }
         }
         return Recap(transactions, qty, revenue, cost, profit, unknownQty, unknownRevenue)
     }
@@ -402,8 +415,8 @@ object SalesRecap {
                     dayStart = day,
                     transactions = real.size,
                     qty = real.sumOf { it.qty },
-                    revenue = list.sumOf { it.cashIn },
-                    profit = list.sumOf { it.recognizedProfit }
+                    revenue = real.sumOf { it.salesRevenue },
+                    profit = real.sumOf { it.salesProfit }
                 )
             }
             .sortedByDescending { it.dayStart }

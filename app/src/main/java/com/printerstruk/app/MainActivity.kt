@@ -4576,9 +4576,9 @@ class MainActivity : AppCompatActivity() {
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(time))
 
     /**
-     * Penjualan untuk tampilan Riwayat/rekap berdasarkan uang yang benar-benar masuk:
-     * transaksi cicilan hanya tercatat sebesar DP, dan tiap angsuran muncul saat dibayar.
-     * Panggil dari thread latar.
+     * Data Riwayat/rekap: transaksi cicilan diperluas dengan baris angsuran untuk rincian arus kas.
+     * SalesRecap menghitung omzet, modal, dan keuntungan penuh pada tanggal transaksi barang;
+     * baris angsuran tidak dihitung ulang sebagai penjualan. Panggil dari thread latar.
      */
     private fun salesLedger(): List<Sale> = CreditSales.expand(saleStore.all(), debtStore.all())
 
