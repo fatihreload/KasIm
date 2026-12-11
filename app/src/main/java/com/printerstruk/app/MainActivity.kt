@@ -7847,6 +7847,7 @@ class MainActivity : AppCompatActivity() {
         pr.btnCategory.setOnClickListener { showCategoryDialog() }
         pr.tabProductActions.setOnClickListener { setProductActionsVisible(!productActionsOpen, true) }
         setProductActionsVisible(productActionsOpen, false)
+        attachProductTabToHeader()
         pr.btnToggleProducts.setOnClickListener {
             if (prefs.showProductList || prefs.productNameStockOnly) {
                 prefs.showProductList = false
@@ -8306,6 +8307,24 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Kategori produk ----------
 
+    /** Merapatkan tab + ke tepi bawah bilah judul (mengukur celahnya setelah tata letak, lalu menutupnya). */
+    private fun attachProductTabToHeader() {
+        val tab = binding.sectionProducts.tabProductActions
+        tab.viewTreeObserver.addOnGlobalLayoutListener {
+            val bar = binding.topBar
+            if (!tab.isShown || bar.height == 0) return@addOnGlobalLayoutListener
+            val a = IntArray(2); val b = IntArray(2)
+            bar.getLocationInWindow(a); tab.getLocationInWindow(b)
+            val overlap = dp(2)
+            val delta = (b[1] - (a[1] + bar.height)) + overlap
+            if (kotlin.math.abs(delta) > 1) {
+                val lp = tab.layoutParams as LinearLayout.LayoutParams
+                lp.topMargin -= delta
+                tab.layoutParams = lp
+            }
+        }
+    }
+
     /** Menampilkan / menyembunyikan 4 menu atas halaman Produk dengan gerakan slide ke bawah. */
     private fun setProductActionsVisible(show: Boolean, animate: Boolean) {
         val pr = binding.sectionProducts
@@ -8369,7 +8388,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderCategoryChips() {
         val box = binding.sectionProducts.containerCategoryChips
         box.removeAllViews()
-        binding.sectionProducts.scrollCategoryChips.isVisible = productCategoryFilter != null || allCategoryNames().isNotEmpty()
+        // Daftar kategori tidak ditampilkan di halaman; chip hanya muncul saat satu kategori sedang dipilih.
+        binding.sectionProducts.scrollCategoryChips.isVisible = productCategoryFilter != null
         fun chip(label: String, value: String?) {
             val selected = productCategoryFilter == value
             box.addView(com.google.android.material.button.MaterialButton(
@@ -8390,13 +8410,7 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginEnd = dp(6) })
         }
         // Saat sebuah kategori dipilih, hanya kategori itu yang tampil (ketuk untuk kembali ke semua).
-        if (productCategoryFilter != null) {
-            chip(categoryLabel(productCategoryFilter) + "  ✕", productCategoryFilter)
-            return
-        }
-        val names = allCategoryNames()
-        names.forEach { chip(it, it) }
-        if (names.isNotEmpty() && products.any { it.category.isBlank() }) chip("Tanpa kategori", ProductSearch.NO_CATEGORY)
+        if (productCategoryFilter != null) chip(categoryLabel(productCategoryFilter) + "  ✕", productCategoryFilter)
     }
 
     /**

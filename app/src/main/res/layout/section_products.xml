@@ -139,7 +139,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:gravity="center_vertical"
+        android:gravity="top"
         android:orientation="horizontal">
 
         <com.google.android.material.textfield.TextInputLayout
@@ -163,6 +163,7 @@
             style="@style/Widget.Kasir.Button.Tonal"
             android:layout_width="56dp"
             android:layout_height="56dp"
+            android:layout_gravity="top"
             android:layout_marginStart="8dp"
             android:contentDescription="Kategori produk"
             android:insetBottom="0dp"
