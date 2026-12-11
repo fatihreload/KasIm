@@ -9775,7 +9775,7 @@ class MainActivity : AppCompatActivity() {
         }
         btnLead.setOnClickListener {
             MaterialAlertDialogBuilder(this)
-                .setTitle("Pengingat sebelum buka dan tutup")
+                .setTitle("Pengingat sebelum toko tutup")
                 .setItems(leadValues.map { "$it menit" }.toTypedArray()) { _, which -> lead = leadValues[which]; refresh() }
                 .show()
         }
@@ -9797,8 +9797,8 @@ class MainActivity : AppCompatActivity() {
             box.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
         box.addView(TextView(this).apply {
-            text = "Notifikasi pengingat muncul sebelum jam buka dan sebelum jam tutup, berisi daftar yang perlu dicek " +
-                "(stok, modal kas, hutang, dan lainnya). Ketuk notifikasi untuk langsung membukanya."
+            text = "Notifikasi pengingat hanya muncul sebelum jam tutup, berisi daftar yang perlu dicek " +
+                "(stok akhir, uang di laci, hutang, pesanan, dan rekap penjualan). Ketuk notifikasi untuk langsung membukanya."
             textSize = 12f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             setPadding(0, dp(12), 0, 0)

@@ -90,14 +90,10 @@ object StoreSchedule {
         if (!cfg.enabled || !isOpenDay(cfg, now)) return null
 
         val minuteNow = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        val openReminderAt = cfg.openMin - cfg.leadMin
+        // Checklist Beranda hanya untuk persiapan penutupan toko.
+        // Pemeriksaan sebelum toko buka tidak ditampilkan karena sudah dilakukan sebelumnya.
         val closeReminderAt = cfg.closeMin - cfg.leadMin
-
-        return when {
-            minuteNow < openReminderAt -> null
-            minuteNow < closeReminderAt -> Phase.OPEN
-            else -> Phase.CLOSE
-        }
+        return if (minuteNow >= closeReminderAt) Phase.CLOSE else null
     }
 
     // ---------- Catatan hasil cek hari ini (otomatis dibuang esok hari) ----------
@@ -143,17 +139,16 @@ object StoreSchedule {
         return null
     }
 
-    /** Pasang ulang alarm pengingat buka dan tutup sesuai jadwal toko saat ini. */
+    /** Pasang ulang alarm pengingat sebelum toko tutup sesuai jadwal toko saat ini. */
     fun schedule(c: Context) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         Phase.values().forEach { am.cancel(pendingIntent(c, it)) }
         val cfg = load(c)
         if (!cfg.enabled) return
         val now = System.currentTimeMillis()
-        Phase.values().forEach { phase ->
-            nextTrigger(cfg, phase, now)?.let { at ->
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pendingIntent(c, phase))
-            }
+        // Hanya jadwalkan pengingat menjelang toko tutup.
+        nextTrigger(cfg, Phase.CLOSE, now)?.let { at ->
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pendingIntent(c, Phase.CLOSE))
         }
     }
 
@@ -161,8 +156,8 @@ object StoreSchedule {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Pengingat buka & tutup toko", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "Pengingat cek stok dan lainnya sebelum toko buka dan sebelum toko tutup" }
+                NotificationChannel(CHANNEL_ID, "Pengingat sebelum toko tutup", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Pengingat cek stok dan aktivitas sebelum toko tutup" }
             )
         }
     }
@@ -175,19 +170,16 @@ class StoreScheduleReceiver : BroadcastReceiver() {
         // Jadwalkan pengingat berikutnya dulu, supaya tidak terputus bila notifikasi dilarang.
         StoreSchedule.schedule(context)
         val cfg = StoreSchedule.load(context)
-        if (!cfg.enabled || !StoreSchedule.isOpenDay(cfg)) return
+        // Abaikan alarm buka lama yang mungkin masih tersimpan dari versi sebelumnya.
+        if (phase != StoreSchedule.Phase.CLOSE || !cfg.enabled || !StoreSchedule.isOpenDay(cfg)) return
 
-        val isOpen = phase == StoreSchedule.Phase.OPEN
-        // Kirim juga ke Telegram (bot yang sudah dihubungkan). Tetap terkirim walau notifikasi HP dilarang;
-        // bila sedang offline, pesan masuk antrean dan dikirim saat online.
+        // Kirim pengingat penutupan ke Telegram bila bot sudah dihubungkan.
         runCatching {
             TelegramReporter.init(context.applicationContext)
             val storeName = Prefs(context).storeName.trim().ifBlank { "Toko" }
-            val checks = if (isOpen) listOf("Cek stok toko", "Modal kas hari ini", "Stok menipis / habis", "Produk kedaluwarsa", "Barang hilang", "Printer struk")
-                else listOf("Cek stok akhir hari", "Uang di laci kas", "Hutang pelanggan", "Hutang supplier", "Pesanan nanti", "Rekap penjualan hari ini")
+            val checks = listOf("Cek stok akhir hari", "Uang di laci kas", "Hutang pelanggan", "Hutang supplier", "Pesanan nanti", "Rekap penjualan hari ini")
             val message = buildString {
-                append(if (isOpen) "⏰ <b>Toko buka pukul ${StoreSchedule.fmt(cfg.openMin)} — cek dulu ya</b>\n"
-                    else "⏰ <b>Toko tutup pukul ${StoreSchedule.fmt(cfg.closeMin)} — saatnya cek</b>\n")
+                append("⏰ <b>Toko tutup pukul ${StoreSchedule.fmt(cfg.closeMin)} — saatnya cek</b>\n")
                 append("Toko: ${storeName.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")}\n\n")
                 append("Yang perlu dicek:\n")
                 checks.forEach { append("• $it\n") }
@@ -201,11 +193,8 @@ class StoreScheduleReceiver : BroadcastReceiver() {
         ) return
         StoreSchedule.ensureChannel(context)
 
-        val open = phase == StoreSchedule.Phase.OPEN
-        val title = if (open) "Toko buka pukul ${StoreSchedule.fmt(cfg.openMin)} — cek dulu ya"
-            else "Toko tutup pukul ${StoreSchedule.fmt(cfg.closeMin)} — saatnya cek"
-        val body = if (open) "Cek stok toko, modal kas, stok menipis, kedaluwarsa, barang hilang, dan printer. Ketuk untuk membuka daftar cek."
-            else "Cek stok akhir, uang di laci, hutang jatuh tempo, pesanan nanti, dan rekap hari ini. Ketuk untuk membuka daftar cek."
+        val title = "Toko tutup pukul ${StoreSchedule.fmt(cfg.closeMin)} — saatnya cek"
+        val body = "Cek stok akhir, uang di laci, hutang jatuh tempo, pesanan nanti, dan rekap hari ini. Ketuk untuk membuka daftar cek."
         val tap = Intent(context, MainActivity::class.java).apply {
             putExtra(StoreSchedule.EXTRA_CHECKLIST, phase.name)
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
