@@ -131,15 +131,6 @@
     </style>
 
     <!-- Kotak menu di Beranda -->
-    <style name="HomeTile" parent="Widget.Kasir.Card">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">124dp</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:layout_margin">6dp</item>
-        <item name="android:clickable">true</item>
-        <item name="android:focusable">true</item>
-        <item name="cardCornerRadius">22dp</item>
-    </style>
 
     <style name="HomeTileCompact" parent="Widget.Kasir.Card">
         <item name="android:layout_width">0dp</item>
@@ -177,22 +168,7 @@
         <item name="android:padding">4dp</item>
     </style>
 
-    <style name="HomeTileIcon">
-        <item name="android:layout_width">50dp</item>
-        <item name="android:layout_height">50dp</item>
-        <item name="android:importantForAccessibility">no</item>
-    </style>
 
-    <style name="HomeTileLabel">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">8dp</item>
-        <item name="android:gravity">center</item>
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:lineSpacingMultiplier">0.95</item>
-    </style>
 
     <!-- Baris menu di halaman Lainnya -->
     <style name="MoreRow">

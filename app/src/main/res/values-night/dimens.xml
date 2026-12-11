@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Mode malam tanpa bayangan; garis neon tetap dipertahankan. -->
-    <dimen name="neon_card_elevation">0dp</dimen>
     <dimen name="neon_bar_elevation">0dp</dimen>
 </resources>

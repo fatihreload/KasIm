@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Tinggi bayangan: di mode malam lebih tinggi agar cahaya neon terlihat. -->
-    <dimen name="neon_card_elevation">3dp</dimen>
     <dimen name="neon_bar_elevation">4dp</dimen>
 </resources>
