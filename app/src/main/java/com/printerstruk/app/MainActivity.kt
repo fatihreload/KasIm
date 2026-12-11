@@ -479,7 +479,7 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) MaterialAlertDialogBuilder(this)
                 .setTitle("Pulihkan backup?")
-                .setMessage("Data lokal akan diganti dengan data dari file backup. Sebaiknya buat backup kondisi sekarang terlebih dahulu.")
+                .setMessage("Data toko akan diganti sepenuhnya dengan isi backup, termasuk produk, foto, stok, pelanggan, transaksi, hutang/piutang, cicilan, pengeluaran, modal kas, riwayat, dan pengaturan. File akan diperiksa sebelum dipulihkan. Kondisi data saat ini disimpan sementara agar dapat dikembalikan jika proses gagal. Lisensi tetap terikat pada perangkat ini.")
                 .setPositiveButton("Pulihkan") { _, _ ->
                     runCatching { LocalBackup.restore(this, uri) }
                         .onSuccess {
@@ -6646,7 +6646,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showBackupOptions() {
         MaterialAlertDialogBuilder(this).setTitle("Backup & Restore")
-            .setMessage("Backup otomatis tersimpan di penyimpanan privat aplikasi. Buat file backup manual dan simpan di luar HP agar bisa dipulihkan jika HP rusak atau hilang.")
+            .setMessage("Backup mencakup data toko, foto produk, riwayat transaksi dan cicilan, modal kas, serta pengaturan aplikasi. Lisensi/trial tidak dipindahkan karena terikat pada perangkat. Backup ZIP dapat berisi konfigurasi sensitif seperti token Telegram, jadi simpan di tempat aman. Backup otomatis tersimpan di HP; untuk pindah HP atau berjaga jika HP hilang, Download backup dan simpan di luar HP.")
             .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasIm-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
             .setNeutralButton("Upload / Restore") { _, _ -> restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
             .showWithTopClose("Backup & Restore")

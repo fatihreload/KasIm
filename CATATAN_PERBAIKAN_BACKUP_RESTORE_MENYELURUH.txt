@@ -1,0 +1,14 @@
+PERBAIKAN BACKUP & RESTORE KASIM
+
+1. Format backup ZIP baru versi 2 dengan manifest, waktu pembuatan, nama paket aplikasi, jumlah file, ukuran, dan SHA-256 setiap file.
+2. Isi backup mencakup seluruh file pada penyimpanan privat aplikasi (termasuk foto produk, bukti/evidence, logo, latar, riwayat, data transaksi, stok, hutang/piutang, cicilan, modal kas, dan arsip), SharedPreferences, serta folder database lokal jika ada.
+3. File backup otomatis internal tidak dimasukkan ke dalam ZIP agar tidak membuat backup bersarang.
+4. Preferensi lisensi/trial yang terikat perangkat (kasir_pintar_license.xml) sengaja tidak diekspor dan tidak ditimpa saat restore. Lisensi tetap mengikuti perangkat, bukan dipindahkan ke HP lain.
+5. Restore memvalidasi format, nama entri, duplikasi, jumlah file, ukuran, SHA-256, batas jumlah file, batas ukuran total, dan keberadaan data produk sebelum mengganti data aktif.
+6. Restore mengganti isi folder data toko dan preferensi secara penuh agar file lama yang tidak ada di backup tidak tertinggal. Backup otomatis lokal dan lisensi perangkat tetap dipertahankan.
+7. Sebelum restore, data aktif disalin ke snapshot rollback. Jika penyalinan data baru gagal, snapshot dikembalikan.
+8. Backup v1 dari versi sebelumnya tetap didukung untuk restore.
+9. ZIP tidak dienkripsi. File dapat berisi pengaturan sensitif seperti token Telegram; simpan di lokasi aman dan jangan bagikan sembarangan.
+
+CATATAN BUILD
+Build Gradle belum dapat dijalankan di lingkungan ini karena distribusi Gradle 8.9 tidak tersedia secara lokal dan akses internet untuk mengunduhnya tidak tersedia. Source diperiksa dengan kompilasi sintaks Kotlin menggunakan stub Android minimal; build akhir tetap perlu diverifikasi melalui GitHub Actions.

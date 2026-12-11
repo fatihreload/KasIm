@@ -62,121 +62,253 @@ class StockMovementStore(context: Context) {
     private fun clean(s:String)=s.replace('\t',' ').replace('\n',' ').replace('\r',' ').trim()
 }
 
-/** Backup ZIP lokal. Restore divalidasi dan diekstrak ke staging sebelum file aktif diganti. */
+/** Backup ZIP lokal dengan manifest, pemeriksaan integritas, dan restore penuh yang dapat di-rollback. */
 object LocalBackup {
     private val autoBackupRunning = AtomicBoolean(false)
-    private const val MAX_ENTRIES = 5000
-    private const val MAX_UNCOMPRESSED = 100L * 1024L * 1024L
+    private const val MAX_ENTRIES = 10000
+    private const val MAX_UNCOMPRESSED = 512L * 1024L * 1024L
+    private const val INFO_ENTRY = "backup.info"
+    private const val FORMAT_NAME = "KasImBackup"
+    private const val FORMAT_VERSION = 2
+    // Lisensi/trial terikat perangkat; jangan dipindahkan melalui backup ke HP lain.
+    private const val DEVICE_LICENSE_PREFS = "kasir_pintar_license.xml"
+    private const val AUTO_BACKUP_FILE = "auto_backup.kaspin"
 
-    fun export(context: Context, uri: Uri) {
-        context.contentResolver.openOutputStream(uri)?.use { raw ->
-            ZipOutputStream(raw).use { zip ->
-                val files = context.filesDir.walkTopDown().filter { it.isFile && it.name != "auto_backup.kaspin" }.toList()
-                files.forEach { file ->
-                    val name = "files/" + file.relativeTo(context.filesDir).invariantSeparatorsPath
-                    zip.putNextEntry(ZipEntry(name)); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
-                }
-                val prefs = File(context.applicationInfo.dataDir, "shared_prefs")
-                prefs.listFiles()?.filter { it.isFile }?.forEach { file ->
-                    zip.putNextEntry(ZipEntry("prefs/${file.name}")); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
-                }
-                zip.putNextEntry(ZipEntry("backup.info")); zip.write("KasPin By Fatih backup v1".toByteArray()); zip.closeEntry()
-            }
-        } ?: error("Tidak dapat membuat file backup")
+    private data class BackupItem(val zipPath: String, val file: File, val size: Long, val sha256: String)
+
+    private fun isDeviceLicensePref(name: String): Boolean =
+        name == DEVICE_LICENSE_PREFS || name.startsWith("$DEVICE_LICENSE_PREFS.")
+
+    private fun collectItems(context: Context): List<BackupItem> {
+        val result = mutableListOf<BackupItem>()
+        context.filesDir.walkTopDown().filter { it.isFile && it.name != AUTO_BACKUP_FILE && it.name != "auto_backup.tmp" }.forEach { file ->
+            result += BackupItem("files/" + file.relativeTo(context.filesDir).invariantSeparatorsPath, file, file.length(), sha256(file))
+        }
+        val prefs = File(context.applicationInfo.dataDir, "shared_prefs")
+        prefs.listFiles()?.filter { it.isFile && !isDeviceLicensePref(it.name) }?.forEach { file ->
+            result += BackupItem("prefs/${file.name}", file, file.length(), sha256(file))
+        }
+        // Disiapkan juga untuk database lokal bila modul berikutnya menggunakannya.
+        val databases = File(context.applicationInfo.dataDir, "databases")
+        databases.listFiles()?.filter { it.isFile }?.forEach { file ->
+            result += BackupItem("db/${file.name}", file, file.length(), sha256(file))
+        }
+        return result
     }
 
-    /**
-     * Menjalankan backup otomatis di thread latar agar perpindahan layar/tema
-     * tidak tertahan oleh proses kompresi file di main thread.
-     * Backup yang sedang berjalan tidak digandakan.
-     */
+    private fun sha256(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun manifest(context: Context, items: List<BackupItem>): ByteArray {
+        val rows = org.json.JSONArray()
+        items.forEach { item ->
+            rows.put(org.json.JSONObject().put("path", item.zipPath).put("size", item.size).put("sha256", item.sha256))
+        }
+        return org.json.JSONObject()
+            .put("format", FORMAT_NAME)
+            .put("version", FORMAT_VERSION)
+            .put("createdAt", System.currentTimeMillis())
+            .put("package", context.packageName)
+            .put("fileCount", items.size)
+            .put("files", rows)
+            .toString().toByteArray(Charsets.UTF_8)
+    }
+
+    private fun writeZip(context: Context, output: java.io.OutputStream) {
+        val items = collectItems(context)
+        ZipOutputStream(output.buffered()).use { zip ->
+            items.forEach { item ->
+                zip.putNextEntry(ZipEntry(item.zipPath))
+                item.file.inputStream().buffered().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+            zip.putNextEntry(ZipEntry(INFO_ENTRY))
+            zip.write(manifest(context, items))
+            zip.closeEntry()
+        }
+    }
+
+    fun export(context: Context, uri: Uri) {
+        val output = context.contentResolver.openOutputStream(uri) ?: error("Tidak dapat membuat file backup")
+        output.use { writeZip(context, it) }
+    }
+
+    /** Backup otomatis dijalankan di thread latar agar UI tidak tertahan. */
     fun autoBackupAsync(context: Context) {
         if (!autoBackupRunning.compareAndSet(false, true)) return
         Thread({
-            try {
-                autoBackup(context.applicationContext)
-            } finally {
-                autoBackupRunning.set(false)
-            }
-        }, "kaspin-auto-backup").start()
+            try { autoBackup(context.applicationContext) }
+            finally { autoBackupRunning.set(false) }
+        }, "kasim-auto-backup").start()
     }
 
     fun autoBackup(context: Context) {
         runCatching {
-            val target = File(context.filesDir, "auto_backup.kaspin")
+            val target = File(context.filesDir, AUTO_BACKUP_FILE)
             val temp = File(context.filesDir, "auto_backup.tmp")
-            ZipOutputStream(temp.outputStream()).use { zip ->
-                context.filesDir.walkTopDown().filter { it.isFile && it != target && it != temp }.forEach { file ->
-                    zip.putNextEntry(ZipEntry("files/" + file.relativeTo(context.filesDir).invariantSeparatorsPath))
-                    file.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
-                }
-                val prefs = File(context.applicationInfo.dataDir, "shared_prefs")
-                prefs.listFiles()?.filter { it.isFile }?.forEach { file ->
-                    zip.putNextEntry(ZipEntry("prefs/${file.name}")); file.inputStream().use { it.copyTo(zip) }; zip.closeEntry()
-                }
-                zip.putNextEntry(ZipEntry("backup.info")); zip.write("KasPin By Fatih backup v1".toByteArray()); zip.closeEntry()
-            }
+            temp.outputStream().use { writeZip(context, it) }
             if (!temp.renameTo(target)) { temp.copyTo(target, overwrite = true); temp.delete() }
         }
     }
 
+    private fun copyTree(source: File, destination: File) {
+        if (!source.exists()) return
+        source.walkTopDown().filter { it.isFile }.forEach { src ->
+            val dst = File(destination, src.relativeTo(source).path)
+            dst.parentFile?.mkdirs()
+            src.copyTo(dst, overwrite = true)
+        }
+    }
+
+    private fun clearChildren(directory: File, preserve: Set<String> = emptySet()) {
+        directory.listFiles()?.forEach { child ->
+            if (child.name !in preserve) child.deleteRecursively()
+        }
+    }
+
+    private fun validateEntryName(raw: String): String {
+        val name = raw.replace('\\', '/')
+        require(name.isNotBlank() && !name.startsWith('/') && !name.contains(':') &&
+            name.split('/').none { it.isBlank() || it == "." || it == ".." }) { "Struktur backup tidak aman" }
+        require(name == INFO_ENTRY || name.startsWith("files/") || name.startsWith("prefs/") || name.startsWith("db/")) { "Format backup tidak dikenal" }
+        return name
+    }
+
     fun restore(context: Context, uri: Uri) {
         val staging = File(context.cacheDir, "restore_staging").apply { deleteRecursively(); mkdirs() }
-        var count = 0; var total = 0L; var hasInfo = false
-        context.contentResolver.openInputStream(uri)?.use { input -> ZipInputStream(input).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                count++; require(count <= MAX_ENTRIES) { "Backup berisi terlalu banyak file" }
-                val name = entry.name.replace('\\','/')
-                require(!name.startsWith("/") && !name.split('/').any { it == ".." }) { "Struktur backup tidak aman" }
-                if (name == "backup.info") { hasInfo = true; zip.closeEntry(); continue }
-                require(name.startsWith("files/") || name.startsWith("prefs/")) { "Format backup tidak dikenal" }
-                val dest = File(staging, name).canonicalFile
-                require(dest.path.startsWith(staging.canonicalPath + File.separator)) { "Isi backup tidak valid" }
-                dest.parentFile?.mkdirs()
-                dest.outputStream().use { out ->
-                    val buffer=ByteArray(8192); while(true){ val n=zip.read(buffer); if(n<0) break; total+=n; require(total<=MAX_UNCOMPRESSED){"Ukuran backup terlalu besar"}; out.write(buffer,0,n) }
-                }
-                zip.closeEntry()
-            }
-        } } ?: error("File backup tidak bisa dibuka")
-        require(hasInfo) { "File ini bukan backup KasPin By Fatih" }
-        val stagedProducts = File(staging, "files/products.tsv")
-        val stagedProductsEceran = File(staging, "files/products_eceran.tsv")
-        require(stagedProducts.exists() || stagedProductsEceran.exists()) { "Data produk tidak ditemukan dalam backup" }
-        // Buat snapshot rollback terlebih dahulu. Jika penyalinan gagal, file lama dipulihkan.
-        val liveFiles = context.filesDir
-        val rollback = File(context.cacheDir, "restore_rollback").apply { deleteRecursively(); mkdirs() }
-        val livePrefs = File(context.applicationInfo.dataDir, "shared_prefs")
-        val rollbackFiles = File(rollback, "files").apply { mkdirs() }
-        liveFiles.walkTopDown().filter { it.isFile && it.name != "auto_backup.kaspin" }.forEach { src ->
-            val dst = File(rollbackFiles, src.relativeTo(liveFiles).path); dst.parentFile?.mkdirs(); src.copyTo(dst, overwrite = true)
-        }
-        val rollbackPrefs = File(rollback, "prefs").apply { mkdirs() }
-        livePrefs.listFiles()?.filter { it.isFile }?.forEach { src -> src.copyTo(File(rollbackPrefs, src.name), overwrite = true) }
+        val stagedFiles = File(staging, "files")
+        val stagedPrefs = File(staging, "prefs")
+        val stagedDb = File(staging, "db")
+        var count = 0
+        var total = 0L
+        var infoText: String? = null
+        val seen = HashSet<String>()
         try {
-            val stagedFiles = File(staging, "files")
-            stagedFiles.walkTopDown().filter { it.isFile }.forEach { src ->
-                val relative = src.relativeTo(stagedFiles)
-                val dst = File(liveFiles, relative.path); dst.parentFile?.mkdirs()
-                src.copyTo(dst, overwrite = true)
+            val input = context.contentResolver.openInputStream(uri) ?: error("File backup tidak bisa dibuka")
+            input.use { raw -> ZipInputStream(raw.buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (entry.isDirectory) { zip.closeEntry(); continue }
+                    count++
+                    require(count <= MAX_ENTRIES) { "Backup berisi terlalu banyak file" }
+                    val name = validateEntryName(entry.name)
+                    require(seen.add(name)) { "Backup berisi nama file ganda: $name" }
+                    if (name == INFO_ENTRY) {
+                        val bytes = zip.readBytes()
+                        require(bytes.size <= 2 * 1024 * 1024) { "Informasi backup tidak valid" }
+                        infoText = String(bytes, Charsets.UTF_8)
+                    } else {
+                        val root = when {
+                            name.startsWith("files/") -> stagedFiles
+                            name.startsWith("prefs/") -> stagedPrefs
+                            else -> stagedDb
+                        }
+                        val relative = name.substringAfter('/')
+                        require(relative.isNotBlank()) { "Nama file backup tidak valid" }
+                        val destination = File(root, relative).canonicalFile
+                        require(destination.path.startsWith(root.canonicalPath + File.separator)) { "Isi backup tidak valid" }
+                        destination.parentFile?.mkdirs()
+                        destination.outputStream().buffered().use { out ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                val n = zip.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                require(total <= MAX_UNCOMPRESSED) { "Ukuran backup melebihi batas 512 MB" }
+                                out.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            } }
+
+            val info = infoText ?: error("Informasi backup tidak ditemukan")
+            val manifestV2 = runCatching { org.json.JSONObject(info) }.getOrNull()
+            val manifestItems = if (manifestV2 != null) {
+                require(manifestV2.optString("format") == FORMAT_NAME) { "File bukan backup KasIm yang valid" }
+                require(manifestV2.optInt("version", -1) == FORMAT_VERSION) { "Versi backup tidak didukung" }
+                require(manifestV2.optString("package") == context.packageName) { "Backup berasal dari aplikasi yang berbeda" }
+                val rows = manifestV2.optJSONArray("files") ?: error("Daftar isi backup tidak ditemukan")
+                require(manifestV2.optInt("fileCount", -1) == rows.length()) { "Jumlah file pada manifest tidak cocok" }
+                require(rows.length() == seen.size - 1) { "Jumlah file backup tidak cocok" }
+                val manifestPaths = HashSet<String>()
+                (0 until rows.length()).map { rows.getJSONObject(it) }.also { entries ->
+                    entries.forEach { row -> require(manifestPaths.add(row.getString("path"))) { "Manifest berisi file ganda" } }
+                    require(manifestPaths == seen - INFO_ENTRY) { "Daftar isi backup tidak lengkap" }
+                }
+            } else {
+                require(info.trim() == "KasPin By Fatih backup v1") { "File bukan backup KasIm yang valid" }
+                emptyList()
             }
-            val stagedPrefs = File(staging, "prefs")
-            if (stagedPrefs.exists()) stagedPrefs.listFiles()?.forEach { src ->
-                val dst = File(livePrefs, src.name); dst.parentFile?.mkdirs(); src.copyTo(dst, overwrite = true)
+
+            if (manifestV2 != null) {
+                manifestItems.forEach { row ->
+                    val path = row.getString("path")
+                    require(path in seen && path != INFO_ENTRY) { "File dalam manifest tidak ditemukan: $path" }
+                    val root = when {
+                        path.startsWith("files/") -> stagedFiles
+                        path.startsWith("prefs/") -> stagedPrefs
+                        else -> stagedDb
+                    }
+                    val file = File(root, path.substringAfter('/'))
+                    require(file.isFile && file.length() == row.getLong("size")) { "Ukuran file backup tidak cocok: $path" }
+                    require(sha256(file).equals(row.getString("sha256"), ignoreCase = true)) { "Pemeriksaan integritas gagal: $path" }
+                }
             }
-        } catch (failure: Exception) {
-            rollbackFiles.walkTopDown().filter { it.isFile }.forEach { src ->
-                val dst = File(liveFiles, src.relativeTo(rollbackFiles).path); dst.parentFile?.mkdirs(); src.copyTo(dst, overwrite = true)
+            require(File(stagedFiles, "products.tsv").exists() || File(stagedFiles, "products_eceran.tsv").exists()) {
+                "Data produk tidak ditemukan dalam backup"
             }
-            rollbackPrefs.listFiles()?.filter { it.isFile }?.forEach { src -> src.copyTo(File(livePrefs, src.name), overwrite = true) }
-            throw failure
+
+            // Jangan pernah memulihkan lisensi/trial perangkat dari arsip lama versi 1.
+            stagedPrefs.listFiles()?.filter { isDeviceLicensePref(it.name) }?.forEach { it.delete() }
+
+            // Snapshot penuh sebelum perubahan. Lisensi perangkat tetap dipertahankan di lokasi aktif.
+            val rollback = File(context.cacheDir, "restore_rollback").apply { deleteRecursively(); mkdirs() }
+            val liveFiles = context.filesDir
+            val livePrefs = File(context.applicationInfo.dataDir, "shared_prefs")
+            val rollbackFiles = File(rollback, "files").apply { mkdirs() }
+            val rollbackPrefs = File(rollback, "prefs").apply { mkdirs() }
+            copyTree(liveFiles, rollbackFiles)
+            copyTree(livePrefs, rollbackPrefs)
+            val rollbackDb = File(rollback, "db").apply { mkdirs() }
+            copyTree(File(context.applicationInfo.dataDir, "databases"), rollbackDb)
+            try {
+                clearChildren(liveFiles, setOf(AUTO_BACKUP_FILE))
+                copyTree(stagedFiles, liveFiles)
+                livePrefs.mkdirs()
+                clearChildren(livePrefs, setOf(DEVICE_LICENSE_PREFS, "$DEVICE_LICENSE_PREFS.bak"))
+                copyTree(stagedPrefs, livePrefs)
+                val liveDb = File(context.applicationInfo.dataDir, "databases")
+                liveDb.mkdirs()
+                clearChildren(liveDb)
+                copyTree(stagedDb, liveDb)
+            } catch (failure: Exception) {
+                clearChildren(liveFiles)
+                copyTree(rollbackFiles, liveFiles)
+                livePrefs.mkdirs()
+                clearChildren(livePrefs)
+                copyTree(rollbackPrefs, livePrefs)
+                val liveDb = File(context.applicationInfo.dataDir, "databases")
+                val rollbackDb = File(rollback, "db")
+                liveDb.mkdirs()
+                clearChildren(liveDb)
+                copyTree(rollbackDb, liveDb)
+                throw failure
+            } finally {
+                rollback.deleteRecursively()
+            }
         } finally {
-            rollback.deleteRecursively(); staging.deleteRecursively()
+            staging.deleteRecursively()
         }
     }
 }
-
 
 /** Penanda struk pembelian yang sudah diimpor untuk mencegah stok/pengeluaran tercatat ganda. */
 class PurchaseImportStore(context: Context) {
