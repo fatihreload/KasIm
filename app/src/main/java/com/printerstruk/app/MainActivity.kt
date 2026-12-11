@@ -11383,10 +11383,19 @@ class MainActivity : AppCompatActivity() {
         h.txtProfit.setTextColor(
             ContextCompat.getColor(this, if (recap.profit < 0) R.color.on_hero_negative else R.color.on_hero)
         )
-        h.txtRevenue.text = "Rp ${ReceiptFormatter.rupiah(recap.revenue)}"
-        h.txtCost.text = "Rp ${ReceiptFormatter.rupiah(recap.cost)}"
-        h.txtTxCount.text = recap.transactions.toString()
-        h.txtQtySold.text = "${recap.qty} pcs"
+        // Kartu utama memisahkan penjualan reguler (Cash/Transfer/QRIS) dari transaksi cicilan.
+        // Modal cicilan ditampilkan tersendiri agar tidak tercampur dengan modal penjualan reguler.
+        val regularSales = list.filter { !it.isCredit && !it.isInstallment }
+        val creditSales = list.filter { it.isCredit && !it.isInstallment }
+        val regularRevenue = regularSales.sumOf { it.salesRevenue }
+        val regularCost = regularSales.sumOf { it.cost }
+        val creditCost = creditSales.sumOf { it.cost }
+
+        h.txtRevenue.text = "Rp ${ReceiptFormatter.rupiah(regularRevenue)}"
+        h.txtCost.text = "Rp ${ReceiptFormatter.rupiah(regularCost)}"
+        h.txtTxCount.text = regularSales.size.plus(creditSales.size).toString()
+        h.txtQtySoldLabel.text = "Modal Cicilan"
+        h.txtQtySold.text = "Rp ${ReceiptFormatter.rupiah(creditCost)}"
         h.txtUnknownCost.isVisible = recap.unknownCostQty > 0
         h.txtUnknownCost.text = "* ${recap.unknownCostQty} barang terjual (Rp ${ReceiptFormatter.rupiah(recap.unknownCostRevenue)}) " +
             "belum ada modalnya, jadi tidak ikut dihitung dalam keuntungan. Isi modal di menu Produk " +

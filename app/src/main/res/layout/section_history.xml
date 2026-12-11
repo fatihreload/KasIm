@@ -207,8 +207,9 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/txtQtySoldLabel"
                         style="@style/StatLabel"
-                        android:text="Barang terjual" />
+                        android:text="Modal Cicilan" />
 
                     <TextView
                         android:id="@+id/txtQtySold"
