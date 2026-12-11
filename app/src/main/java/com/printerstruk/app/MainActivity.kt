@@ -7284,6 +7284,7 @@ class MainActivity : AppCompatActivity() {
     /** 1 = pilih produk (grid + keranjang), 2 = pembayaran. */
     private var receiptStep = 1
     private val gridBadges = mutableMapOf<Long, TextView>()
+    private val gridStocks = mutableMapOf<Long, TextView>()
 
     private fun applyReceiptStep() {
         val r = binding.sectionReceipt
@@ -7314,6 +7315,7 @@ class MainActivity : AppCompatActivity() {
         val found = if (query.isBlank()) emptyList() else ProductSearch.filter(products, query).take(MAX_PRODUCT_ROWS)
         r.gridProducts.removeAllViews()
         gridBadges.clear()
+        gridStocks.clear()
         // Tanpa pencarian tidak ada teks apa pun; pesan hanya muncul bila memang kosong / tidak ditemukan.
         r.txtGridEmpty.isVisible = found.isEmpty() && (products.isEmpty() || query.isNotBlank())
         r.txtGridEmpty.text = if (products.isEmpty()) "Belum ada produk. Tambah dulu di menu Produk." else "Produk tidak ditemukan."
@@ -7345,7 +7347,8 @@ class MainActivity : AppCompatActivity() {
         val unit = p.sellUnits().first()
         t.txtTilePrice.text = "Rp ${ReceiptFormatter.rupiah(p.priceForUnit(unit.unitQty, unit.price))}"
         val outOfStock = p.trackStock && p.stock <= 0
-        t.txtTileStock.text = if (p.trackStock) "Stok ${p.stock}" else ""
+        t.txtTileStock.text = if (p.trackStock) "Stok ${(availableStock(p) - cartRencengOf(p.id)).coerceAtLeast(0)}" else ""
+        gridStocks[p.id] = t.txtTileStock
         if (StockOps.isLow(p) || ExpiryOps.isExpired(p)) t.txtTileStock.setTextColor(errorColor)
         if (outOfStock) t.root.alpha = 0.5f
         bindProductPhoto(t.imgTilePhoto, p.id, 72)
@@ -7367,6 +7370,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshGridBadges() {
+        gridStocks.forEach { (id, view) ->
+            val gp = products.firstOrNull { it.id == id } ?: return@forEach
+            if (gp.trackStock) view.text = "Stok ${(availableStock(gp) - cartRencengOf(id)).coerceAtLeast(0)}"
+        }
         gridBadges.forEach { (id, badge) ->
             val qty = items.filter { it.productId == id }.sumOf { it.qty }
             badge.isVisible = qty > 0
@@ -7554,7 +7561,10 @@ class MainActivity : AppCompatActivity() {
             })
             // Stok tersedia dalam satuan ini (stok disimpan dalam satuan dasar, dibagi isi satuan).
             if (p.trackStock) {
-                val unitStock = if (p.stock <= 0) p.stock else p.stock / unit.unitQty.coerceAtLeast(1)
+                // Stok sisa = stok tersedia dikurangi isi keranjang (semua satuan produk ini), lalu dibagi isi satuan.
+                // Barang dihapus dari keranjang -> otomatis kembali ke stok awal.
+                val remainingBase = (availableStock(p) - cartRencengOf(p.id)).coerceAtLeast(0)
+                val unitStock = remainingBase / unit.unitQty.coerceAtLeast(1)
                 val low = unitStock <= StockOps.LOW_STOCK
                 textColumn.addView(TextView(this).apply {
                     text = "Stok $unitStock ${unit.label}"
