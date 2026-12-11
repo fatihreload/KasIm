@@ -7845,7 +7845,7 @@ class MainActivity : AppCompatActivity() {
         }
         pr.inputProductSearch.doAfterTextChanged { renderProducts() }
         pr.btnCategory.setOnClickListener { showCategoryDialog() }
-        pr.btnToggleProductActions.setOnClickListener { setProductActionsVisible(!productActionsOpen, true) }
+        pr.tabProductActions.setOnClickListener { setProductActionsVisible(!productActionsOpen, true) }
         setProductActionsVisible(productActionsOpen, false)
         pr.btnToggleProducts.setOnClickListener {
             if (prefs.showProductList || prefs.productNameStockOnly) {
@@ -8311,8 +8311,8 @@ class MainActivity : AppCompatActivity() {
         val pr = binding.sectionProducts
         val box = pr.containerProductActions
         productActionsOpen = show
-        ButtonIcons.setIcon(pr.btnToggleProductActions, if (show) R.drawable.btn3d_minus else R.drawable.btn3d_plus, 28, 0)
-        pr.btnToggleProductActions.contentDescription = if (show) "Sembunyikan menu produk" else "Tampilkan menu produk"
+        pr.imgToggleProductActions.setImageResource(if (show) R.drawable.btn3d_minus else R.drawable.btn3d_plus)
+        pr.tabProductActions.contentDescription = if (show) "Sembunyikan menu produk" else "Tampilkan menu produk"
         if (!animate) {
             box.layoutParams.height = LinearLayout.LayoutParams.WRAP_CONTENT
             box.isVisible = show
@@ -8369,6 +8369,7 @@ class MainActivity : AppCompatActivity() {
     private fun renderCategoryChips() {
         val box = binding.sectionProducts.containerCategoryChips
         box.removeAllViews()
+        binding.sectionProducts.scrollCategoryChips.isVisible = productCategoryFilter != null || allCategoryNames().isNotEmpty()
         fun chip(label: String, value: String?) {
             val selected = productCategoryFilter == value
             box.addView(com.google.android.material.button.MaterialButton(

@@ -8,25 +8,26 @@
     android:paddingEnd="16dp"
     android:paddingBottom="24dp">
 
-    <!-- Tombol + di tengah: menampilkan / menyembunyikan 4 menu (Tambah produk, Scan, Buat barcode, Duplikat) -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnToggleProductActions"
-        style="@style/Widget.Kasir.Button.Tonal"
-        android:layout_width="72dp"
-        android:layout_height="48dp"
+    <!-- Tab + di tengah, menempel di bawah bilah judul: menampilkan / menyembunyikan 4 menu produk -->
+    <FrameLayout
+        android:id="@+id/tabProductActions"
+        android:layout_width="84dp"
+        android:layout_height="44dp"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="-4dp"
+        android:background="@drawable/bg_product_tab"
+        android:clickable="true"
         android:contentDescription="Tampilkan menu produk"
-        android:insetBottom="0dp"
-        android:insetTop="0dp"
-        android:minHeight="0dp"
-        android:minWidth="0dp"
-        android:padding="0dp"
-        app:icon="@drawable/btn3d_plus"
-        app:iconGravity="textStart"
-        app:iconPadding="0dp"
-        app:iconSize="28dp"
-        app:iconTint="@null" />
+        android:focusable="true">
+
+        <ImageView
+            android:id="@+id/imgToggleProductActions"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/btn3d_plus" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/containerProductActions"
@@ -133,67 +134,66 @@
 
     </LinearLayout>
 
-    <com.google.android.material.textfield.TextInputLayout
-        style="@style/FieldLayout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:hint="Cari produk (nama atau barcode)"
-        app:endIconMode="clear_text">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/inputProductSearch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:imeOptions="actionSearch"
-            android:inputType="text" />
-    </com.google.android.material.textfield.TextInputLayout>
-
-    <!-- Kategori: tombol buka daftar kategori (dengan pencarian) + deretan chip untuk memilih cepat -->
+    <!-- Cari produk + tombol Kategori di sampingnya -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="6dp"
+        android:layout_marginTop="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
+
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/FieldLayout"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="Cari produk (nama atau barcode)"
+            app:endIconMode="clear_text">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/inputProductSearch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionSearch"
+                android:inputType="text" />
+        </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCategory"
             style="@style/Widget.Kasir.Button.Tonal"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginEnd="8dp"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="Kategori produk"
             android:insetBottom="0dp"
             android:insetTop="0dp"
-            android:maxLines="1"
             android:minHeight="0dp"
-            android:paddingEnd="12dp"
-            android:paddingStart="10dp"
-            android:text="Kategori"
-            android:textSize="13sp"
+            android:minWidth="0dp"
+            android:padding="0dp"
             app:icon="@drawable/btn3d_category"
             app:iconGravity="textStart"
-            app:iconPadding="6dp"
-            app:iconSize="24dp"
+            app:iconPadding="0dp"
+            app:iconSize="32dp"
             app:iconTint="@null" />
-
-        <HorizontalScrollView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:overScrollMode="never"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:id="@+id/containerCategoryChips"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
     </LinearLayout>
+
+
+    <!-- Deretan chip kategori untuk memilih cepat (disembunyikan bila belum ada kategori) -->
+    <HorizontalScrollView
+        android:id="@+id/scrollCategoryChips"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/containerCategoryChips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
 
     <!-- Satu baris ringkas: tampil/sembunyi produk, nama & stok saja, dan ikon pilih-hapus -->
     <LinearLayout

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode malam: warna dasar bilah judul + garis neon; garis atas digeser keluar agar menyatu dengan bilah judul -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="-3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF17365F" />
+            <stroke android:width="2dp" android:color="@color/neon_line" />
+            <corners
+                android:bottomLeftRadius="22dp"
+                android:bottomRightRadius="22dp" />
+        </shape>
+    </item>
+</layer-list>
