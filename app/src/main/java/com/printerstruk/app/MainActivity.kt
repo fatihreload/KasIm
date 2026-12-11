@@ -7544,13 +7544,25 @@ class MainActivity : AppCompatActivity() {
                 scaleType = ImageView.ScaleType.FIT_START
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(dp(92), dp(30)))
-            row.addView(TextView(this).apply {
+            val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            textColumn.addView(TextView(this).apply {
                 text = labels[index].removePrefix(unit.label).trimStart(' ', '•')
                     .let { if (it.isBlank()) labels[index] else it.trim() }
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+            })
+            // Stok tersedia dalam satuan ini (stok disimpan dalam satuan dasar, dibagi isi satuan).
+            if (p.trackStock) {
+                val unitStock = if (p.stock <= 0) p.stock else p.stock / unit.unitQty.coerceAtLeast(1)
+                val low = unitStock <= StockOps.LOW_STOCK
+                textColumn.addView(TextView(this).apply {
+                    text = "Stok $unitStock ${unit.label}"
+                    textSize = 13f
+                    setTextColor(ContextCompat.getColor(this@MainActivity, if (low) R.color.status_error else R.color.status_ok))
+                })
+            }
+            row.addView(textColumn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
             column.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         // Judul cukup nama produk.
@@ -8199,7 +8211,7 @@ class MainActivity : AppCompatActivity() {
             val u = ItemProductUnitBinding.inflate(layoutInflater, c.cardUnitsContainer, false)
             u.imgUnitIcon.setImageResource(unitTextRes(unit.label))
             val salePrice = p.priceForUnit(unit.unitQty, unit.price)
-            u.txtUnitLabel.text = if (unit.unitQty > 1) "${unit.label} (isi ${unit.unitQty})" else unit.label
+            u.txtUnitLabel.text = unit.label
             u.txtUnitPrice.text = "Rp. ${ReceiptFormatter.rupiah(salePrice)}"
             if (unit.cost > 0L) {
                 val profit = salePrice - unit.cost
