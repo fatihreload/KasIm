@@ -407,7 +407,7 @@ class MainActivity : AppCompatActivity() {
             if (granted) {
                 refreshDevices(requestIfNeeded = true)
             } else {
-                setStatus("Izin Bluetooth ditolak. Izinkan di Pengaturan > Aplikasi > KasPin By Fatih.", R.color.status_error)
+                setStatus("Izin Bluetooth ditolak. Izinkan di Pengaturan > Aplikasi > KasIm Kasir Pintar.", R.color.status_error)
             }
         }
 
@@ -525,7 +525,7 @@ class MainActivity : AppCompatActivity() {
                 scanCallback = null
                 showError(
                     "Izin kamera ditolak, jadi scan barcode tidak bisa dipakai.\n\n" +
-                        "Untuk mengizinkan: Pengaturan HP > Aplikasi > KasPin By Fatih > Izin > Kamera."
+                        "Untuk mengizinkan: Pengaturan HP > Aplikasi > KasIm Kasir Pintar > Izin > Kamera."
                 )
             }
         }
@@ -1526,7 +1526,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             null
         }
-        m.txtAppVersion.text = if (version.isNullOrBlank()) "KasPin By Fatih" else "KasPin By Fatih versi $version"
+        m.txtAppVersion.text = if (version.isNullOrBlank()) "KasIm Kasir Pintar V2.1" else "KasIm Kasir Pintar V$version"
 
         // Menu bawah disembunyikan saat keyboard terbuka, agar ruang isian lebih lega.
         binding.rootLayout.viewTreeObserver.addOnGlobalLayoutListener {
@@ -6829,7 +6829,7 @@ class MainActivity : AppCompatActivity() {
             homeYesterdaySoFar = TrafficCalc.yesterdaySoFar(all, System.currentTimeMillis(), TimeZone.getDefault())
 
             h.recentContainer.removeAllViews()
-            val recent = all.sortedByDescending { it.time }.take(RECENT_ROWS)
+            val recent = today.sortedByDescending { it.time }.take(RECENT_ROWS)
             val timeFormat = SimpleDateFormat("d MMM yyyy, HH:mm", localeId)
             recent.forEachIndexed { index, sale ->
                 if (index > 0) {
@@ -11937,7 +11937,7 @@ class MainActivity : AppCompatActivity() {
             val testToken = token
             val testChat = chatId
             val text = TelegramFormat.notice(
-                "✅", "Tes laporan KasPin By Fatih", prefs.storeName,
+                "✅", "Tes laporan KasIm Kasir Pintar", prefs.storeName,
                 "Jika pesan ini masuk, laporan Telegram sudah siap dipakai.", nowText()
             )
             tb.btnTelegramTest.isEnabled = false
@@ -12985,7 +12985,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
                 val manager = getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
-                val jobName = "Tes KasPin By Fatih"
+                val jobName = "Tes KasIm Kasir Pintar"
                 manager.print(jobName, view.createPrintDocumentAdapter(jobName), null)
             }
         }
