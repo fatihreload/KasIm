@@ -48,6 +48,23 @@ class ProductImageStore(context: Context) {
         return writeTemp(bitmap)
     }
 
+    /** Memuat gambar galeri (sudah diputar sesuai EXIF) dalam ukuran cukup besar untuk dipotong. */
+    fun loadForCrop(uri: Uri): Bitmap = decode(
+        open = { appContext.contentResolver.openInputStream(uri) },
+        orientation = { readOrientation { appContext.contentResolver.openInputStream(uri) } },
+        maxSide = CROP_SOURCE_SIDE
+    ) ?: throw IllegalArgumentException("Gambar tidak dapat dibaca")
+
+    /** Memuat foto kamera (file) dalam ukuran cukup besar untuk dipotong. */
+    fun loadForCrop(file: File): Bitmap = decode(
+        open = { file.inputStream() },
+        orientation = { readOrientation { file.inputStream() } },
+        maxSide = CROP_SOURCE_SIDE
+    ) ?: throw IllegalArgumentException("Foto tidak dapat dibaca")
+
+    /** Menyimpan hasil potongan sebagai file sementara terkompres (bitmap di-recycle). */
+    fun saveCropped(bitmap: Bitmap): File = writeTemp(bitmap)
+
     /** Menjadikan file sementara sebagai gambar produk [id] (menggantikan yang lama). */
     fun commit(id: Long, temp: File) {
         require(id > 0L) { "Produk belum tersimpan" }
@@ -105,12 +122,12 @@ class ProductImageStore(context: Context) {
         ExifInterface.ORIENTATION_NORMAL
     }
 
-    private fun decode(open: () -> InputStream?, orientation: () -> Int): Bitmap? {
+    private fun decode(open: () -> InputStream?, orientation: () -> Int, maxSide: Int = MAX_SIDE): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= MAX_SIDE && bounds.outHeight / (sample * 2) >= MAX_SIDE) sample *= 2
+        while (bounds.outWidth / (sample * 2) >= maxSide && bounds.outHeight / (sample * 2) >= maxSide) sample *= 2
         val raw = open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
             ?: return null
         val matrix = Matrix()
@@ -119,7 +136,7 @@ class ProductImageStore(context: Context) {
             ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
         }
-        val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(raw.width, raw.height))
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(raw.width, raw.height))
         matrix.postScale(scale, scale)
         val result = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
         if (result !== raw) raw.recycle()
@@ -144,6 +161,7 @@ class ProductImageStore(context: Context) {
 
     companion object {
         const val MAX_SIDE = 480
+        private const val CROP_SOURCE_SIDE = 1280
         private const val TARGET_BYTES = 45 * 1024
     }
 }

@@ -255,8 +255,8 @@ class MainActivity : AppCompatActivity() {
         pendingProductPhotoCameraFile = null
         pendingProductPhotoCallback = null
         if (saved && photo != null && photo.exists() && callback != null) {
-            runCatching { productImageStore.compressToTemp(photo) }
-                .onSuccess { callback(it) }
+            runCatching { productImageStore.loadForCrop(photo) }
+                .onSuccess { showProductCropDialog(it, callback) }
                 .onFailure { toast("Gagal memproses gambar: ${it.message}") }
         }
         photo?.delete()
@@ -266,8 +266,8 @@ class MainActivity : AppCompatActivity() {
         val callback = pendingProductPhotoCallback
         pendingProductPhotoCallback = null
         if (uri != null && callback != null) {
-            runCatching { productImageStore.compressToTemp(uri) }
-                .onSuccess { callback(it) }
+            runCatching { productImageStore.loadForCrop(uri) }
+                .onSuccess { showProductCropDialog(it, callback) }
                 .onFailure { toast("Gagal memproses gambar: ${it.message}") }
         }
     }
@@ -8011,6 +8011,46 @@ class MainActivity : AppCompatActivity() {
         search.doAfterTextChanged { render() }
         render()
         dialog.showWithTopClose("Duplikat produk", R.drawable.btn3d_box_add)
+    }
+
+    /** Potong gambar produk menjadi persegi: geser & cubit untuk mengatur, lalu "Pakai". */
+    private fun showProductCropDialog(source: Bitmap, onDone: (File) -> Unit) {
+        val cropView = SquareCropView(this).apply { setBitmap(source) }
+        val hint = TextView(this).apply {
+            text = "Geser dan cubit untuk mengatur area gambar"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, dp(8), 0, 0)
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(4))
+            addView(cropView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(340)))
+            addView(hint, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(column)
+            .setPositiveButton("Pakai", null)
+            .setNegativeButton("Batal", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val cropped = cropView.getCropped(ProductImageStore.MAX_SIDE)
+                if (cropped == null) {
+                    toast("Gagal memotong gambar")
+                    return@setOnClickListener
+                }
+                runCatching { productImageStore.saveCropped(cropped) }
+                    .onSuccess { file ->
+                        dialog.dismiss()
+                        onDone(file)
+                    }
+                    .onFailure { toast("Gagal menyimpan gambar: ${it.message}") }
+            }
+        }
+        dialog.setOnDismissListener { if (!source.isRecycled) source.recycle() }
+        dialog.showWithTopClose("Potong gambar", R.drawable.btn3d_photo)
     }
 
     private fun launchProductPhotoCamera() {
