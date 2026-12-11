@@ -151,6 +151,7 @@ import com.printerstruk.app.product.ProductImageStore
 import com.printerstruk.app.product.SellUnit
 import com.printerstruk.app.product.ProductList
 import com.printerstruk.app.product.ProductSearch
+import com.printerstruk.app.product.ProductTextMatch
 import com.printerstruk.app.product.ProductCategoryStore
 import com.printerstruk.app.product.ProductStore
 import com.printerstruk.app.product.RestockAdvisor
@@ -270,6 +271,20 @@ class MainActivity : AppCompatActivity() {
                 .onSuccess { showProductCropDialog(it, callback) }
                 .onFailure { toast("Gagal memproses gambar: ${it.message}") }
         }
+    }
+
+    // Foto kemasan di Transaksi: tulisan pada kemasan dibaca (OCR) lalu dicocokkan dengan nama produk.
+    private var pendingTextScanFile: File? = null
+
+    private val textScanCameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val photo = pendingTextScanFile
+        pendingTextScanFile = null
+        if (saved && photo != null && photo.exists()) recognizeProductFromPhoto(photo)
+        else photo?.delete()
+    }
+
+    private val textScanPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchTextScanCamera() else toast("Izin kamera ditolak. Aktifkan izin kamera untuk memakai fitur ini.")
     }
 
     private val productPhotoPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -7115,6 +7130,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         r.btnScanToCart.setOnClickListener { scanToCart() }
+        r.btnScanTextToCart.setOnClickListener { scanProductByText() }
         r.btnVoiceToCart.setOnClickListener { startVoiceProductInput() }
         r.btnDiscount.setOnClickListener { showDiscountPicker() }
         r.btnUsePoints.setOnClickListener { showUsePointsDialog() }
@@ -7826,6 +7842,94 @@ class MainActivity : AppCompatActivity() {
                     .showWithTopClose()
             }
         }
+    }
+
+    // ---------- Foto kemasan (baca tulisan, tanpa barcode) ----------
+
+    private fun scanProductByText() {
+        hideKeyboard()
+        if (products.isEmpty()) {
+            toast("Belum ada produk. Tambah dulu di menu Produk.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchTextScanCamera()
+        } else {
+            textScanPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchTextScanCamera() {
+        try {
+            val file = File(cacheDir, "product_text_scan_${System.currentTimeMillis()}.jpg")
+            pendingTextScanFile = file
+            textScanCameraLauncher.launch(FileProvider.getUriForFile(this, "$packageName.fileprovider", file))
+        } catch (e: Exception) {
+            pendingTextScanFile = null
+            showError("Kamera tidak bisa dibuka: ${e.message}")
+        }
+    }
+
+    /** Membaca tulisan dari foto kemasan, lalu menampilkan produk yang cocok untuk dipilih kasir. */
+    private fun recognizeProductFromPhoto(photo: File) {
+        toast("Membaca tulisan pada kemasan…")
+        runCatching { InputImage.fromFilePath(this, Uri.fromFile(photo)) }
+            .onSuccess { image ->
+                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                recognizer.process(image)
+                    .addOnSuccessListener { result ->
+                        recognizer.close()
+                        photo.delete()
+                        showTextScanResult(result.text)
+                    }
+                    .addOnFailureListener { error ->
+                        recognizer.close()
+                        photo.delete()
+                        showError("Tulisan pada kemasan belum bisa dibaca.\n\n${error.localizedMessage ?: "Coba foto ulang dengan cahaya lebih terang."}")
+                    }
+            }
+            .onFailure {
+                photo.delete()
+                showError("Foto tidak bisa dibuka: ${it.message}")
+            }
+    }
+
+    private fun showTextScanResult(ocrText: String) {
+        val candidates = ProductTextMatch.find(products, ocrText)
+        if (candidates.isEmpty()) {
+            val seen = ocrText.lines().map { it.trim() }.filter { it.length >= 3 }.take(6).joinToString("\n")
+            MaterialAlertDialogBuilder(this)
+                .setMessage(
+                    "Belum ada produk yang cocok dengan tulisan pada kemasan." +
+                        if (seen.isNotEmpty()) "\n\nTulisan yang terbaca:\n$seen" else "\n\nTidak ada tulisan yang terbaca."
+                )
+                .setPositiveButton("Foto ulang") { _, _ -> scanProductByText() }
+                .setNeutralButton("Cari manual") { _, _ ->
+                    binding.sectionReceipt.inputGridSearch.requestFocus()
+                }
+                .setNegativeButton("Batal", null)
+                .showWithTopClose("Produk tidak dikenali")
+            return
+        }
+        val labels = candidates.map { c ->
+            val p = c.product
+            val unit = p.sellUnits().first()
+            "${p.name}  •  Rp ${ReceiptFormatter.rupiah(p.priceForUnit(unit.unitQty, unit.price))}"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setItems(labels) { _, which ->
+                val product = candidates[which].product
+                chooseSellUnit(product) { unit ->
+                    addUnitToCart(product, unit) { qty ->
+                        Snackbar.make(binding.root, "${unit.cartName(product)} ditambahkan (jumlah: $qty)", Snackbar.LENGTH_LONG)
+                            .setAction("Foto lagi") { scanProductByText() }
+                            .show()
+                    }
+                }
+            }
+            .setNeutralButton("Foto ulang") { _, _ -> scanProductByText() }
+            .setNegativeButton("Batal", null)
+            .showWithTopClose(if (candidates.size == 1) "Produk terbaca" else "Pilih produk yang cocok")
     }
 
     private fun addScannedToCart(product: Product) {

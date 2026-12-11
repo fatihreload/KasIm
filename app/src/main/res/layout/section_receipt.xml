@@ -71,6 +71,20 @@
                 android:paddingStart="0dp"
                 android:paddingEnd="0dp"
                 app:icon="@drawable/btn3d_scan" app:iconTint="@null" app:iconSize="30dp" app:iconGravity="textStart" app:iconPadding="0dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnScanTextToCart"
+                style="@style/Widget.Kasir.Button.Tonal"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="Foto kemasan produk"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                app:icon="@drawable/btn3d_camera" app:iconTint="@null" app:iconSize="30dp" app:iconGravity="textStart" app:iconPadding="0dp" />
         </LinearLayout>
 
         <TextView
