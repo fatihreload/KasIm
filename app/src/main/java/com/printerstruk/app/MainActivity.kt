@@ -7249,7 +7249,9 @@ class MainActivity : AppCompatActivity() {
             val bandingNote = if (item.bundleDiscount > 0L) " • banding ${item.bundleQty} = Rp ${ReceiptFormatter.rupiah(item.bundlePrice)}" else ""
             val discountNote = if (item.hasProductDiscount)
                 " • 🏷 DISKON ${item.productDiscountLabel} (normal Rp ${ReceiptFormatter.rupiah(item.normalPrice)})" else ""
-            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / pcs$discountNote$bandingNote$stockNote"
+            val perUnitWord = stockProduct?.unitLabelOf(item.unitQty)
+                ?.takeIf { it == SellUnit.DUS || it == SellUnit.PACK }?.lowercase() ?: "pcs"
+            row.txtItemDetail.text = "Rp ${ReceiptFormatter.rupiah(item.price)} / $perUnitWord$discountNote$bandingNote$stockNote"
             row.txtItemSubtotal.text = "Rp ${ReceiptFormatter.rupiah(item.subtotal)}"
             row.txtItemQty.text = item.qty.toString()
             row.btnItemMinus.setOnClickListener {
@@ -8811,9 +8813,9 @@ class MainActivity : AppCompatActivity() {
             pdb.blockBanding.isVisible = baseOn && pdb.checkBanding.isChecked
         }
         fun updateDusUnitHint() {
-            val dusInputLayout = pdb.inputDusQty.parent as? com.google.android.material.textfield.TextInputLayout
+            val dusInputLayout = pdb.inputDusQty.parent?.parent as? com.google.android.material.textfield.TextInputLayout
             val baseWord = pdb.inputBaseUnitName.text?.toString()?.trim()?.ifBlank { StoreType.baseLabel }?.lowercase() ?: StoreType.baseWord
-            val packInputLayout = pdb.inputPackQty.parent as? com.google.android.material.textfield.TextInputLayout
+            val packInputLayout = pdb.inputPackQty.parent?.parent as? com.google.android.material.textfield.TextInputLayout
             val baseOff = !pdb.checkSellBase.isChecked
             packInputLayout?.hint = if (baseOff) "Jumlah stok awal Pack" else "Isi 1 pack (jumlah $baseWord)"
             if (pdb.checkSellPack.isChecked) {
@@ -8869,7 +8871,12 @@ class MainActivity : AppCompatActivity() {
                 hasDus && pdb.checkSellBase.isChecked -> dusCount * packsPerDus + remainderBase
                 else -> totalPacks
             }
-            pdb.txtDusPackCalculation.text = if (hasDus && hasPack) "$dusCount Dus × $packsPerDus Pack = $totalPacks Pack" else "Isi 1 Dus = $packsPerDus Pack"
+            val dusOnly = hasDus && !hasPack && !pdb.checkSellBase.isChecked
+            pdb.txtDusPackCalculation.text = when {
+                hasDus && hasPack -> "$dusCount Dus × $packsPerDus Pack = $totalPacks Pack"
+                dusOnly -> "Stok awal: $packsPerDus Dus (dijual per Dus, tanpa Pack)"
+                else -> "Isi 1 Dus = $packsPerDus Pack"
+            }
             pdb.txtPackBaseCalculation.text = if (hasPack && pdb.checkSellBase.isChecked) "$totalPacks Pack × $rencengPerPack Pcs = ${totalPacks * rencengPerPack} Pcs" else "Total stok Pack: $totalPacks Pack"
             pdb.txtTotalBaseStock.text = "Total Pcs: $totalBase Pcs (otomatis)"
             pdb.txtTotalBaseStock.isVisible = pdb.checkSellBase.isChecked
@@ -8977,7 +8984,7 @@ class MainActivity : AppCompatActivity() {
         attachInfoIcon(pdb.txtSellUnitHeading, "Satuan jual",
             "Pilih hanya satuan yang benar-benar dijual: Dus, Pack, atau Pcs. Satuan yang tidak dicentang tidak akan muncul saat kasir memilih produk ini.")
         attachInfoIcon(pdb.checkSellDus, "Jual per Dus",
-            "Centang bila produk dijual per dus. Isi Total Dus (stok awal), Pack per Dus, lalu modal dan harga jual per dus. Jumlah Pack dan Pcs dihitung otomatis dari isi kemasan.")
+            "Centang bila produk dijual per dus. Bila hanya Dus yang dicentang, isi jumlah stok awal Dus, lalu modal dan harga jual per dus (tidak perlu mengisi Pack). Isi Pack per Dus hanya bila Pack atau Pcs juga dijual; jumlahnya dihitung otomatis dari isi kemasan.")
         attachInfoIcon(pdb.checkSellPack, "Jual per Pack",
             "Centang bila produk dijual per pack. Isi Total Pack (stok awal), Pcs per Pack, lalu modal dan harga jual per pack. Jika hanya Pack yang aktif, stok dimasukkan sebagai jumlah Pack.")
         attachInfoIcon(pdb.checkSellBase, "Jual per Pcs",

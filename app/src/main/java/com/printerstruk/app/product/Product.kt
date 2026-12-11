@@ -312,7 +312,8 @@ object ExpiryOps {
 data class SellUnit(val label: String, val unitQty: Int, val price: Long, val cost: Long) {
 
     /** Nama baris belanja: nama produk, ditambah "(Pack)" / "(Dus)" untuk jual grosir. */
-    fun cartName(p: Product): String = if (unitQty <= 1) p.name else "${p.name} ($label)"
+    fun cartName(p: Product): String =
+        if (unitQty <= 1 && p.sellsBase) p.name else "${p.name} ($label)"
 
     companion object {
         /** Satuan dasar: "Satuan" di toko eceran, "Renceng" di toko grosir. */
