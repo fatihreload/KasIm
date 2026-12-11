@@ -151,6 +151,7 @@ import com.printerstruk.app.product.ProductImageStore
 import com.printerstruk.app.product.SellUnit
 import com.printerstruk.app.product.ProductList
 import com.printerstruk.app.product.ProductSearch
+import com.printerstruk.app.product.ProductCategoryStore
 import com.printerstruk.app.product.ProductStore
 import com.printerstruk.app.product.RestockAdvisor
 import com.printerstruk.app.product.StockOps
@@ -230,6 +231,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var productStore: ProductStore
     private var products: List<Product> = emptyList()
     private var productSelectionMode = false
+    private val productCategoryStore by lazy { ProductCategoryStore(this) }
+    /** Filter kategori di halaman Produk: null = semua produk, ProductSearch.NO_CATEGORY = tanpa kategori. */
+    private var productCategoryFilter: String? = null
     private val selectedProductIds = linkedSetOf<Long>()
     private var scanCallback: ((String) -> Unit)? = null
     private var pendingScanOptions: ScanOptions? = null
@@ -7839,6 +7843,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         pr.inputProductSearch.doAfterTextChanged { renderProducts() }
+        pr.btnCategory.setOnClickListener { showCategoryDialog() }
         pr.btnToggleProducts.setOnClickListener {
             if (prefs.showProductList || prefs.productNameStockOnly) {
                 prefs.showProductList = false
@@ -7865,9 +7870,8 @@ class MainActivity : AppCompatActivity() {
             renderProducts()
         }
         pr.btnSelectAllProducts.setOnClickListener {
-            val query = pr.inputProductSearch.text?.toString().orEmpty()
             selectedProductIds.clear()
-            selectedProductIds.addAll(ProductSearch.filter(products, query).map { it.id })
+            selectedProductIds.addAll(visibleProducts().map { it.id })
             renderProducts()
         }
         pr.btnDeleteSelectedProducts.setOnClickListener {
@@ -8288,20 +8292,249 @@ class MainActivity : AppCompatActivity() {
         val pr = binding.sectionProducts
         pr.btnDeleteSelectedProducts.text = "Hapus (${selectedProductIds.size})"
         pr.btnDeleteSelectedProducts.isEnabled = selectedProductIds.isNotEmpty()
-        pr.btnSelectAllProducts.text = if (selectedProductIds.size == ProductSearch.filter(products, pr.inputProductSearch.text?.toString().orEmpty()).size && selectedProductIds.isNotEmpty()) "Batalkan semua" else "Pilih semua"
+        pr.btnSelectAllProducts.text = if (selectedProductIds.size == visibleProducts().size && selectedProductIds.isNotEmpty()) "Batalkan semua" else "Pilih semua"
         pr.btnSelectAllProducts.setOnClickListener {
-            val matching = ProductSearch.filter(products, pr.inputProductSearch.text?.toString().orEmpty()).map { it.id }
+            val matching = visibleProducts().map { it.id }
             if (matching.isNotEmpty() && matching.all { it in selectedProductIds }) selectedProductIds.removeAll(matching.toSet())
             else selectedProductIds.addAll(matching)
             renderProducts()
         }
     }
 
+    // ---------- Kategori produk ----------
+
+    /** Produk yang sedang tampil: sesuai kata pencarian dan kategori yang dipilih. */
+    private fun visibleProducts(): List<Product> =
+        ProductSearch.filter(products, binding.sectionProducts.inputProductSearch.text?.toString().orEmpty(), productCategoryFilter)
+
+    private fun categoryLabel(value: String?): String = when (value) {
+        null -> "Semua produk"
+        ProductSearch.NO_CATEGORY -> "Tanpa kategori"
+        else -> value
+    }
+
+    /** Semua nama kategori: yang tersimpan ditambah yang dipakai produk (mis. dari data lama), urut abjad. */
+    private fun allCategoryNames(): List<String> =
+        (productCategoryStore.all() + products.map { it.category.trim() })
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+
+    private fun categoryCount(name: String): Int = products.count { it.category.equals(name, ignoreCase = true) }
+
+    /** Deretan chip kategori untuk memilih cepat; kategori terpilih berwarna penuh. */
+    private fun renderCategoryChips() {
+        val box = binding.sectionProducts.containerCategoryChips
+        box.removeAllViews()
+        fun chip(label: String, value: String?) {
+            val selected = productCategoryFilter == value
+            box.addView(com.google.android.material.button.MaterialButton(
+                this, null,
+                if (selected) com.google.android.material.R.attr.materialButtonStyle else com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = label
+                textSize = 12f
+                isAllCaps = false
+                maxLines = 1
+                minHeight = 0; minimumHeight = 0
+                insetTop = 0; insetBottom = 0
+                setPadding(dp(12), 0, dp(12), 0)
+                setOnClickListener {
+                    productCategoryFilter = if (selected) null else value
+                    renderProducts()
+                }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginEnd = dp(6) })
+        }
+        if (productCategoryFilter != null) chip("Semua", null)
+        val names = allCategoryNames()
+        names.forEach { chip(it, it) }
+        if (names.isNotEmpty() && products.any { it.category.isBlank() }) chip("Tanpa kategori", ProductSearch.NO_CATEGORY)
+    }
+
+    /**
+     * Dialog daftar kategori dengan kolom pencarian.
+     * Mode lihat (onPick = null): mengetuk kategori menampilkan semua produknya; ada tombol ubah dan hapus.
+     * Mode pilih (onPick diisi): dipakai di form produk untuk memilih kategori produk.
+     */
+    private fun showCategoryDialog(onPick: ((String) -> Unit)? = null) {
+        val picking = onPick != null
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), dp(4)) }
+        val search = EditText(this).apply {
+            hint = "Cari kategori"
+            setSingleLine(true)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        }
+        val addButton = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonStyle).apply {
+            text = "Tambah kategori"
+            isAllCaps = false
+        }
+        ButtonIcons.setIcon(addButton, R.drawable.btn3d_plus, 20, 6)
+        val info = TextView(this).apply {
+            textSize = 13f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            setPadding(0, dp(10), 0, dp(6))
+        }
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        column.addView(search)
+        column.addView(addButton, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        column.addView(info)
+        column.addView(results)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(ScrollView(this).apply { addView(column) })
+            .setNegativeButton("Batal", null)
+            .create()
+        val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
+
+        fun row(label: String, sub: String, icon: Int, onClick: () -> Unit, actions: List<Triple<Int, String, () -> Unit>> = emptyList()) {
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                setBackgroundResource(ripple.resourceId)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+            }
+            line.addView(ImageView(this).apply {
+                setImageResource(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(TextView(this).apply {
+                text = label; textSize = 15f; setTypeface(typeface, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            })
+            texts.addView(TextView(this).apply {
+                text = sub; textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            })
+            line.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+            actions.forEach { (res, desc, action) ->
+                line.addView(ImageView(this).apply {
+                    setImageResource(res)
+                    contentDescription = desc
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    setBackgroundResource(ripple.resourceId)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { action() }
+                }, LinearLayout.LayoutParams(dp(42), dp(42)))
+            }
+            results.addView(line)
+        }
+
+        fun render() {
+            val q = search.text?.toString().orEmpty().trim().lowercase()
+            results.removeAllViews()
+            val names = allCategoryNames().filter { q.isEmpty() || it.lowercase().contains(q) }
+            if (q.isEmpty()) {
+                if (picking) {
+                    row("Tanpa kategori", "Produk tidak dimasukkan ke kategori", R.drawable.btn3d_tag, { dialog.dismiss(); onPick?.invoke("") })
+                } else {
+                    row("Semua produk", "${products.size} produk", R.drawable.btn3d_box, {
+                        productCategoryFilter = null; dialog.dismiss(); renderProducts()
+                    })
+                    val none = products.count { it.category.isBlank() }
+                    if (none > 0) row("Tanpa kategori", "$none produk", R.drawable.btn3d_tag, {
+                        productCategoryFilter = ProductSearch.NO_CATEGORY; dialog.dismiss(); renderProducts()
+                    })
+                }
+            }
+            names.forEach { name ->
+                val n = categoryCount(name)
+                if (picking) {
+                    row(name, "$n produk", R.drawable.btn3d_category, { dialog.dismiss(); onPick?.invoke(name) })
+                } else {
+                    row(name, "$n produk", R.drawable.btn3d_category, {
+                        productCategoryFilter = name; dialog.dismiss(); renderProducts()
+                    }, listOf(
+                        Triple<Int, String, () -> Unit>(R.drawable.btn3d_edit, "Ubah nama kategori $name", { showCategoryNameDialog(name) { render() } }),
+                        Triple<Int, String, () -> Unit>(R.drawable.btn3d_trash, "Hapus kategori $name", { confirmDeleteCategory(name) { render() } })
+                    ))
+                }
+            }
+            info.text = when {
+                allCategoryNames().isEmpty() -> "Belum ada kategori. Tekan Tambah kategori untuk membuat, mis. Minuman atau Sembako."
+                names.isEmpty() -> "Kategori tidak ditemukan."
+                picking -> "Ketuk kategori untuk dipilih:"
+                else -> "Ketuk kategori untuk menampilkan semua produknya."
+            }
+        }
+        addButton.setOnClickListener {
+            showCategoryNameDialog(null) { created ->
+                if (picking) { dialog.dismiss(); onPick?.invoke(created) } else render()
+            }
+        }
+        search.doAfterTextChanged { render() }
+        render()
+        dialog.showWithTopClose(if (picking) "Pilih kategori" else "Kategori produk", R.drawable.btn3d_category)
+    }
+
+    /** Dialog nama kategori: membuat kategori baru (old = null) atau mengubah namanya. */
+    private fun showCategoryNameDialog(old: String?, onDone: (String) -> Unit) {
+        val input = EditText(this).apply {
+            hint = "Nama kategori, contoh: Minuman"
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            filters = arrayOf(android.text.InputFilter.LengthFilter(40))
+            setText(old.orEmpty())
+            setSelection(text.length)
+        }
+        val box = FrameLayout(this).apply { setPadding(dp(22), dp(8), dp(22), 0); addView(input) }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (old == null) "Tambah kategori" else "Ubah nama kategori")
+            .setView(box)
+            .setPositiveButton("Simpan", null)
+            .setNegativeButton("Batal", null)
+            .create()
+        dialog.show()
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            val name = input.text.toString().trim().replace(Regex("\\s+"), " ")
+            if (name.isBlank()) { input.error = "Isi nama kategori"; return@setOnClickListener }
+            if (old == null) {
+                if (allCategoryNames().any { it.equals(name, true) }) { input.error = "Kategori sudah ada"; return@setOnClickListener }
+                productCategoryStore.add(name)
+            } else {
+                if (!name.equals(old, true) && allCategoryNames().any { it.equals(name, true) }) { input.error = "Kategori sudah ada"; return@setOnClickListener }
+                if (!productCategoryStore.rename(old, name)) productCategoryStore.add(name)
+                productStore.renameCategory(old, name)
+                products = productStore.all()
+                if (productCategoryFilter.equals(old, true)) productCategoryFilter = name
+                LocalBackup.autoBackup(this)
+                renderProducts()
+            }
+            dialog.dismiss()
+            onDone(name)
+        }
+    }
+
+    private fun confirmDeleteCategory(name: String, onDone: () -> Unit) {
+        val n = categoryCount(name)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus kategori")
+            .setMessage("Hapus kategori \"$name\"? " + if (n > 0) "$n produk di dalamnya TIDAK ikut terhapus, hanya menjadi Tanpa kategori." else "Belum ada produk di kategori ini.")
+            .setPositiveButton("Hapus") { _, _ ->
+                productCategoryStore.delete(name)
+                productStore.clearCategory(name)
+                products = productStore.all()
+                if (productCategoryFilter.equals(name, true)) productCategoryFilter = null
+                LocalBackup.autoBackup(this)
+                renderProducts()
+                toast("Kategori dihapus")
+                onDone()
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
     private fun renderProducts() {
         val pr = binding.sectionProducts
         val query = pr.inputProductSearch.text?.toString().orEmpty()
-        val found = ProductSearch.filter(products, query)
+        val found = visibleProducts()
         pr.productsContainer.removeAllViews()
+        renderCategoryChips()
         // Daftar bisa disembunyikan (pilihan pemilik); produk tetap tampil bila dicari.
         val compact = prefs.productNameStockOnly
         val showAll = prefs.showProductList || compact
@@ -8313,7 +8546,8 @@ class MainActivity : AppCompatActivity() {
         )
         pr.btnToggleProductNameStock.text = if (compact) "Kartu lengkap" else "Nama & stok"
         ButtonIcons.setIcon(pr.btnToggleProductNameStock, R.drawable.btn3d_box, 20, 4)
-        val shown = if (productSelectionMode) found else if (query.isBlank() && !showAll) emptyList() else found
+        // Memilih kategori langsung menampilkan semua produk di kategori itu, walau daftar sedang disembunyikan.
+        val shown = if (productSelectionMode || productCategoryFilter != null) found else if (query.isBlank() && !showAll) emptyList() else found
         if (compact && !productSelectionMode) {
             // Tampilan ringkas: satu baris per produk, hanya nama dan stok.
             shown.take(MAX_PRODUCT_ROWS).forEach { p ->
@@ -8343,7 +8577,8 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
 
-        var countText = if (query.isBlank()) "${products.size} produk terdaftar" else "${found.size} dari ${products.size} produk"
+        var countText = if (productCategoryFilter != null) "${found.size} produk di kategori ${categoryLabel(productCategoryFilter)}"
+        else if (query.isBlank()) "${products.size} produk terdaftar" else "${found.size} dari ${products.size} produk"
         val lowCount = products.count { StockOps.isLow(it) }
         if (lowCount > 0) countText += " • $lowCount stok menipis/habis"
         val expiredCount = products.count { ExpiryOps.isExpired(it) }
@@ -8370,6 +8605,7 @@ class MainActivity : AppCompatActivity() {
         pr.txtEmptyProducts.isVisible = shown.isEmpty()
         pr.txtEmptyProducts.text = when {
             products.isEmpty() -> "Belum ada produk.\nTekan \"+ Tambah produk\" atau scan barcode barang untuk mulai."
+            productCategoryFilter != null -> "Tidak ada produk di kategori ini."
             query.isBlank() -> "Produk disembunyikan. Ketik nama atau barcode di kolom pencarian, atau tekan Tampilkan semua produk."
             else -> "Produk tidak ditemukan."
         }
@@ -8393,6 +8629,16 @@ class MainActivity : AppCompatActivity() {
         pdb.checkSellBase.isVisible = grosirStore
         // Sumber isian awal: produk yang diubah, atau produk yang diduplikat.
         val src = existing ?: duplicateFrom
+        var selectedCategory = src?.category.orEmpty()
+        pdb.inputProductCategory.setText(selectedCategory)
+        val pickCategory = {
+            showCategoryDialog { picked ->
+                selectedCategory = picked
+                pdb.inputProductCategory.setText(picked)
+            }
+        }
+        pdb.inputProductCategory.setOnClickListener { pickCategory() }
+        pdb.layoutProductCategory.setEndIconOnClickListener { pickCategory() }
         formatRupiahInput(pdb.inputProductPrice)
         formatRupiahInput(pdb.inputProductCost)
         formatRupiahInput(pdb.inputPackPrice); formatRupiahInput(pdb.inputPackCost)
@@ -8813,7 +9059,8 @@ class MainActivity : AppCompatActivity() {
                             if (bandingOn) bandingQty else 0, if (bandingOn) bandingPrice else 0L, discountPercent,
                             sellBase = baseOn,
                             dusPackQty = if (dusOn) dusPackQty else 0,
-                            baseUnitName = if (grosirStore) pdb.inputBaseUnitName.text?.toString()?.trim()?.take(16).orEmpty() else ""
+                            baseUnitName = if (grosirStore) pdb.inputBaseUnitName.text?.toString()?.trim()?.take(16).orEmpty() else "",
+                            category = selectedCategory.trim().take(40)
                         )
                     )
                 } catch (e: Exception) {
@@ -8828,6 +9075,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     toast("Produk tersimpan, tetapi gambar gagal disimpan: ${e.message}")
                 }
+                if (saved.category.isNotBlank()) productCategoryStore.add(saved.category)
                 products = productStore.all()
                 renderProducts()
                 LocalBackup.autoBackup(this)

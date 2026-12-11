@@ -120,6 +120,52 @@
             android:inputType="text" />
     </com.google.android.material.textfield.TextInputLayout>
 
+    <!-- Kategori: tombol buka daftar kategori (dengan pencarian) + deretan chip untuk memilih cepat -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCategory"
+            style="@style/Widget.Kasir.Button.Tonal"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginEnd="8dp"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:insetBottom="0dp"
+            android:insetTop="0dp"
+            android:maxLines="1"
+            android:minHeight="0dp"
+            android:paddingEnd="12dp"
+            android:paddingStart="10dp"
+            android:text="Kategori"
+            android:textSize="13sp"
+            app:icon="@drawable/btn3d_category"
+            app:iconGravity="textStart"
+            app:iconPadding="6dp"
+            app:iconSize="24dp"
+            app:iconTint="@null" />
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/containerCategoryChips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+    </LinearLayout>
+
     <!-- Satu baris ringkas: tampil/sembunyi produk, nama & stok saja, dan ikon pilih-hapus -->
     <LinearLayout
         android:layout_width="match_parent"

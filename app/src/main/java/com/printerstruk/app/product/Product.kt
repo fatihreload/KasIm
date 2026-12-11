@@ -36,7 +36,9 @@ data class Product(
     /** Jumlah Pack di dalam 1 Dus (0 = format lama / Dus dihitung langsung dalam satuan dasar). */
     val dusPackQty: Int = 0,
     /** Nama satuan dasar per produk, mis. Pcs atau Renceng. Kosong = bawaan jenis toko. */
-    val baseUnitName: String = ""
+    val baseUnitName: String = "",
+    /** Kategori produk (mis. Minuman, Sembako). Kosong = belum dikategorikan. */
+    val category: String = ""
 ) {
     val baseUnitLabel: String get() = baseUnitName.trim().let { if (it.equals("renceng", ignoreCase = true)) "Pcs" else it }.ifBlank { StoreType.baseLabel }
     val baseUnitWord: String get() = baseUnitLabel.lowercase()
@@ -99,12 +101,12 @@ data class Product(
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen, jual_renceng 1/0, jumlah_pack_per_dus, nama_satuan_dasar). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen, jual_renceng 1/0, jumlah_pack_per_dus, nama_satuan_dasar, kategori). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v10"
+    private const val HEADER = "#printerstruk-produk v11"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -124,7 +126,8 @@ object ProductCodec {
             append(p.discountPercent.coerceIn(0, 100)).append('\t')
             append(if (p.sellBase) "1" else "0").append('\t')
             append(p.dusPackQty.coerceAtLeast(0)).append('\t')
-            append(clean(p.baseUnitName)).append('\n')
+            append(clean(p.baseUnitName)).append('\t')
+            append(clean(p.category).take(40)).append('\n')
         }
     }
 
@@ -164,7 +167,8 @@ object ProductCodec {
                 bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt(),
                 sellBase = sellsBaseStored,
                 dusPackQty = storedDusPackQty,
-                baseUnitName = parts.getOrElse(19) { "" }.trim().take(16))
+                baseUnitName = parts.getOrElse(19) { "" }.trim().take(16),
+                category = parts.getOrElse(20) { "" }.trim().take(40))
         }
         .toList()
 
@@ -221,6 +225,20 @@ object ProductSearch {
             words.all { name.contains(it) } || (p.barcode.isNotEmpty() && p.barcode.contains(q))
         }
     }
+
+    /** Pilihan filter "Tanpa kategori" (nilai khusus, bukan nama kategori sungguhan). */
+    const val NO_CATEGORY = "\u0000none"
+
+    /** Menyaring produk menurut kategori. null = semua produk; [NO_CATEGORY] = produk tanpa kategori. */
+    fun byCategory(products: List<Product>, category: String?): List<Product> = when (category) {
+        null -> products
+        NO_CATEGORY -> products.filter { it.category.isBlank() }
+        else -> products.filter { it.category.equals(category, ignoreCase = true) }
+    }
+
+    /** Pencarian nama/barcode yang digabung dengan filter kategori. */
+    fun filter(products: List<Product>, query: String, category: String?): List<Product> =
+        filter(byCategory(products, category), query)
 
     fun findByBarcode(products: List<Product>, code: String): Product? =
         products.firstOrNull { ProductList.sameBarcode(it.barcode, code) }

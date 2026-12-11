@@ -52,6 +52,26 @@ class ProductStore(context: Context) {
         return removed
     }
 
+    /** Mengganti nama kategori pada semua produk yang memakainya. Mengembalikan jumlah produk yang berubah. */
+    @Synchronized
+    fun renameCategory(oldName: String, newName: String): Int {
+        val before = all()
+        val after = before.map { if (it.category.equals(oldName, true)) it.copy(category = newName) else it }
+        val changed = after.count { it.category.isNotBlank() && before.any { b -> b.id == it.id && b.category != it.category } }
+        if (changed > 0) write(after)
+        return changed
+    }
+
+    /** Menghapus kategori dari produk (produknya sendiri tidak dihapus, hanya menjadi "Tanpa kategori"). */
+    @Synchronized
+    fun clearCategory(name: String): Int {
+        val before = all()
+        val after = before.map { if (it.category.equals(name, true)) it.copy(category = "") else it }
+        val changed = before.count { it.category.equals(name, true) }
+        if (changed > 0) write(after)
+        return changed
+    }
+
     /**
      * Mengubah stok beberapa produk sekaligus ([deltas]: id produk → perubahan, negatif = berkurang).
      * Hanya produk yang stoknya dihitung yang berubah. Mengembalikan produk yang berubah (dengan stok terbaru).
