@@ -1,0 +1,16 @@
+PERBAIKAN TAMPILAN HUTANG DAN PILIHAN CETAK ANGSURAN
+
+1. Daftar Hutang & Piutang:
+   - Total hutang, terbayar, dan sisa hutang ditampilkan pada baris terpisah.
+   - Menghilangkan format satu baris panjang 'Total • Terbayar'.
+
+2. Pilihan Cetak Angsuran:
+   - Daftar pembayaran ditampilkan sebagai kartu yang dapat ditekan.
+   - DP awal transaksi dan setiap angsuran diberi judul terpisah.
+   - Nominal, tanggal, metode pembayaran, dan catatan ditampilkan pada baris masing-masing.
+   - Catatan panjang dapat membungkus ke baris berikutnya.
+
+3. Tidak mengubah perhitungan hutang, pembayaran, kas, keuntungan, atau stok.
+
+Catatan pengujian:
+   Kompilasi Gradle belum dapat dijalankan di lingkungan ini karena distribusi Gradle 8.9 membutuhkan koneksi internet. Jalankan GitHub Actions untuk validasi build.

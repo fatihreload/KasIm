@@ -9068,7 +9068,7 @@ class MainActivity : AppCompatActivity() {
             titleRow.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
             val details = TextView(this).apply {
                 val createdLabel = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID")).format(Date(debt.createdAt))
-                text = "${debt.title}\nDicatat: $createdLabel\nTotal: ${money(debt.principal)}  •  Terbayar: ${money(debt.paid)}\nSisa: ${money(debt.remaining)}" +
+                text = "${debt.title}\nDicatat: $createdLabel\nTotal hutang: ${money(debt.principal)}\nTerbayar: ${money(debt.paid)}\nSisa hutang: ${money(debt.remaining)}" +
                     (if (debt.dueDate.isNotBlank()) "\nJatuh tempo: ${debt.dueDate}" else "")
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
@@ -10094,22 +10094,77 @@ class MainActivity : AppCompatActivity() {
 
     private enum class DebtReceiptKind { DEBT, INSTALLMENT, SETTLEMENT }
 
-    /** Memilih pembayaran tertentu agar struk angsuran mencantumkan transaksi yang tepat. */
+    /** Memilih pembayaran tertentu dengan kartu ringkas agar teks tidak memanjang. */
     private fun showDebtInstallmentPicker(debt: Debt) {
         if (debt.payments.isEmpty()) { toast("Belum ada angsuran untuk dicetak"); return }
         val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
-        val labels = debt.payments.sortedByDescending { it.time }.mapIndexed { index, payment ->
-            "${dateFmt.format(Date(payment.time))}  •  ${money(payment.amount)}  •  ${com.printerstruk.app.sales.PayMethod.label(payment.method)}" +
-                if (payment.note.isNotBlank()) "\n${payment.note}" else ""
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Pilih angsuran untuk dicetak")
-            .setItems(labels) { _, which ->
-                val selected = debt.payments.sortedByDescending { it.time }.getOrNull(which) ?: return@setItems
-                printDebtReceipt(debt, DebtReceiptKind.INSTALLMENT, selected)
+        val ascending = debt.payments.sortedBy { it.time }
+        val hasInitialDp = ascending.firstOrNull()?.note?.contains("awal", ignoreCase = true) == true
+        val indexed = ascending.mapIndexed { index, payment ->
+            val isDp = index == 0 && hasInitialDp
+            val number = if (hasInitialDp) index else index + 1
+            Triple(payment, if (isDp) "DP AWAL TRANSAKSI" else "ANGSURAN KE-$number", index)
+        }.sortedByDescending { it.first.time }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(4), dp(16), dp(8))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            addView(content)
+        }
+        var picker: AlertDialog? = null
+        indexed.forEach { (payment, heading, _) ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(14), dp(11), dp(14), dp(11))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(ContextCompat.getColor(this@MainActivity, R.color.archive_row))
+                    cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), ContextCompat.getColor(this@MainActivity, R.color.outline))
+                }
+                setOnClickListener {
+                    picker?.dismiss()
+                    printDebtReceipt(debt, DebtReceiptKind.INSTALLMENT, payment)
+                }
             }
-            .setNegativeButton("Batal", null)
-            .showWithTopClose()
+            card.addView(TextView(this).apply {
+                text = heading
+                setTypeface(typeface, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            })
+            card.addView(TextView(this).apply {
+                text = money(payment.amount)
+                setTypeface(typeface, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                setPadding(0, dp(3), 0, dp(3))
+            })
+            card.addView(TextView(this).apply {
+                text = "${dateFmt.format(Date(payment.time))}\nMetode: ${com.printerstruk.app.sales.PayMethod.label(payment.method)}"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            })
+            if (payment.note.isNotBlank()) card.addView(TextView(this).apply {
+                text = "Catatan: ${payment.note}"
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+                setPadding(0, dp(4), 0, 0)
+            })
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(8)
+            })
+        }
+        picker = MaterialAlertDialogBuilder(this)
+            .setTitle("Pilih pembayaran untuk dicetak")
+            .setView(scroll)
+            .setNegativeButton("Tutup", null)
+            .create()
+        picker?.showWithTopClose()
     }
 
     /** Membuat struk hutang/pembayaran melalui printer thermal yang sedang dipilih. */
