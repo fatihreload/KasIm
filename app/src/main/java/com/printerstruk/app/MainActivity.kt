@@ -1234,13 +1234,13 @@ class MainActivity : AppCompatActivity() {
         binding.sectionMore.txtMoreBackground.text = when (val sel = appBackgroundStore.selected) {
             AppBackgroundStore.DEFAULT -> "Bawaan · pilih contoh atau upload gambar sendiri"
             AppBackgroundStore.CUSTOM -> "Gambar dari galeri"
-            else -> "Contoh: ${AppBackgroundStore.SAMPLES[sel].name}"
+            else -> "Contoh: ${appBackgroundStore.sampleName(sel)}"
         }
-        if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM && appBackgroundStore.isCustomGif()) {
+        if ((appBackgroundStore.selected == AppBackgroundStore.CUSTOM && appBackgroundStore.isCustomGif()) || appBackgroundStore.isSampleGif()) {
             val veilColor = if (prefs.themeMode == GlassTheme.MODE) 0xFF0B1030.toInt()
                 else ContextCompat.getColor(this, R.color.app_bg)
-            val rootGif = appBackgroundStore.loadCustomDrawable()
-            val headerGif = appBackgroundStore.loadCustomDrawable()
+            val rootGif = if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM) appBackgroundStore.loadCustomDrawable() else appBackgroundStore.loadSampleDrawable()
+            val headerGif = if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM) appBackgroundStore.loadCustomDrawable() else appBackgroundStore.loadSampleDrawable()
             if (rootGif != null && headerGif != null) {
                 binding.rootLayout.background = android.graphics.drawable.LayerDrawable(arrayOf(
                     rootGif,
@@ -1290,7 +1290,7 @@ class MainActivity : AppCompatActivity() {
         header.scaleType = ImageView.ScaleType.FIT_XY
     }
 
-    /** Dialog pilihan latar: 10 contoh, upload dari galeri, dan kembali ke bawaan. */
+    /** Dialog pilihan latar: tema bawaan, 5 foto contoh, 5 GIF animasi, upload, dan reset. */
     private fun showBackgroundDialog() {
         val store = appBackgroundStore
         val ctx = this
@@ -1300,7 +1300,7 @@ class MainActivity : AppCompatActivity() {
         val tw = 180; val th = 320
         val selected = store.selected
 
-        fun thumb(label: String, bitmap: Bitmap?, isSelected: Boolean, onClick: () -> Unit): View {
+        fun thumb(label: String, bitmap: Bitmap?, isSelected: Boolean, onClick: () -> Unit, animated: android.graphics.drawable.Drawable? = null): View {
             val card = com.google.android.material.card.MaterialCardView(ctx).apply {
                 radius = dp(12).toFloat(); cardElevation = 0f
                 strokeWidth = if (isSelected) dp(3) else dp(1)
@@ -1310,7 +1310,11 @@ class MainActivity : AppCompatActivity() {
             val inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             val img = ImageView(ctx).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                if (bitmap != null) setImageBitmap(bitmap) else setBackgroundColor(ContextCompat.getColor(ctx, R.color.app_bg))
+                when {
+                    animated != null -> setImageDrawable(animated)
+                    bitmap != null -> setImageBitmap(bitmap)
+                    else -> setBackgroundColor(ContextCompat.getColor(ctx, R.color.app_bg))
+                }
             }
             inner.addView(img, LinearLayout.LayoutParams(-1, dp(110)))
             inner.addView(TextView(ctx).apply {
@@ -1333,10 +1337,17 @@ class MainActivity : AppCompatActivity() {
                 store.saveCustomSelected(); applyAppBackground(); backgroundDialog?.dismiss(); toast("Memakai gambar milik kamu")
             }
         }
-        AppBackgroundStore.SAMPLES.forEachIndexed { i, s ->
-            items += thumb(s.name, store.sample(i, tw, th), selected == i) {
-                store.selectSample(i); applyAppBackground(); backgroundDialog?.dismiss(); toast("Latar: ${s.name}")
+        AppBackgroundStore.SAMPLES.forEachIndexed { i, sample ->
+            items += thumb(sample.name, store.sample(i, tw, th), selected == i) {
+                store.selectSample(i); applyAppBackground(); backgroundDialog?.dismiss(); toast("Latar: ${sample.name}")
             }
+        }
+        for (i in AppBackgroundStore.SAMPLES.size until store.sampleCount()) {
+            val label = store.sampleName(i)
+            val gif = store.isSampleGif(i)
+            items += thumb(label, store.sample(i, tw, th), selected == i, {
+                store.selectSample(i); applyAppBackground(); backgroundDialog?.dismiss(); toast("Latar: $label")
+            }, if (gif) store.loadSampleDrawable(i) else null)
         }
         items.chunked(2).forEach { pair ->
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1348,56 +1359,46 @@ class MainActivity : AppCompatActivity() {
             if (pair.size == 1) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
             col.addView(row)
         }
-        // Dialog dibatasi tinggi layar; daftar gambar yang boleh bergulir, footer selalu tetap terlihat.
         val dialogContent = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val maxScrollHeight = (resources.displayMetrics.heightPixels * 0.56f).toInt().coerceAtLeast(dp(220))
+        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, maxScrollHeight))
         val footer = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(10))
+            setPadding(dp(12), dp(8), dp(12), dp(12))
         }
-        fun footerButton(label: String, onClick: () -> Unit, weight: Float = 1f, color: Int = R.color.text_primary): TextView = TextView(ctx).apply {
-            text = label
-            gravity = Gravity.CENTER
-            textSize = 13f
-            minHeight = dp(52)
-            maxLines = 1
-            includeFontPadding = true
+        fun footerButton(label: String, onClick: () -> Unit, weight: Float = 1f): TextView = TextView(ctx).apply {
+            text = label; gravity = Gravity.CENTER; textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(ContextCompat.getColor(ctx, color))
-            setPadding(dp(6), dp(10), dp(6), dp(10))
+            setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+            setPadding(dp(8), dp(12), dp(8), dp(12))
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(12).toFloat()
                 setColor(ContextCompat.getColor(ctx, R.color.card))
                 setStroke(dp(1), ContextCompat.getColor(ctx, R.color.divider))
             }
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(0, -2, weight).apply {
-                if (weight > 1f) marginStart = dp(5) else marginEnd = dp(5)
-            }
+            layoutParams = LinearLayout.LayoutParams(0, -2, weight).apply { marginEnd = dp(6) }
         }
-        // Urutan tombol dibuat konsisten: Tutup di kiri, Hapus di tengah, Upload di kanan.
-        footer.addView(footerButton("✕ Tutup", { backgroundDialog?.dismiss() }))
+        footer.addView(footerButton("✕  Tutup", { backgroundDialog?.dismiss() }, if (store.hasCustom()) 1f else 1.1f))
         if (store.hasCustom()) footer.addView(footerButton("Hapus", {
             store.deleteCustom(); applyAppBackground(); backgroundDialog?.dismiss(); toast("Gambar unggahan dihapus")
         }))
-        footer.addView(footerButton("⬆ Upload", {
+        val upload = footerButton("⬆  Upload", {
             backgroundDialog?.dismiss()
             backgroundGalleryLauncher.launch("image/*")
-        }, weight = 1.25f, color = R.color.brand).apply {
-            (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
-        })
-        dialogContent.addView(footer, LinearLayout.LayoutParams(-1, -2))
+        }, 1.2f).apply {
+            setTextColor(ContextCompat.getColor(ctx, R.color.brand))
+            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { marginEnd = 0 }
+        }
+        footer.addView(upload)
+        dialogContent.addView(footer)
         backgroundDialog = MaterialAlertDialogBuilder(ctx)
             .setTitle("Latar belakang")
             .setMessage("Format didukung: JPG / JPEG, PNG, dan GIF animasi")
             .setView(dialogContent)
             .create()
         backgroundDialog?.show()
-        backgroundDialog?.window?.let { window ->
-            val screenHeight = resources.displayMetrics.heightPixels
-            window.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), (screenHeight * 0.78f).toInt())
-        }
     }
 
     // ---------- Navigasi halaman ----------

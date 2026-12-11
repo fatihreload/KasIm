@@ -1,0 +1,10 @@
+PENAMBAHAN SAMPLE LATAR BELAKANG KASIM
+
+Tambahan pilihan contoh pada menu Latar belakang:
+- 5 gambar statis: JPG/PNG (Alam, Neon, Bunga, Pantai, Elegan).
+- 5 gambar animasi GIF (Partikel, Love, Daun, Kupu-Kupu, Galaksi).
+- Thumbnail GIF bergerak di dialog pilihan.
+- Memilih GIF akan menerapkan animasi pada latar aplikasi dan header Beranda.
+- Pilihan 10 tema gradasi lama, upload gambar sendiri (JPG/JPEG, PNG, GIF), dan tombol lainnya tetap dipertahankan.
+
+Asset berada di app/src/main/assets/background_samples/.
