@@ -1348,46 +1348,56 @@ class MainActivity : AppCompatActivity() {
             if (pair.size == 1) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
             col.addView(row)
         }
+        // Dialog dibatasi tinggi layar; daftar gambar yang boleh bergulir, footer selalu tetap terlihat.
         val dialogContent = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val maxScrollHeight = (resources.displayMetrics.heightPixels * 0.56f).toInt().coerceAtLeast(dp(220))
-        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, maxScrollHeight))
+        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val footer = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(12))
+            setPadding(dp(8), dp(8), dp(8), dp(10))
         }
-        fun footerButton(label: String, onClick: () -> Unit, weight: Float = 1f): TextView = TextView(ctx).apply {
-            text = label; gravity = Gravity.CENTER; textSize = 13f
+        fun footerButton(label: String, onClick: () -> Unit, weight: Float = 1f, color: Int = R.color.text_primary): TextView = TextView(ctx).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 13f
+            minHeight = dp(52)
+            maxLines = 1
+            includeFontPadding = true
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
-            setPadding(dp(8), dp(12), dp(8), dp(12))
+            setTextColor(ContextCompat.getColor(ctx, color))
+            setPadding(dp(6), dp(10), dp(6), dp(10))
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
+                cornerRadius = dp(14).toFloat()
                 setColor(ContextCompat.getColor(ctx, R.color.card))
                 setStroke(dp(1), ContextCompat.getColor(ctx, R.color.divider))
             }
             setOnClickListener { onClick() }
-            layoutParams = LinearLayout.LayoutParams(0, -2, weight).apply { marginEnd = dp(6) }
+            layoutParams = LinearLayout.LayoutParams(0, -2, weight).apply {
+                if (weight > 1f) marginStart = dp(5) else marginEnd = dp(5)
+            }
         }
-        footer.addView(footerButton("✕  Tutup", { backgroundDialog?.dismiss() }, if (store.hasCustom()) 1f else 1.1f))
+        // Urutan tombol dibuat konsisten: Tutup di kiri, Hapus di tengah, Upload di kanan.
+        footer.addView(footerButton("✕ Tutup", { backgroundDialog?.dismiss() }))
         if (store.hasCustom()) footer.addView(footerButton("Hapus", {
             store.deleteCustom(); applyAppBackground(); backgroundDialog?.dismiss(); toast("Gambar unggahan dihapus")
         }))
-        val upload = footerButton("⬆  Upload", {
+        footer.addView(footerButton("⬆ Upload", {
             backgroundDialog?.dismiss()
             backgroundGalleryLauncher.launch("image/*")
-        }, 1.2f).apply {
-            setTextColor(ContextCompat.getColor(ctx, R.color.brand))
-            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { marginEnd = 0 }
-        }
-        footer.addView(upload)
-        dialogContent.addView(footer)
+        }, weight = 1.25f, color = R.color.brand).apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+        })
+        dialogContent.addView(footer, LinearLayout.LayoutParams(-1, -2))
         backgroundDialog = MaterialAlertDialogBuilder(ctx)
             .setTitle("Latar belakang")
             .setMessage("Format didukung: JPG / JPEG, PNG, dan GIF animasi")
             .setView(dialogContent)
             .create()
         backgroundDialog?.show()
+        backgroundDialog?.window?.let { window ->
+            val screenHeight = resources.displayMetrics.heightPixels
+            window.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), (screenHeight * 0.78f).toInt())
+        }
     }
 
     // ---------- Navigasi halaman ----------
