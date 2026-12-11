@@ -1,0 +1,14 @@
+FITUR KATEGORI PRODUK
+
+Perubahan:
+1. Produk sekarang dapat diberi kategori saat tambah maupun ubah produk.
+2. Kategori dapat ditambah, diubah namanya, dan dihapus dari tombol Kategori pada daftar produk maupun tombol Kelola di formulir produk.
+3. Menghapus kategori tidak menghapus produk; produk yang terkait dipindahkan menjadi Tanpa kategori.
+4. Mengubah nama kategori otomatis memperbarui kategori pada semua produk terkait.
+5. Daftar produk dapat difilter berdasarkan kategori. Pencarian juga dapat menemukan nama kategori.
+6. Kategori ditampilkan pada kartu produk dan tampilan ringkas.
+7. Data kategori dipisahkan antara toko grosir dan eceran.
+8. Kategori produk lama tetap kompatibel; produk lama akan tampil sebagai Tanpa kategori sampai diberi kategori.
+9. Data kategori ikut tercakup dalam Backup & Restore karena disimpan di filesDir.
+
+Format penyimpanan produk diperbarui ke v11 dengan kolom kategori tambahan. Decoder tetap membaca format lama tanpa kolom kategori.

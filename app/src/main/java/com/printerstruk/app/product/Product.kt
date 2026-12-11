@@ -36,7 +36,9 @@ data class Product(
     /** Jumlah Pack di dalam 1 Dus (0 = format lama / Dus dihitung langsung dalam satuan dasar). */
     val dusPackQty: Int = 0,
     /** Nama satuan dasar per produk, mis. Pcs atau Renceng. Kosong = bawaan jenis toko. */
-    val baseUnitName: String = ""
+    val baseUnitName: String = "",
+    /** Kategori produk yang dipilih pemilik toko. Kosong = tanpa kategori. */
+    val category: String = ""
 ) {
     val baseUnitLabel: String get() = baseUnitName.trim().let { if (it.equals("renceng", ignoreCase = true)) "Pcs" else it }.ifBlank { StoreType.baseLabel }
     val baseUnitWord: String get() = baseUnitLabel.lowercase()
@@ -104,7 +106,7 @@ data class Product(
  */
 object ProductCodec {
 
-    private const val HEADER = "#printerstruk-produk v10"
+    private const val HEADER = "#printerstruk-produk v11"
 
     fun encode(products: List<Product>): String = buildString {
         append(HEADER).append('\n')
@@ -124,7 +126,8 @@ object ProductCodec {
             append(p.discountPercent.coerceIn(0, 100)).append('\t')
             append(if (p.sellBase) "1" else "0").append('\t')
             append(p.dusPackQty.coerceAtLeast(0)).append('\t')
-            append(clean(p.baseUnitName)).append('\n')
+            append(clean(p.baseUnitName)).append('\t')
+            append(clean(p.category)).append('\n')
         }
     }
 
@@ -164,7 +167,8 @@ object ProductCodec {
                 bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt(),
                 sellBase = sellsBaseStored,
                 dusPackQty = storedDusPackQty,
-                baseUnitName = parts.getOrElse(19) { "" }.trim().take(16))
+                baseUnitName = parts.getOrElse(19) { "" }.trim().take(16),
+                category = parts.getOrElse(20) { "" }.trim().take(40))
         }
         .toList()
 
@@ -218,7 +222,8 @@ object ProductSearch {
         val words = q.split(Regex("\\s+"))
         return sorted.filter { p ->
             val name = p.name.lowercase()
-            words.all { name.contains(it) } || (p.barcode.isNotEmpty() && p.barcode.contains(q))
+            val category = p.category.lowercase()
+            words.all { name.contains(it) || category.contains(it) } || (p.barcode.isNotEmpty() && p.barcode.contains(q))
         }
     }
 

@@ -11,6 +11,30 @@
         <com.google.android.material.textfield.TextInputLayout style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Nama produk">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductName" android:layout_width="match_parent" android:layout_height="wrap_content" android:imeOptions="actionNext" android:inputType="textCapSentences" />
         </com.google.android.material.textfield.TextInputLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <Spinner
+                android:id="@+id/spinnerProductCategory"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_cart_row"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnManageProductCategories"
+                style="@style/Widget.Kasir.Button.Tonal"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:text="Kelola"
+                android:textSize="12sp" />
+        </LinearLayout>
         <com.google.android.material.textfield.TextInputLayout android:id="@+id/layoutProductBarcode" style="@style/FieldLayout" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Barcode (opsional)" app:endIconContentDescription="Scan barcode" app:endIconDrawable="@drawable/ic_scan" app:endIconMode="custom">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/inputProductBarcode" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" />
         </com.google.android.material.textfield.TextInputLayout>
