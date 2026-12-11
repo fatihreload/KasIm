@@ -9538,7 +9538,7 @@ class MainActivity : AppCompatActivity() {
                                         note.text?.toString()?.trim().orEmpty(),
                                         customerPhone = customer?.phone.orEmpty()
                                     ))
-                                    val finalDebt = if (firstPayment > 0L) debtStore.addPayment(savedDebt.id, firstPayment, "Pembayaran awal transaksi ${data.receiptNo}") ?: savedDebt else savedDebt
+                                    val finalDebt = if (firstPayment > 0L) debtStore.addPayment(savedDebt.id, firstPayment, "Pembayaran awal transaksi ${data.receiptNo}", data.method) ?: savedDebt else savedDebt
                                     finalDebt
                                 }.onSuccess { debt ->
                                     reportDebtTelegram("🧾 HUTANG BARU DARI TRANSAKSI CICILAN", debt,
@@ -9905,7 +9905,7 @@ class MainActivity : AppCompatActivity() {
         val debt = debtStore.all().firstOrNull { it.id == debtId } ?: return
         val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
         val history = if (debt.payments.isEmpty()) "Belum ada pembayaran." else debt.payments.joinToString("\n\n") { p ->
-            "• ${dateFmt.format(Date(p.time))}\n  ${money(p.amount)}${if (p.note.isNotBlank()) "\n  Catatan: ${p.note}" else ""}"
+            "• ${dateFmt.format(Date(p.time))}\n  ${money(p.amount)} • ${com.printerstruk.app.sales.PayMethod.label(p.method)}${if (p.note.isNotBlank()) "\n  Catatan: ${p.note}" else ""}"
         }
         val message = buildString {
             append("Pelanggan: ${debt.customerName}\n")
@@ -10044,7 +10044,7 @@ class MainActivity : AppCompatActivity() {
         if (debt.payments.isEmpty()) { toast("Belum ada angsuran untuk dicetak"); return }
         val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
         val labels = debt.payments.sortedByDescending { it.time }.mapIndexed { index, payment ->
-            "${dateFmt.format(Date(payment.time))}  •  ${money(payment.amount)}" +
+            "${dateFmt.format(Date(payment.time))}  •  ${money(payment.amount)}  •  ${com.printerstruk.app.sales.PayMethod.label(payment.method)}" +
                 if (payment.note.isNotBlank()) "\n${payment.note}" else ""
         }.toTypedArray()
         MaterialAlertDialogBuilder(this)
@@ -10110,6 +10110,7 @@ class MainActivity : AppCompatActivity() {
                 val p = payment ?: run { toast("Data angsuran tidak ditemukan"); return }
                 addField("Waktu bayar", dateFmt.format(Date(p.time)))
                 addField("Pembayaran", money(p.amount))
+                addField("Metode", com.printerstruk.app.sales.PayMethod.label(p.method))
                 if (p.note.isNotBlank()) addField("Catatan bayar", p.note)
                 addField("Total hutang", money(debt.principal))
                 addField("Total dibayar", money(debt.paid))
@@ -10118,7 +10119,10 @@ class MainActivity : AppCompatActivity() {
             }
             DebtReceiptKind.SETTLEMENT -> {
                 val lastPayment = debt.payments.maxByOrNull { it.time }
-                if (lastPayment != null) addField("Dilunasi", dateFmt.format(Date(lastPayment.time)))
+                if (lastPayment != null) {
+                    addField("Dilunasi", dateFmt.format(Date(lastPayment.time)))
+                    addField("Metode", com.printerstruk.app.sales.PayMethod.label(lastPayment.method))
+                }
                 addField("Total hutang", money(debt.principal))
                 addField("Total dibayar", money(debt.paid))
                 addField("Sisa hutang", money(debt.remaining))
@@ -10170,6 +10174,31 @@ class MainActivity : AppCompatActivity() {
         amount.setText(if (settle) money(debt.remaining) else "")
         amount.isEnabled = !settle
         val note = EditText(this).apply { hint = "Catatan pembayaran (opsional)" }
+        val methodGroup = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.HORIZONTAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        val methodButtons = linkedMapOf<String, android.widget.RadioButton>()
+        listOf(
+            com.printerstruk.app.sales.PayMethod.CASH to "Cash",
+            com.printerstruk.app.sales.PayMethod.TRANSFER to "Transfer",
+            com.printerstruk.app.sales.PayMethod.QRIS to "QRIS"
+        ).forEach { (method, label) ->
+            val radio = android.widget.RadioButton(this).apply {
+                id = android.view.View.generateViewId()
+                text = label
+                isChecked = method == com.printerstruk.app.sales.PayMethod.CASH
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            }
+            methodButtons[method] = radio
+            methodGroup.addView(radio, android.widget.RadioGroup.LayoutParams(0, -2, 1f))
+        }
+        wrap.addView(TextView(this).apply {
+            text = "Metode pembayaran"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(0, dp(10), 0, dp(2))
+        })
+        wrap.addView(methodGroup)
         wrap.addView(TextView(this).apply {
             text = "Sisa hutang: ${money(debt.remaining)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
         })
@@ -10183,11 +10212,12 @@ class MainActivity : AppCompatActivity() {
                         val value = parseNumber(amount.text?.toString())
                         if (value == null || value <= 0L) { toast("Masukkan nominal pembayaran"); return@setOnClickListener }
                         if (value > debt.remaining) { toast("Pembayaran melebihi sisa hutang ${money(debt.remaining)}"); return@setOnClickListener }
-                        runCatching { debtStore.addPayment(debt.id, value, note.text.toString().trim()) }
+                        val selectedMethod = methodButtons.entries.firstOrNull { it.value.isChecked }?.key ?: com.printerstruk.app.sales.PayMethod.CASH
+                        runCatching { debtStore.addPayment(debt.id, value, note.text.toString().trim(), selectedMethod) }
                             .onSuccess { saved ->
                                 if (saved == null) toast("Pembayaran gagal disimpan") else {
                                     reportDebtTelegram(if (saved.isPaid) "✅ HUTANG LUNAS" else "💰 PEMBAYARAN ANGSURAN", saved,
-                                        "Pembayaran diterima: ${money(value)}\nCatatan pembayaran: ${note.text.toString().trim().ifBlank { "-" }}")
+                                        "Pembayaran diterima: ${money(value)}\nMetode: ${com.printerstruk.app.sales.PayMethod.label(selectedMethod)}\nCatatan pembayaran: ${note.text.toString().trim().ifBlank { "-" }}")
                                     refreshDebts(); dialog.dismiss()
                                     // Angsuran yang dibayar masuk ke Riwayat penjualan & ringkasan hari ini.
                                     if (binding.sectionHistory.root.isVisible) refreshHistory()
@@ -11793,7 +11823,7 @@ class MainActivity : AppCompatActivity() {
     private fun reportDebtTelegram(title: String, debt: Debt, detail: String) {
         val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID"))
         val payments = debt.payments.sortedBy { it.time }.joinToString("\n") { p ->
-            "• ${dateFmt.format(Date(p.time))}: ${money(p.amount)}${if (p.note.isNotBlank()) " (${p.note})" else ""}"
+            "• ${dateFmt.format(Date(p.time))}: ${money(p.amount)} • ${com.printerstruk.app.sales.PayMethod.label(p.method)}${if (p.note.isNotBlank()) " (${p.note})" else ""}"
         }.ifBlank { "Belum ada pembayaran" }
         val body = buildString {
             append("<b>${telegramEscape(title)}</b>\n")

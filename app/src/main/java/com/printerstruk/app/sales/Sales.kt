@@ -125,9 +125,11 @@ object CreditSales {
             if (debt == null) { out += sale; continue }
 
             val principal = debt.principal
-            val dp = debt.payments.filter { it.note.startsWith(DP_NOTE_PREFIX) }.sumOf { it.amount }
+            val dpPayments = debt.payments.filter { it.note.startsWith(DP_NOTE_PREFIX) }
+            val dp = dpPayments.sumOf { it.amount }
+            val dpMethod = dpPayments.lastOrNull()?.method ?: PayMethod.CASH
             out += sale.copy(
-                method = PayMethod.CASH,
+                method = PayMethod.normalize(dpMethod),
                 share = CashShare(
                     cashIn = dp,
                     cost = part(sale.cost, dp, principal),
@@ -145,7 +147,7 @@ object CreditSales {
                 out += sale.copy(
                     id = -pay.id,  // id negatif: baris turunan, tidak ada di file penjualan
                     time = pay.time,
-                    method = PayMethod.CASH,
+                    method = PayMethod.normalize(pay.method),
                     share = CashShare(
                         cashIn = pay.amount,
                         cost = part(sale.cost, next, principal) - part(sale.cost, cumulative, principal),

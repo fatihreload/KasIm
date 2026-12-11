@@ -137,7 +137,7 @@ object CashCalc {
             if (paid != null && paid > remaining) change += paid - remaining
             count++
         }
-        val debtCash = debts.sumOf { d -> d.payments.filter { it.time >= from && it.time < to }.sumOf { it.amount } } + additionalCashIn
+        val debtCash = debts.sumOf { d -> d.payments.filter { it.time >= from && it.time < to && com.printerstruk.app.sales.PayMethod.isCash(it.method) }.sumOf { it.amount } } + additionalCashIn
         return CashSummary(cash, count, change, debtCash, expenses.sum(), nonCash)
     }
 

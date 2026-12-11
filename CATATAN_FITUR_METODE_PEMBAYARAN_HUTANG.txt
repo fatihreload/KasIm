@@ -1,0 +1,9 @@
+FITUR METODE PEMBAYARAN HUTANG
+
+- Form Catat Angsuran dan Pelunasan kini menyediakan metode Cash, Transfer, dan QRIS.
+- Metode pembayaran disimpan pada setiap baris riwayat pembayaran hutang.
+- Riwayat detail, pilihan cetak angsuran, struk angsuran/pelunasan, dan notifikasi Telegram menampilkan metode pembayaran.
+- Pembayaran awal (DP) dari transaksi cicilan mengikuti metode pembayaran yang dipilih pada transaksi.
+- Pembayaran Cash menambah perkiraan uang di laci kasir.
+- Pembayaran Transfer dan QRIS tidak menambah uang di laci kasir, tetapi tetap tercatat sebagai penerimaan dan riwayat angsuran.
+- Data pembayaran lama yang belum memiliki kolom metode otomatis dibaca sebagai Cash agar kompatibel.

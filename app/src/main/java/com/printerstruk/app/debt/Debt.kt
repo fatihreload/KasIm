@@ -7,7 +7,7 @@ import java.io.File
 import java.util.Base64
 
 /** Catatan piutang pelanggan beserta riwayat setiap pembayaran. */
-data class DebtPayment(val id: Long, val debtId: Long, val amount: Long, val time: Long, val note: String = "")
+data class DebtPayment(val id: Long, val debtId: Long, val amount: Long, val time: Long, val note: String = "", val method: String = com.printerstruk.app.sales.PayMethod.CASH)
 data class Debt(val id: Long, val customerId: Long, val customerName: String, val title: String,
                 val principal: Long, val createdAt: Long, val dueDate: String = "", val note: String = "",
                 val payments: List<DebtPayment> = emptyList(),
@@ -37,7 +37,7 @@ class DebtStore(context: Context, private val fixedType: String? = null) {
                     debts[d.id] = d
                 }
                 "P" -> if (p.size >= 6) runCatching {
-                    payments += DebtPayment(p[1].toLong(), p[2].toLong(), p[3].toLong(), p[4].toLong(), dec(p[5]))
+                    payments += DebtPayment(p[1].toLong(), p[2].toLong(), p[3].toLong(), p[4].toLong(), dec(p[5]), com.printerstruk.app.sales.PayMethod.normalize(dec(p.getOrElse(6) { "CASH" })))
                 }
             }
         }
@@ -60,12 +60,12 @@ class DebtStore(context: Context, private val fixedType: String? = null) {
         true
     }
 
-    fun addPayment(debtId: Long, amount: Long, note: String = ""): Debt? = synchronized(lock) {
+    fun addPayment(debtId: Long, amount: Long, note: String = "", method: String = com.printerstruk.app.sales.PayMethod.CASH): Debt? = synchronized(lock) {
         val list = all().toMutableList()
         val i = list.indexOfFirst { it.id == debtId }
         if (i < 0 || amount <= 0 || amount > list[i].remaining) return@synchronized null
         val d = list[i]
-        list[i] = d.copy(payments = d.payments + DebtPayment(System.currentTimeMillis(), debtId, amount, System.currentTimeMillis(), note))
+        list[i] = d.copy(payments = d.payments + DebtPayment(System.currentTimeMillis(), debtId, amount, System.currentTimeMillis(), note, com.printerstruk.app.sales.PayMethod.normalize(method)))
         write(list); list[i]
     }
 
@@ -73,7 +73,7 @@ class DebtStore(context: Context, private val fixedType: String? = null) {
         val lines = mutableListOf("#kasim-debt-v1")
         debts.forEach { d ->
             lines += listOf("D", d.id, d.customerId, enc(d.customerName), enc(d.title), d.principal, d.createdAt, enc(d.dueDate), enc(d.note), enc(d.facePhoto), enc(d.itemPhoto), enc(d.idPhoto), enc(d.customerPhone)).joinToString("\t")
-            d.payments.forEach { p -> lines += listOf("P", p.id, p.debtId, p.amount, p.time, enc(p.note)).joinToString("\t") }
+            d.payments.forEach { p -> lines += listOf("P", p.id, p.debtId, p.amount, p.time, enc(p.note), enc(com.printerstruk.app.sales.PayMethod.normalize(p.method))).joinToString("\t") }
         }
         val tmp = File(file.parentFile, "debts.tmp"); tmp.writeText(lines.joinToString("\n", postfix = "\n"))
         if (!tmp.renameTo(file)) { file.writeText(lines.joinToString("\n", postfix = "\n")); tmp.delete() }
