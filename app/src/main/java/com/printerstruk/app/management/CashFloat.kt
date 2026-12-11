@@ -137,7 +137,16 @@ object CashCalc {
             if (paid != null && paid > remaining) change += paid - remaining
             count++
         }
-        val debtCash = debts.sumOf { d -> d.payments.filter { it.time >= from && it.time < to && com.printerstruk.app.sales.PayMethod.isCash(it.method) }.sumOf { it.amount } } + additionalCashIn
+        // Pembayaran hutang/cicilan dipisahkan berdasarkan metode pembayaran.
+        // Tunai menambah uang di laci, sedangkan Transfer/QRIS hanya dicatat sebagai non-tunai.
+        val debtPaymentsToday = debts.flatMap { it.payments }.filter { it.time >= from && it.time < to }
+        val debtCash = debtPaymentsToday
+            .filter { PayMethod.isCash(it.method) }
+            .sumOf { it.amount } + additionalCashIn
+        val debtNonCash = debtPaymentsToday
+            .filterNot { PayMethod.isCash(it.method) }
+            .sumOf { it.amount }
+        nonCash += debtNonCash
         return CashSummary(cash, count, change, debtCash, expenses.sum(), nonCash)
     }
 
