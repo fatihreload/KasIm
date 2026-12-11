@@ -10,6 +10,10 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
+import android.graphics.Movie
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.media.ExifInterface
 import android.net.Uri
 import java.io.File
@@ -23,7 +27,14 @@ class AppBackgroundStore(context: Context) {
 
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("app_background", Context.MODE_PRIVATE)
-    private val file = File(appContext.filesDir, FILE_NAME)
+    private val jpgFile = File(appContext.filesDir, "app_background.jpg")
+    private val pngFile = File(appContext.filesDir, "app_background.png")
+    private val gifFile = File(appContext.filesDir, "app_background.gif")
+    private val file: File get() = when (prefs.getString(KEY_FORMAT, "jpg")) {
+        "png" -> pngFile
+        "gif" -> gifFile
+        else -> jpgFile
+    }
     private val cache = HashMap<String, Bitmap>()
 
     class Sample(val name: String, val top: Int, val mid: Int, val soft: Int, val light: Int)
@@ -41,51 +52,110 @@ class AppBackgroundStore(context: Context) {
 
     fun selectSample(index: Int) { if (index in SAMPLES.indices) selected = index }
 
-    /** Menyimpan gambar unggahan (dikecilkan, diputar sesuai EXIF) dan langsung memakainya. */
+    /** Menyimpan hanya JPEG/JPG, PNG, atau GIF. GIF disimpan utuh agar animasinya tetap bergerak. */
     fun saveCustom(uri: Uri) {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        appContext.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalArgumentException("Gambar tidak dapat dibaca")
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        var bitmap = appContext.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-            ?: throw IllegalArgumentException("Gambar tidak dapat dibaca")
-        val orientation = runCatching {
-            appContext.contentResolver.openInputStream(uri)?.use {
-                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            }
-        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
-        val m = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+        val mime = appContext.contentResolver.getType(uri)?.lowercase().orEmpty()
+        val ext = (uri.lastPathSegment ?: "").substringAfterLast('.', "").lowercase()
+        val format = when {
+            mime == "image/gif" || ext == "gif" -> "gif"
+            mime == "image/png" || ext == "png" -> "png"
+            mime == "image/jpeg" || mime == "image/jpg" || ext in listOf("jpg", "jpeg") -> "jpg"
+            else -> throw IllegalArgumentException("Format tidak didukung. Pilih JPG, PNG, atau GIF.")
         }
-        if (!m.isIdentity) {
-            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true)
-            if (rotated !== bitmap) bitmap.recycle()
-            bitmap = rotated
-        }
-        val staging = File(appContext.filesDir, "$FILE_NAME.tmp")
+        val target = when (format) { "gif" -> gifFile; "png" -> pngFile; else -> jpgFile }
+        val staging = File(appContext.filesDir, "app_background.$format.tmp")
         try {
-            staging.outputStream().use { out ->
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) throw IllegalStateException("Gagal menyimpan gambar")
+            if (format == "gif") {
+                appContext.contentResolver.openInputStream(uri)?.use { input -> staging.outputStream().use { output -> input.copyTo(output) } }
+                    ?: throw IllegalArgumentException("File gambar tidak dapat dibuka")
+                val movie = staging.inputStream().use { Movie.decodeStream(it) }
+                if (movie == null || movie.width() <= 0 || movie.height() <= 0) throw IllegalArgumentException("GIF tidak dapat dibaca")
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                appContext.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalArgumentException("Gambar tidak dapat dibaca")
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                var bitmap = appContext.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                    ?: throw IllegalArgumentException("Gambar tidak dapat dibaca")
+                try {
+                    if (format == "jpg") {
+                        val orientation = runCatching {
+                            appContext.contentResolver.openInputStream(uri)?.use {
+                                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                            }
+                        }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+                        val matrix = Matrix()
+                        when (orientation) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+                            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+                        }
+                        if (!matrix.isIdentity) {
+                            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                            if (rotated !== bitmap) bitmap.recycle()
+                            bitmap = rotated
+                        }
+                    }
+                    staging.outputStream().use { out ->
+                        val compression = if (format == "png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+                        if (!bitmap.compress(compression, 90, out)) throw IllegalStateException("Gagal menyimpan gambar")
+                    }
+                } finally { bitmap.recycle() }
             }
-            if (!staging.renameTo(file)) staging.copyTo(file, overwrite = true)
-        } finally {
-            staging.delete()
-            bitmap.recycle()
-        }
+            if (!staging.renameTo(target)) staging.copyTo(target, overwrite = true)
+            listOf(jpgFile, pngFile, gifFile).filter { it != target }.forEach { it.delete() }
+            prefs.edit().putString(KEY_FORMAT, format).apply()
+        } finally { staging.delete() }
         synchronized(cache) { cache.remove("custom")?.recycle() }
         selected = CUSTOM
     }
 
+    fun isCustomGif(): Boolean = hasCustom() && prefs.getString(KEY_FORMAT, "jpg") == "gif"
+
+    /** Drawable untuk latar belakang; GIF dianimasikan tanpa library tambahan. */
+    fun loadCustomDrawable(): Drawable? {
+        if (!hasCustom()) return null
+        if (isCustomGif()) {
+            val movie = runCatching { gifFile.inputStream().use { Movie.decodeStream(it) } }.getOrNull() ?: return null
+            return MovieBackgroundDrawable(movie)
+        }
+        val bitmap = loadCustom() ?: return null
+        return BitmapDrawable(appContext.resources, bitmap)
+    }
+
+    private class MovieBackgroundDrawable(private val movie: Movie) : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private var startedAt = 0L
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            if (b.isEmpty) return
+            if (startedAt == 0L) startedAt = SystemClock.uptimeMillis()
+            val duration = movie.duration().takeIf { it > 0 } ?: 1000
+            val rel = ((SystemClock.uptimeMillis() - startedAt) % duration).toInt()
+            movie.setTime(rel)
+            val sx = b.width().toFloat() / movie.width().coerceAtLeast(1)
+            val sy = b.height().toFloat() / movie.height().coerceAtLeast(1)
+            val scale = maxOf(sx, sy)
+            val w = movie.width() * scale; val h = movie.height() * scale
+            canvas.save(); canvas.clipRect(b)
+            canvas.translate(b.left + (b.width() - w) / 2f, b.top + (b.height() - h) / 2f)
+            canvas.scale(scale, scale); movie.draw(canvas, 0f, 0f, paint); canvas.restore()
+            invalidateSelf()
+            scheduleSelf({ invalidateSelf() }, SystemClock.uptimeMillis() + 16)
+        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { paint.colorFilter = colorFilter }
+        @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
     fun deleteCustom() {
-        file.delete()
-        synchronized(cache) { cache.remove("custom") }
+        listOf(jpgFile, pngFile, gifFile).forEach { it.delete() }
+        prefs.edit().remove(KEY_FORMAT).apply()
+        synchronized(cache) { cache.remove("custom")?.recycle() }
         if (prefs.getInt(KEY_SELECTED, DEFAULT) == CUSTOM) selected = DEFAULT
     }
 
@@ -98,7 +168,12 @@ class AppBackgroundStore(context: Context) {
 
     fun loadCustom(): Bitmap? = synchronized(cache) {
         cache["custom"]?.let { if (!it.isRecycled) return it }
-        val bmp = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull() ?: return null
+        val bmp = (if (isCustomGif()) {
+            runCatching { gifFile.inputStream().use { input -> Movie.decodeStream(input)?.let { movie ->
+                val frame = Bitmap.createBitmap(movie.width().coerceAtLeast(1), movie.height().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                movie.setTime(0); movie.draw(Canvas(frame), 0f, 0f); frame
+            } } }.getOrNull()
+        } else runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()) ?: return null
         cache["custom"] = bmp
         bmp
     }
@@ -165,7 +240,7 @@ class AppBackgroundStore(context: Context) {
         const val DEFAULT = -1
         const val CUSTOM = 100
         private const val KEY_SELECTED = "selected"
-        private const val FILE_NAME = "app_background.jpg"
+        private const val KEY_FORMAT = "custom_format"
         private const val MAX_SIDE = 1600
 
         val SAMPLES: List<Sample> = listOf(

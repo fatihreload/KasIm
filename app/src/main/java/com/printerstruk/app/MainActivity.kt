@@ -1236,6 +1236,22 @@ class MainActivity : AppCompatActivity() {
             AppBackgroundStore.CUSTOM -> "Gambar dari galeri"
             else -> "Contoh: ${AppBackgroundStore.SAMPLES[sel].name}"
         }
+        if (appBackgroundStore.selected == AppBackgroundStore.CUSTOM && appBackgroundStore.isCustomGif()) {
+            val veilColor = if (prefs.themeMode == GlassTheme.MODE) 0xFF0B1030.toInt()
+                else ContextCompat.getColor(this, R.color.app_bg)
+            val rootGif = appBackgroundStore.loadCustomDrawable()
+            val headerGif = appBackgroundStore.loadCustomDrawable()
+            if (rootGif != null && headerGif != null) {
+                binding.rootLayout.background = android.graphics.drawable.LayerDrawable(arrayOf(
+                    rootGif,
+                    android.graphics.drawable.ColorDrawable(android.graphics.Color.argb(0xD0,
+                        android.graphics.Color.red(veilColor), android.graphics.Color.green(veilColor), android.graphics.Color.blue(veilColor)))
+                ))
+                header.setImageDrawable(headerGif)
+                header.scaleType = ImageView.ScaleType.FIT_XY
+                return
+            }
+        }
         if (bitmap == null) {
             if (prefs.themeMode != GlassTheme.MODE) {
                 binding.rootLayout.setBackgroundColor(ContextCompat.getColor(this, R.color.app_bg))
@@ -1332,17 +1348,46 @@ class MainActivity : AppCompatActivity() {
             if (pair.size == 1) row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
             col.addView(row)
         }
-        val builder = MaterialAlertDialogBuilder(ctx)
-            .setTitle("Latar belakang")
-            .setView(scroll)
-            .setPositiveButton("Upload dari galeri") { _, _ -> backgroundGalleryLauncher.launch("image/*") }
-            .setNegativeButton("Tutup", null)
-        if (store.hasCustom()) {
-            builder.setNeutralButton("Hapus gambar saya") { _, _ ->
-                store.deleteCustom(); applyAppBackground(); toast("Gambar unggahan dihapus")
-            }
+        val dialogContent = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val maxScrollHeight = (resources.displayMetrics.heightPixels * 0.56f).toInt().coerceAtLeast(dp(220))
+        dialogContent.addView(scroll, LinearLayout.LayoutParams(-1, maxScrollHeight))
+        val footer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(12))
         }
-        backgroundDialog = builder.show()
+        fun footerButton(label: String, onClick: () -> Unit, weight: Float = 1f): TextView = TextView(ctx).apply {
+            text = label; gravity = Gravity.CENTER; textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(ContextCompat.getColor(ctx, R.color.card))
+                setStroke(dp(1), ContextCompat.getColor(ctx, R.color.divider))
+            }
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(0, -2, weight).apply { marginEnd = dp(6) }
+        }
+        footer.addView(footerButton("✕  Tutup", { backgroundDialog?.dismiss() }, if (store.hasCustom()) 1f else 1.1f))
+        if (store.hasCustom()) footer.addView(footerButton("Hapus", {
+            store.deleteCustom(); applyAppBackground(); backgroundDialog?.dismiss(); toast("Gambar unggahan dihapus")
+        }))
+        val upload = footerButton("⬆  Upload", {
+            backgroundDialog?.dismiss()
+            backgroundGalleryLauncher.launch("image/*")
+        }, 1.2f).apply {
+            setTextColor(ContextCompat.getColor(ctx, R.color.brand))
+            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { marginEnd = 0 }
+        }
+        footer.addView(upload)
+        dialogContent.addView(footer)
+        backgroundDialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle("Latar belakang")
+            .setMessage("Format didukung: JPG / JPEG, PNG, dan GIF animasi")
+            .setView(dialogContent)
+            .create()
+        backgroundDialog?.show()
     }
 
     // ---------- Navigasi halaman ----------
