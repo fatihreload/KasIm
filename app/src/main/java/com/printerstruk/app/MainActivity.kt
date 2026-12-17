@@ -6284,6 +6284,19 @@ class MainActivity : AppCompatActivity() {
                     .onFailure { showError("THR gagal disimpan.") }
                 showThr()
             }
+        // Pelanggan yang sudah diberikan: catatan THR-nya bisa dihapus manual, data pelanggan tetap ada.
+        if (!thrIsManual(person) && old.any { it > 0 }) builder.setNeutralButton("Hapus THR") { _, _ ->
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setMessage("Hapus catatan THR ${person.name}? Statusnya kembali menjadi belum diberikan.")
+                .setNegativeButton("Batal") { _, _ -> showThrPerson(store, person) }
+                .setPositiveButton("Hapus") { _, _ ->
+                    runCatching { store.saveRecipients(store.recipients().filterNot { thrSame(it, person) }) }
+                        .onSuccess { toast("Catatan THR ${person.name} dihapus.") }
+                        .onFailure { showError("Catatan THR gagal dihapus.") }
+                    showThr()
+                }
+                .show().also { thrIcons(it) }
+        }
         if (thrIsManual(person)) builder.setNeutralButton("Hapus Nama") { _, _ ->
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setMessage("Hapus ${person.name} beserta ceklis THR-nya?")
