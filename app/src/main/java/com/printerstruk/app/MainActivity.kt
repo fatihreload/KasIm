@@ -6090,35 +6090,78 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
-        root.addView(TextView(this).apply {
-            text = "Total uang: Rp ${ReceiptFormatter.rupiah(list.sumOf { it.amount })}\n${list.size} THR tercatat" +
-                if (list.isEmpty()) "" else "\nKetuk data untuk menghapus."
+        val summary = TextView(this).apply {
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
+        }
+        root.addView(summary)
+        if (list.isNotEmpty()) root.addView(TextView(this).apply {
+            text = "Centang jika THR sudah diberikan. Tekan lama untuk menghapus."
         })
         var dialog: androidx.appcompat.app.AlertDialog? = null
-        list.forEach { thr ->
-            root.addView(TextView(this).apply {
-                text = listOf(
-                    "${thr.name}  •  ${thr.type}",
-                    if (thr.amount > 0) "Rp ${ReceiptFormatter.rupiah(thr.amount)}" else "",
-                    thr.note,
-                    listOf(date.format(java.util.Date(thr.time)), thr.phone).filter { it.isNotBlank() }.joinToString("  •  ")
-                ).filter { it.isNotBlank() }.joinToString("\n")
-                setPadding(0, dp(12), 0, dp(12))
-                setOnClickListener {
-                    androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
-                        .setMessage("Hapus THR untuk ${thr.name}?")
-                        .setNegativeButton("Batal", null)
-                        .setPositiveButton("Hapus") { _, _ ->
-                            runCatching { store.delete(thr.id) }.onFailure { showError("THR gagal dihapus.") }
-                            dialog?.dismiss()
-                            showThr()
-                        }
-                        .show()
-                }
-            })
+        val given = list.associate { it.id to (it.givenAt > 0) }.toMutableMap()
+        val headers = mutableListOf<() -> Unit>()
+        fun refresh() {
+            val done = list.count { given[it.id] == true }
+            summary.text = "Sudah diberikan: $done\nBelum diberikan: ${list.size - done}"
+            headers.forEach { it() }
         }
+        val year = java.text.SimpleDateFormat("yyyy", java.util.Locale.US)
+        list.groupBy { "${it.type} ${year.format(java.util.Date(it.time))}" }.forEach { (title, items) ->
+            val header = TextView(this).apply {
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(0, dp(18), 0, dp(4))
+            }
+            root.addView(header)
+            headers.add {
+                val done = items.count { given[it.id] == true }
+                header.text = "$title  (sudah $done, belum ${items.size - done})"
+            }
+            // Yang belum diberikan tampil paling atas.
+            items.sortedWith(compareBy<com.printerstruk.app.management.Thr> { it.givenAt > 0 }.thenBy { it.name.lowercase() })
+                .forEach { thr ->
+                    val box = android.widget.CheckBox(this)
+                    fun render(givenAt: Long) {
+                        box.text = listOf(
+                            thr.name,
+                            if (thr.amount > 0) "Rp ${ReceiptFormatter.rupiah(thr.amount)}" else "",
+                            thr.note,
+                            if (givenAt > 0) "✓ Sudah diberikan ${date.format(java.util.Date(givenAt))}" else "Belum diberikan"
+                        ).filter { it.isNotBlank() }.joinToString("\n")
+                    }
+                    box.isChecked = thr.givenAt > 0
+                    render(thr.givenAt)
+                    box.setPadding(dp(8), dp(8), 0, dp(8))
+                    box.setOnCheckedChangeListener { _, checked ->
+                        if (checked == given[thr.id]) return@setOnCheckedChangeListener
+                        runCatching { store.setGiven(thr.id, checked) }
+                            .onSuccess {
+                                given[thr.id] = checked
+                                render(if (checked) System.currentTimeMillis() else 0L)
+                                refresh()
+                            }
+                            .onFailure {
+                                box.isChecked = !checked
+                                showError("Status THR gagal disimpan.")
+                            }
+                    }
+                    box.setOnLongClickListener {
+                        androidx.appcompat.app.AlertDialog.Builder(this)
+                            .setMessage("Hapus THR untuk ${thr.name}?")
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Hapus") { _, _ ->
+                                runCatching { store.delete(thr.id) }.onFailure { showError("THR gagal dihapus.") }
+                                dialog?.dismiss()
+                                showThr()
+                            }
+                            .show()
+                        true
+                    }
+                    root.addView(box, LinearLayout.LayoutParams(-1, -2))
+                }
+        }
+        refresh()
         dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("THR")
             .setView(ScrollView(this).apply { addView(root) })
@@ -6186,6 +6229,10 @@ class MainActivity : AppCompatActivity() {
                 .setTitle("Pilih pelanggan (bisa lebih dari satu)")
                 .setMultiChoiceItems(labels, temp) { _, i, on -> temp[i] = on }
                 .setNegativeButton("Batal", null)
+                .setNeutralButton("Pilih semua") { _, _ ->
+                    picked.fill(true)
+                    pick.text = "${picked.size} pelanggan dipilih"
+                }
                 .setPositiveButton("Pilih") { _, _ ->
                     temp.copyInto(picked)
                     val count = picked.count { it }
@@ -6219,13 +6266,23 @@ class MainActivity : AppCompatActivity() {
                     value <= 0L && detail.isEmpty() -> toast("Isi nominal atau keterangan THR.")
                     else -> {
                         val now = System.currentTimeMillis()
-                        val items = recipients.mapIndexed { i, r ->
-                            com.printerstruk.app.management.Thr(now + i, now, type, r.first, r.second, value, detail)
+                        val year = java.text.SimpleDateFormat("yyyy", java.util.Locale.US)
+                        var added = 0
+                        runCatching {
+                            // Penerima yang sudah ada pada jenis THR dan tahun yang sama tidak ditambahkan lagi.
+                            val existing = store.all()
+                                .filter { it.type == type && year.format(java.util.Date(it.time)) == year.format(java.util.Date(now)) }
+                                .map { it.name.lowercase() to it.phone }.toSet()
+                            val items = recipients.filterNot { (it.first.lowercase() to it.second) in existing }
+                                .mapIndexed { i, r ->
+                                    com.printerstruk.app.management.Thr(now + i, now, type, r.first, r.second, value, detail)
+                                }
+                            added = items.size
+                            store.add(items)
                         }
-                        runCatching { store.add(items) }
                             .onSuccess {
                                 dialog.dismiss()
-                                toast("THR disimpan untuk ${items.size} penerima.")
+                                toast(if (added == 0) "Penerima tersebut sudah ada di daftar THR ini." else "THR disimpan untuk $added penerima.")
                                 showThr()
                             }
                             .onFailure { showError("THR gagal disimpan.") }
