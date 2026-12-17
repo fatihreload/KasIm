@@ -6265,10 +6265,20 @@ class MainActivity : AppCompatActivity() {
         all.isChecked = boxes.all { it.isChecked }
         all.setOnClickListener { boxes.forEach { it.isChecked = all.isChecked } }
         boxes.forEach { box -> box.setOnClickListener { all.isChecked = boxes.all { it.isChecked } } }
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        val title = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(16), dp(12), dp(4))
+            addView(thrText(person.name, true).apply { textSize = 20f }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(thrCloseIcon("Kembali") {
+                dialog?.dismiss()
+                showThr()
+            }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }
         val builder = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle(person.name)
+            .setCustomTitle(title)
             .setView(ScrollView(this).apply { addView(root) })
-            .setNegativeButton("Kembali") { _, _ -> showThr() }
             .setPositiveButton("Simpan") { _, _ ->
                 runCatching {
                     val ids = types.map { it.id }.toSet()
@@ -6285,7 +6295,7 @@ class MainActivity : AppCompatActivity() {
                 showThr()
             }
         // Pelanggan yang sudah diberikan: catatan THR-nya bisa dihapus manual, data pelanggan tetap ada.
-        if (!thrIsManual(person) && old.any { it > 0 }) builder.setNeutralButton("Hapus THR") { _, _ ->
+        if (!thrIsManual(person) && old.any { it > 0 }) builder.setNeutralButton("Hapus") { _, _ ->
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setMessage("Hapus catatan THR ${person.name}? Statusnya kembali menjadi belum diberikan.")
                 .setNegativeButton("Batal") { _, _ -> showThrPerson(store, person) }
@@ -6297,7 +6307,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 .show().also { thrIcons(it) }
         }
-        if (thrIsManual(person)) builder.setNeutralButton("Hapus Nama") { _, _ ->
+        if (thrIsManual(person)) builder.setNeutralButton("Hapus") { _, _ ->
             androidx.appcompat.app.AlertDialog.Builder(this)
                 .setMessage("Hapus ${person.name} beserta ceklis THR-nya?")
                 .setNegativeButton("Batal") { _, _ -> showThrPerson(store, person) }
@@ -6308,7 +6318,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 .show().also { thrIcons(it) }
         }
-        builder.show().also { thrIcons(it) }
+        dialog = builder.show().also { thrIcons(it) }
     }
 
     /** Daftar jenis THR yang dibuat pemilik toko. */
