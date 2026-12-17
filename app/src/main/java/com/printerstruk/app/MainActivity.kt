@@ -959,7 +959,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Memperbarui label tile "Jenis Toko" di Beranda dengan jenis toko yang aktif. */
     private fun updateStoreTypeTile() {
-        binding.sectionHome.txtStoreTypeValue.text = "Toko ${StoreType.displayName}"
+        // Menu Beranda bisa berpindah posisi, jadi label digambar ulang berdasarkan id menu, bukan kotaknya.
+        renderHomeMenus()
         // Hint harga di form nota manual mengikuti jenis toko (Satuan / Renceng).
         (binding.sectionReceipt.inputItemPrice.parent.parent as? com.google.android.material.textfield.TextInputLayout)
             ?.hint = "Harga ${StoreType.baseWord} (Rp)"
@@ -1733,7 +1734,8 @@ class MainActivity : AppCompatActivity() {
             } else {
                 tile.visibility = View.VISIBLE
                 (findTileChild(tile, ImageView::class.java) as? ImageView)?.setImageResource(option.icon)
-                (findTileChild(tile, TextView::class.java) as? TextView)?.text = option.title
+                (findTileChild(tile, TextView::class.java) as? TextView)?.text =
+                    if (option.id == "store_type") "Toko ${StoreType.displayName}" else option.title
                 tile.setOnClickListener { option.action() }
             }
         }
