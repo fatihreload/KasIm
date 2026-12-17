@@ -6122,6 +6122,28 @@ class MainActivity : AppCompatActivity() {
 
     private fun thrIsManual(p: com.printerstruk.app.management.ThrRecipient) = p.customerId == 0L
 
+    /** Ikon ceklis 3D hijau di sisi kanan. */
+    private fun thrCheckIcon() = ContextCompat.getDrawable(this, R.drawable.btn3d_check)!!.apply {
+        setBounds(0, 0, dp(32), dp(32))
+    }
+
+    /** Kotak ceklis dengan tanda di kanan: lingkaran kosong, atau ikon hijau bila dipilih. */
+    private fun thrCheckBox() = android.widget.CheckBox(this).apply {
+        buttonDrawable = null
+        val empty = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dp(2), ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+        }
+        val icon = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_checked), thrCheckIcon())
+            addState(intArrayOf(), empty)
+            setBounds(0, 0, dp(32), dp(32))
+        }
+        setCompoundDrawablesRelative(null, null, icon, null)
+        compoundDrawablePadding = dp(12)
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
     /** Menu THR: daftar nama penerima. */
     private fun showThr() {
         val store = com.printerstruk.app.management.ThrStore(this)
@@ -6143,13 +6165,16 @@ class MainActivity : AppCompatActivity() {
         val views = people.map { person ->
             val done = data.second.filter { it.programId in typeIds && thrSame(it, person) }
                 .map { it.programId }.distinct().size
+            // Satu jenis saja sudah cukup untuk dianggap sudah diberikan.
             val status = when {
                 types.isEmpty() -> ""
-                done == types.size -> "✓ Semua sudah diberikan"
                 done == 0 -> "Belum diberikan"
-                else -> "Sudah $done dari ${types.size}"
+                else -> "Sudah diberikan ($done jenis)"
             }
-            thrText(person.name + (if (thrIsManual(person)) " (manual)" else "") + "  ›\n" + status).also { view ->
+            thrText(person.name + (if (thrIsManual(person)) " (manual)" else "") + "\n" + status).also { view ->
+                view.gravity = Gravity.CENTER_VERTICAL
+                view.compoundDrawablePadding = dp(12)
+                if (done > 0) view.setCompoundDrawablesRelative(null, null, thrCheckIcon(), null)
                 view.setOnClickListener {
                     if (types.isEmpty()) toast("Buat jenis THR dulu.")
                     else {
@@ -6157,7 +6182,7 @@ class MainActivity : AppCompatActivity() {
                         showThrPerson(store, person)
                     }
                 }
-                root.addView(view)
+                root.addView(view, LinearLayout.LayoutParams(-1, -2))
             }
         }
         if (people.isEmpty()) root.addView(thrText("Belum ada pelanggan. Ketuk Tambah Manual."))
@@ -6193,14 +6218,14 @@ class MainActivity : AppCompatActivity() {
         val date = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("id", "ID"))
         val old = types.map { type -> data.second.firstOrNull { it.programId == type.id && thrSame(it, person) }?.givenAt ?: 0L }
         val root = thrColumn()
-        val all = android.widget.CheckBox(this).apply { text = "Pilih semua" }
-        root.addView(all)
+        val all = thrCheckBox().apply { text = "Pilih semua" }
+        root.addView(all, LinearLayout.LayoutParams(-1, -2))
         val boxes = types.mapIndexed { i, type ->
-            android.widget.CheckBox(this).apply {
+            thrCheckBox().apply {
                 text = type.title + "\n" + thrContent(type) +
                     if (old[i] > 0) "\nDiberikan ${date.format(java.util.Date(old[i]))}" else ""
                 isChecked = old[i] > 0
-                setPadding(dp(8), dp(8), 0, dp(8))
+                setPadding(0, dp(8), 0, dp(8))
                 root.addView(this, LinearLayout.LayoutParams(-1, -2))
             }
         }
