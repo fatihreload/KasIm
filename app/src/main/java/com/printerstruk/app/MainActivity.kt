@@ -1681,7 +1681,7 @@ class MainActivity : AppCompatActivity() {
         HomeMenuOption("cashier_management", "Manajemen Kasir", R.drawable.more3d_pin) { showCashierManagement() },
         HomeMenuOption("restock_scan", "Scan Barcode Stok Masuk", R.drawable.home3d_scan) { scanForRestock() },
 
-        HomeMenuOption("thr", "THR", R.drawable.more3d_cash) { showThr() },
+        HomeMenuOption("thr", "THR", R.drawable.more3d_thr) { showThr() },
 
         // Pengaturan toko
         HomeMenuOption("store_name", "Nama Toko", R.drawable.more3d_store) {

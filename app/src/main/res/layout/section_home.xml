@@ -8,7 +8,7 @@
     <ImageView
         android:id="@+id/imgHomeHeaderBg"
         android:layout_width="match_parent"
-        android:layout_height="380dp"
+        android:layout_height="match_parent"
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
         android:src="@drawable/bg_home_header" />
