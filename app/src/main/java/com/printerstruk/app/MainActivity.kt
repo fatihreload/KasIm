@@ -1681,6 +1681,8 @@ class MainActivity : AppCompatActivity() {
         HomeMenuOption("cashier_management", "Manajemen Kasir", R.drawable.more3d_pin) { showCashierManagement() },
         HomeMenuOption("restock_scan", "Scan Barcode Stok Masuk", R.drawable.home3d_scan) { scanForRestock() },
 
+        HomeMenuOption("thr", "THR", R.drawable.more3d_cash) { showThr() },
+
         // Pengaturan toko
         HomeMenuOption("store_name", "Nama Toko", R.drawable.more3d_store) {
             requireOwnerPin("Verifikasi pemilik untuk mengubah nama toko.", "store_profile") { showStoreNameDialog() }
@@ -1984,6 +1986,7 @@ class MainActivity : AppCompatActivity() {
                 "history" -> "Lihat riwayat penjualan"
                 "text" -> "Cetak teks melalui printer"
                 "store_type" -> "Atur jenis toko"
+                "thr" -> "Catat THR yang diberikan"
                 "code" -> "Buat atau pindai QR Code dan Barcode"
                 "stock_check" -> "Periksa dan cocokkan stok"
                 "lost_items" -> "Catat barang hilang"
@@ -6072,6 +6075,165 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Tutup", null)
             .show()
+    }
+
+    // ---------- THR ----------
+
+    private fun showThr() {
+        val store = com.printerstruk.app.management.ThrStore(this)
+        val list = runCatching { store.all() }.getOrElse {
+            showError("Data THR gagal dibaca. Coba lagi.")
+            return
+        }.sortedByDescending { it.time }
+        val date = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("id", "ID"))
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        root.addView(TextView(this).apply {
+            text = "Total uang: Rp ${ReceiptFormatter.rupiah(list.sumOf { it.amount })}\n${list.size} THR tercatat" +
+                if (list.isEmpty()) "" else "\nKetuk data untuk menghapus."
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        list.forEach { thr ->
+            root.addView(TextView(this).apply {
+                text = listOf(
+                    "${thr.name}  •  ${thr.type}",
+                    if (thr.amount > 0) "Rp ${ReceiptFormatter.rupiah(thr.amount)}" else "",
+                    thr.note,
+                    listOf(date.format(java.util.Date(thr.time)), thr.phone).filter { it.isNotBlank() }.joinToString("  •  ")
+                ).filter { it.isNotBlank() }.joinToString("\n")
+                setPadding(0, dp(12), 0, dp(12))
+                setOnClickListener {
+                    androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                        .setMessage("Hapus THR untuk ${thr.name}?")
+                        .setNegativeButton("Batal", null)
+                        .setPositiveButton("Hapus") { _, _ ->
+                            runCatching { store.delete(thr.id) }.onFailure { showError("THR gagal dihapus.") }
+                            dialog?.dismiss()
+                            showThr()
+                        }
+                        .show()
+                }
+            })
+        }
+        dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("THR")
+            .setView(ScrollView(this).apply { addView(root) })
+            .setNegativeButton("Tutup", null)
+            .setPositiveButton("Tambah THR") { _, _ -> showThrForm(store) }
+            .show()
+    }
+
+    private fun showThrForm(store: com.printerstruk.app.management.ThrStore) {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        fun label(value: String) = root.addView(TextView(this).apply {
+            text = value
+            setPadding(0, dp(10), 0, dp(4))
+        })
+        fun field(hintText: String, type: Int = android.text.InputType.TYPE_CLASS_TEXT) =
+            android.widget.EditText(this).apply { hint = hintText; inputType = type }.also { root.addView(it) }
+
+        label("Jenis THR")
+        val types = listOf("Uang Tunai", "Sembako", "Parsel", "Voucher Belanja", "Pakaian", "Lainnya")
+        val spinner = android.widget.Spinner(this).apply {
+            adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, types)
+        }
+        root.addView(spinner)
+        val otherType = field("Tulis jenis THR (jika Lainnya)")
+        otherType.isVisible = false
+        spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                otherType.isVisible = types[position] == "Lainnya"
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+
+        label("Penerima")
+        val group = android.widget.RadioGroup(this)
+        val fromCustomer = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "Dari data pelanggan" }
+        val manual = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "Input manual" }
+        group.addView(fromCustomer)
+        group.addView(manual)
+        root.addView(group)
+
+        val people = customerStore.all().sortedBy { it.name.lowercase() }
+        val picked = BooleanArray(people.size)
+        val pick = com.google.android.material.button.MaterialButton(this).apply { text = "Pilih pelanggan" }
+        root.addView(pick)
+        val name = field("Nama penerima", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        val phone = field("No. HP (opsional)", android.text.InputType.TYPE_CLASS_PHONE)
+        group.setOnCheckedChangeListener { _, checked ->
+            val isManual = checked == manual.id
+            pick.isVisible = !isManual
+            name.isVisible = isManual
+            phone.isVisible = isManual
+        }
+        group.check(if (people.isEmpty()) manual.id else fromCustomer.id)
+        pick.setOnClickListener {
+            if (people.isEmpty()) {
+                toast("Belum ada data pelanggan. Gunakan input manual.")
+                return@setOnClickListener
+            }
+            val labels = people.map { if (it.phone.isBlank()) it.name else "${it.name} (${it.phone})" }.toTypedArray()
+            val temp = picked.copyOf()
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Pilih pelanggan (bisa lebih dari satu)")
+                .setMultiChoiceItems(labels, temp) { _, i, on -> temp[i] = on }
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Pilih") { _, _ ->
+                    temp.copyInto(picked)
+                    val count = picked.count { it }
+                    pick.text = if (count == 0) "Pilih pelanggan" else "$count pelanggan dipilih"
+                }
+                .show()
+        }
+
+        label("Isi THR (per penerima)")
+        val amount = field("Nominal Rp (untuk uang/voucher)", android.text.InputType.TYPE_CLASS_NUMBER)
+        val note = field("Keterangan, mis. beras 5 kg + minyak 2 L")
+
+        val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Tambah THR")
+            .setView(ScrollView(this).apply { addView(root) })
+            .setNegativeButton("Batal") { _, _ -> showThr() }
+            .setPositiveButton("Simpan", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val type = if (types[spinner.selectedItemPosition] == "Lainnya") otherType.text.toString().trim()
+                    else types[spinner.selectedItemPosition]
+                val recipients = if (group.checkedRadioButtonId == manual.id) {
+                    listOf(name.text.toString().trim() to phone.text.toString().trim()).filter { it.first.isNotEmpty() }
+                } else people.filterIndexed { i, _ -> picked[i] }.map { it.name to it.phone }
+                val value = amount.text.toString().toLongOrNull() ?: 0L
+                val detail = note.text.toString().trim()
+                when {
+                    type.isEmpty() -> toast("Isi jenis THR.")
+                    recipients.isEmpty() -> toast("Isi atau pilih penerima THR.")
+                    value <= 0L && detail.isEmpty() -> toast("Isi nominal atau keterangan THR.")
+                    else -> {
+                        val now = System.currentTimeMillis()
+                        val items = recipients.mapIndexed { i, r ->
+                            com.printerstruk.app.management.Thr(now + i, now, type, r.first, r.second, value, detail)
+                        }
+                        runCatching { store.add(items) }
+                            .onSuccess {
+                                dialog.dismiss()
+                                toast("THR disimpan untuk ${items.size} penerima.")
+                                showThr()
+                            }
+                            .onFailure { showError("THR gagal disimpan.") }
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun showExpenses() {
