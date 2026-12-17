@@ -6079,215 +6079,283 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- THR ----------
 
+    private fun thrColumn() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(20), dp(8), dp(20), dp(8))
+    }
+
+    private fun thrText(value: String, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = 15f
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        setPadding(0, dp(8), 0, dp(8))
+    }
+
+    private fun thrInput(hintText: String, type: Int = android.text.InputType.TYPE_CLASS_TEXT) =
+        android.widget.EditText(this).apply { hint = hintText; inputType = type }
+
+    private fun thrContent(program: com.printerstruk.app.management.ThrProgram) = listOf(
+        if (program.amount > 0) "Rp ${ReceiptFormatter.rupiah(program.amount)}" else "",
+        program.note
+    ).filter { it.isNotBlank() }.joinToString(" + ")
+
+    /** Rekaman milik seorang penerima (cocok id/nama/HP). */
+    private fun thrSame(
+        r: com.printerstruk.app.management.ThrRecipient,
+        p: com.printerstruk.app.management.ThrRecipient
+    ): Boolean {
+        val sameName = r.name.equals(p.name, ignoreCase = true)
+        val samePhone = p.phone.isNotBlank() && r.phone == p.phone
+        // Id pelanggan yang dihapus bisa dipakai ulang, jadi nama/HP ikut dicocokkan.
+        return if (r.customerId == 0L) sameName && (r.phone.isBlank() || p.phone.isBlank() || samePhone)
+        else r.customerId == p.customerId && (sameName || samePhone)
+    }
+
+    /** Semua pelanggan, ditambah penerima manual dan pelanggan terhapus yang pernah menerima. */
+    private fun thrPeople(saved: List<com.printerstruk.app.management.ThrRecipient>): List<com.printerstruk.app.management.ThrRecipient> {
+        val people = customerStore.all().map {
+            com.printerstruk.app.management.ThrRecipient(0L, it.id, it.name.trim(), it.phone.trim(), 0L)
+        }.toMutableList()
+        saved.forEach { r -> if (people.none { thrSame(r, it) }) people.add(r.copy(programId = 0L, givenAt = 0L)) }
+        return people.sortedBy { it.name.lowercase() }
+    }
+
+    private fun thrIsManual(p: com.printerstruk.app.management.ThrRecipient) = p.customerId == 0L
+
+    /** Menu THR: daftar nama penerima. */
     private fun showThr() {
         val store = com.printerstruk.app.management.ThrStore(this)
-        val list = runCatching { store.all() }.getOrElse {
-            showError("Data THR gagal dibaca. Coba lagi.")
+        val data = runCatching { store.programs() to store.recipients() }.getOrElse {
+            showError("Data THR gagal dibaca.")
             return
-        }.sortedByDescending { it.time }
-        val date = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("id", "ID"))
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
         }
-        val summary = TextView(this).apply {
-            textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
-        }
-        root.addView(summary)
-        if (list.isNotEmpty()) root.addView(TextView(this).apply {
-            text = "Centang jika THR sudah diberikan. Tekan lama untuk menghapus."
-        })
+        val types = data.first
+        val typeIds = types.map { it.id }.toSet()
+        val people = thrPeople(data.second)
+        val root = thrColumn()
+        root.addView(thrText(
+            if (types.isEmpty()) "Buat jenis THR dulu lewat tombol Jenis THR."
+            else "${types.size} jenis THR. Ketuk nama untuk mencentang THR yang diberikan.", true
+        ))
+        val search = thrInput("Cari nama atau No. HP")
+        root.addView(search)
         var dialog: androidx.appcompat.app.AlertDialog? = null
-        val given = list.associate { it.id to (it.givenAt > 0) }.toMutableMap()
-        val headers = mutableListOf<() -> Unit>()
-        fun refresh() {
-            val done = list.count { given[it.id] == true }
-            summary.text = "Sudah diberikan: $done\nBelum diberikan: ${list.size - done}"
-            headers.forEach { it() }
-        }
-        val year = java.text.SimpleDateFormat("yyyy", java.util.Locale.US)
-        list.groupBy { "${it.type} ${year.format(java.util.Date(it.time))}" }.forEach { (title, items) ->
-            val header = TextView(this).apply {
-                textSize = 15f
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dp(18), 0, dp(4))
+        val views = people.map { person ->
+            val done = data.second.filter { it.programId in typeIds && thrSame(it, person) }
+                .map { it.programId }.distinct().size
+            val status = when {
+                types.isEmpty() -> ""
+                done == types.size -> "✓ Semua sudah diberikan"
+                done == 0 -> "Belum diberikan"
+                else -> "Sudah $done dari ${types.size}"
             }
-            root.addView(header)
-            headers.add {
-                val done = items.count { given[it.id] == true }
-                header.text = "$title  (sudah $done, belum ${items.size - done})"
-            }
-            // Yang belum diberikan tampil paling atas.
-            items.sortedWith(compareBy<com.printerstruk.app.management.Thr> { it.givenAt > 0 }.thenBy { it.name.lowercase() })
-                .forEach { thr ->
-                    val box = android.widget.CheckBox(this)
-                    fun render(givenAt: Long) {
-                        box.text = listOf(
-                            thr.name,
-                            if (thr.amount > 0) "Rp ${ReceiptFormatter.rupiah(thr.amount)}" else "",
-                            thr.note,
-                            if (givenAt > 0) "✓ Sudah diberikan ${date.format(java.util.Date(givenAt))}" else "Belum diberikan"
-                        ).filter { it.isNotBlank() }.joinToString("\n")
+            thrText(person.name + (if (thrIsManual(person)) " (manual)" else "") + "  ›\n" + status).also { view ->
+                view.setOnClickListener {
+                    if (types.isEmpty()) toast("Buat jenis THR dulu.")
+                    else {
+                        dialog?.dismiss()
+                        showThrPerson(store, person)
                     }
-                    box.isChecked = thr.givenAt > 0
-                    render(thr.givenAt)
-                    box.setPadding(dp(8), dp(8), 0, dp(8))
-                    box.setOnCheckedChangeListener { _, checked ->
-                        if (checked == given[thr.id]) return@setOnCheckedChangeListener
-                        runCatching { store.setGiven(thr.id, checked) }
-                            .onSuccess {
-                                given[thr.id] = checked
-                                render(if (checked) System.currentTimeMillis() else 0L)
-                                refresh()
-                            }
-                            .onFailure {
-                                box.isChecked = !checked
-                                showError("Status THR gagal disimpan.")
-                            }
-                    }
-                    box.setOnLongClickListener {
-                        androidx.appcompat.app.AlertDialog.Builder(this)
-                            .setMessage("Hapus THR untuk ${thr.name}?")
-                            .setNegativeButton("Batal", null)
-                            .setPositiveButton("Hapus") { _, _ ->
-                                runCatching { store.delete(thr.id) }.onFailure { showError("THR gagal dihapus.") }
-                                dialog?.dismiss()
-                                showThr()
-                            }
-                            .show()
-                        true
-                    }
-                    root.addView(box, LinearLayout.LayoutParams(-1, -2))
                 }
+                root.addView(view)
+            }
         }
-        refresh()
+        if (people.isEmpty()) root.addView(thrText("Belum ada pelanggan. Ketuk Tambah Manual."))
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val q = s.toString().trim()
+                views.forEachIndexed { i, view ->
+                    view.isVisible = people[i].name.contains(q, ignoreCase = true) || people[i].phone.contains(q)
+                }
+            }
+        })
         dialog = androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("THR")
             .setView(ScrollView(this).apply { addView(root) })
             .setNegativeButton("Tutup", null)
-            .setPositiveButton("Tambah THR") { _, _ -> showThrForm(store) }
+            .setNeutralButton("Jenis THR") { _, _ -> showThrTypes(store) }
+            .setPositiveButton("Tambah Manual") { _, _ -> showThrManual(store, people) }
             .show()
     }
 
-    private fun showThrForm(store: com.printerstruk.app.management.ThrStore) {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
+    /** Ceklis jenis THR untuk satu penerima. */
+    private fun showThrPerson(
+        store: com.printerstruk.app.management.ThrStore,
+        person: com.printerstruk.app.management.ThrRecipient
+    ) {
+        val data = runCatching { store.programs() to store.recipients() }.getOrElse {
+            showError("Data THR gagal dibaca.")
+            return
         }
-        fun label(value: String) = root.addView(TextView(this).apply {
-            text = value
-            setPadding(0, dp(10), 0, dp(4))
-        })
-        fun field(hintText: String, type: Int = android.text.InputType.TYPE_CLASS_TEXT) =
-            android.widget.EditText(this).apply { hint = hintText; inputType = type }.also { root.addView(it) }
+        val types = data.first
+        val date = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale("id", "ID"))
+        val old = types.map { type -> data.second.firstOrNull { it.programId == type.id && thrSame(it, person) }?.givenAt ?: 0L }
+        val root = thrColumn()
+        val all = android.widget.CheckBox(this).apply { text = "Pilih semua" }
+        root.addView(all)
+        val boxes = types.mapIndexed { i, type ->
+            android.widget.CheckBox(this).apply {
+                text = type.title + "\n" + thrContent(type) +
+                    if (old[i] > 0) "\nDiberikan ${date.format(java.util.Date(old[i]))}" else ""
+                isChecked = old[i] > 0
+                setPadding(dp(8), dp(8), 0, dp(8))
+                root.addView(this, LinearLayout.LayoutParams(-1, -2))
+            }
+        }
+        all.isChecked = boxes.all { it.isChecked }
+        all.setOnClickListener { boxes.forEach { it.isChecked = all.isChecked } }
+        boxes.forEach { box -> box.setOnClickListener { all.isChecked = boxes.all { it.isChecked } } }
+        val builder = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(person.name)
+            .setView(ScrollView(this).apply { addView(root) })
+            .setNegativeButton("Kembali") { _, _ -> showThr() }
+            .setPositiveButton("Simpan") { _, _ ->
+                runCatching {
+                    val ids = types.map { it.id }.toSet()
+                    val list = store.recipients().filterNot { it.programId in ids && thrSame(it, person) }.toMutableList()
+                    // Penanda agar penerima manual tetap ada walau belum ada yang dicentang.
+                    if (thrIsManual(person) && list.none { it.programId == 0L && thrSame(it, person) }) list.add(person)
+                    val now = System.currentTimeMillis()
+                    boxes.forEachIndexed { i, box ->
+                        if (box.isChecked) list.add(person.copy(programId = types[i].id, givenAt = if (old[i] > 0) old[i] else now))
+                    }
+                    store.saveRecipients(list)
+                }.onSuccess { toast("THR ${person.name} disimpan.") }
+                    .onFailure { showError("THR gagal disimpan.") }
+                showThr()
+            }
+        if (thrIsManual(person)) builder.setNeutralButton("Hapus Nama") { _, _ ->
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setMessage("Hapus ${person.name} beserta ceklis THR-nya?")
+                .setNegativeButton("Batal") { _, _ -> showThrPerson(store, person) }
+                .setPositiveButton("Hapus") { _, _ ->
+                    runCatching { store.saveRecipients(store.recipients().filterNot { thrSame(it, person) }) }
+                        .onFailure { showError("Nama gagal dihapus.") }
+                    showThr()
+                }
+                .show()
+        }
+        builder.show()
+    }
 
-        label("Jenis THR")
+    /** Daftar jenis THR yang dibuat pemilik toko. */
+    private fun showThrTypes(store: com.printerstruk.app.management.ThrStore) {
+        val data = runCatching { store.programs() to store.recipients() }.getOrElse {
+            showError("Data THR gagal dibaca.")
+            return
+        }
+        val people = thrPeople(data.second)
+        val root = thrColumn()
+        root.addView(thrText(if (data.first.isEmpty()) "Belum ada jenis THR." else "Ketuk jenis THR untuk menghapus."))
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        data.first.forEach { type ->
+            val done = people.count { p -> data.second.any { it.programId == type.id && thrSame(it, p) } }
+            root.addView(thrText("${type.title}\n${thrContent(type)}\nSudah $done  •  Belum ${people.size - done}", true).apply {
+                setOnClickListener {
+                    dialog?.dismiss()
+                    androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                        .setMessage("Hapus ${type.title} beserta seluruh ceklisnya?")
+                        .setNegativeButton("Batal") { _, _ -> showThrTypes(store) }
+                        .setPositiveButton("Hapus") { _, _ ->
+                            runCatching {
+                                store.savePrograms(store.programs().filterNot { it.id == type.id })
+                                store.saveRecipients(store.recipients().filterNot { it.programId == type.id })
+                            }.onFailure { showError("Jenis THR gagal dihapus.") }
+                            showThrTypes(store)
+                        }
+                        .show()
+                }
+            })
+        }
+        dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Jenis THR")
+            .setView(ScrollView(this).apply { addView(root) })
+            .setNegativeButton("Kembali") { _, _ -> showThr() }
+            .setPositiveButton("Tambah Jenis THR") { _, _ -> showThrForm(store) }
+            .show()
+    }
+
+    /** Penerima yang belum ada di data pelanggan. */
+    private fun showThrManual(
+        store: com.printerstruk.app.management.ThrStore,
+        people: List<com.printerstruk.app.management.ThrRecipient>
+    ) {
+        val root = thrColumn()
+        val name = thrInput("Nama penerima", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+        val phone = thrInput("No. HP (opsional)", android.text.InputType.TYPE_CLASS_PHONE)
+        root.addView(name)
+        root.addView(phone)
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Tambah penerima manual")
+            .setView(root)
+            .setNegativeButton("Batal") { _, _ -> showThr() }
+            .setPositiveButton("Simpan") { _, _ ->
+                val person = com.printerstruk.app.management.ThrRecipient(
+                    0L, 0L, name.text.toString().trim(), phone.text.toString().trim(), 0L
+                )
+                when {
+                    person.name.isEmpty() -> toast("Nama penerima belum diisi.")
+                    people.any {
+                        it.name.equals(person.name, ignoreCase = true) &&
+                            (it.phone == person.phone || it.phone.isBlank() || person.phone.isBlank())
+                    } ->
+                        toast("${person.name} sudah ada di daftar.")
+                    else -> runCatching { store.saveRecipients(store.recipients() + person) }
+                        .onFailure { showError("Penerima gagal disimpan.") }
+                }
+                showThr()
+            }
+            .show()
+    }
+
+    /** Input jenis THR, cukup sekali. */
+    private fun showThrForm(store: com.printerstruk.app.management.ThrStore) {
+        val root = thrColumn()
         val types = listOf("Uang Tunai", "Sembako", "Parsel", "Voucher Belanja", "Pakaian", "Lainnya")
         val spinner = android.widget.Spinner(this).apply {
             adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, types)
         }
-        root.addView(spinner)
-        val otherType = field("Tulis jenis THR (jika Lainnya)")
-        otherType.isVisible = false
+        val other = thrInput("Tulis jenis THR (jika Lainnya)")
+        val amount = thrInput("Nominal Rp per orang (jika uang/voucher)", android.text.InputType.TYPE_CLASS_NUMBER)
+        val note = thrInput("Keterangan, mis. beras 5 kg + minyak 2 L")
+        listOf(thrText("Jenis THR", true), spinner, other, amount, note).forEach { root.addView(it) }
         spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                otherType.isVisible = types[position] == "Lainnya"
+                other.isVisible = types[position] == "Lainnya"
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
-
-        label("Penerima")
-        val group = android.widget.RadioGroup(this)
-        val fromCustomer = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "Dari data pelanggan" }
-        val manual = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "Input manual" }
-        group.addView(fromCustomer)
-        group.addView(manual)
-        root.addView(group)
-
-        val people = customerStore.all().sortedBy { it.name.lowercase() }
-        val picked = BooleanArray(people.size)
-        val pick = com.google.android.material.button.MaterialButton(this).apply { text = "Pilih pelanggan" }
-        root.addView(pick)
-        val name = field("Nama penerima", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS)
-        val phone = field("No. HP (opsional)", android.text.InputType.TYPE_CLASS_PHONE)
-        group.setOnCheckedChangeListener { _, checked ->
-            val isManual = checked == manual.id
-            pick.isVisible = !isManual
-            name.isVisible = isManual
-            phone.isVisible = isManual
-        }
-        group.check(if (people.isEmpty()) manual.id else fromCustomer.id)
-        pick.setOnClickListener {
-            if (people.isEmpty()) {
-                toast("Belum ada data pelanggan. Gunakan input manual.")
-                return@setOnClickListener
-            }
-            val labels = people.map { if (it.phone.isBlank()) it.name else "${it.name} (${it.phone})" }.toTypedArray()
-            val temp = picked.copyOf()
-            androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Pilih pelanggan (bisa lebih dari satu)")
-                .setMultiChoiceItems(labels, temp) { _, i, on -> temp[i] = on }
-                .setNegativeButton("Batal", null)
-                .setNeutralButton("Pilih semua") { _, _ ->
-                    picked.fill(true)
-                    pick.text = "${picked.size} pelanggan dipilih"
-                }
-                .setPositiveButton("Pilih") { _, _ ->
-                    temp.copyInto(picked)
-                    val count = picked.count { it }
-                    pick.text = if (count == 0) "Pilih pelanggan" else "$count pelanggan dipilih"
-                }
-                .show()
-        }
-
-        label("Isi THR (per penerima)")
-        val amount = field("Nominal Rp (untuk uang/voucher)", android.text.InputType.TYPE_CLASS_NUMBER)
-        val note = field("Keterangan, mis. beras 5 kg + minyak 2 L")
-
         val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Tambah THR")
+            .setTitle("Tambah Jenis THR")
             .setView(ScrollView(this).apply { addView(root) })
-            .setNegativeButton("Batal") { _, _ -> showThr() }
+            .setNegativeButton("Batal") { _, _ -> showThrTypes(store) }
             .setPositiveButton("Simpan", null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val type = if (types[spinner.selectedItemPosition] == "Lainnya") otherType.text.toString().trim()
-                    else types[spinner.selectedItemPosition]
-                val recipients = if (group.checkedRadioButtonId == manual.id) {
-                    listOf(name.text.toString().trim() to phone.text.toString().trim()).filter { it.first.isNotEmpty() }
-                } else people.filterIndexed { i, _ -> picked[i] }.map { it.name to it.phone }
+                val selected = types[spinner.selectedItemPosition]
+                val type = if (selected == "Lainnya") other.text.toString().trim() else selected
                 val value = amount.text.toString().toLongOrNull() ?: 0L
                 val detail = note.text.toString().trim()
-                when {
-                    type.isEmpty() -> toast("Isi jenis THR.")
-                    recipients.isEmpty() -> toast("Isi atau pilih penerima THR.")
-                    value <= 0L && detail.isEmpty() -> toast("Isi nominal atau keterangan THR.")
-                    else -> {
-                        val now = System.currentTimeMillis()
-                        val year = java.text.SimpleDateFormat("yyyy", java.util.Locale.US)
-                        var added = 0
-                        runCatching {
-                            // Penerima yang sudah ada pada jenis THR dan tahun yang sama tidak ditambahkan lagi.
-                            val existing = store.all()
-                                .filter { it.type == type && year.format(java.util.Date(it.time)) == year.format(java.util.Date(now)) }
-                                .map { it.name.lowercase() to it.phone }.toSet()
-                            val items = recipients.filterNot { (it.first.lowercase() to it.second) in existing }
-                                .mapIndexed { i, r ->
-                                    com.printerstruk.app.management.Thr(now + i, now, type, r.first, r.second, value, detail)
-                                }
-                            added = items.size
-                            store.add(items)
-                        }
-                            .onSuccess {
-                                dialog.dismiss()
-                                toast(if (added == 0) "Penerima tersebut sudah ada di daftar THR ini." else "THR disimpan untuk $added penerima.")
-                                showThr()
-                            }
-                            .onFailure { showError("THR gagal disimpan.") }
+                if (type.isEmpty()) return@setOnClickListener toast("Isi jenis THR.")
+                if (value <= 0L && detail.isEmpty()) return@setOnClickListener toast("Isi nominal atau keterangan THR.")
+                val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+                val program = com.printerstruk.app.management.ThrProgram(System.currentTimeMillis(), "$type $year", value, detail)
+                runCatching {
+                    val all = store.programs()
+                    if (all.any { it.title.equals(program.title, ignoreCase = true) }) false
+                    else {
+                        store.savePrograms(all + program)
+                        true
                     }
-                }
+                }.onSuccess { saved ->
+                    if (saved) {
+                        dialog.dismiss()
+                        showThrTypes(store)
+                    } else toast("${program.title} sudah ada.")
+                }.onFailure { showError("Jenis THR gagal disimpan.") }
             }
         }
         dialog.show()
