@@ -6310,7 +6310,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Input jenis THR, cukup sekali. */
+    /** Input jenis THR beserta isinya, jumlah keterangan tidak dibatasi. */
     private fun showThrForm(store: com.printerstruk.app.management.ThrStore) {
         val root = thrColumn()
         val types = listOf("Uang Tunai", "Sembako", "Parsel", "Voucher Belanja", "Pakaian", "Lainnya")
@@ -6318,12 +6318,46 @@ class MainActivity : AppCompatActivity() {
             adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, types)
         }
         val other = thrInput("Tulis jenis THR (jika Lainnya)")
-        val amount = thrInput("Nominal Rp per orang (jika uang/voucher)", android.text.InputType.TYPE_CLASS_NUMBER)
-        val note = thrInput("Keterangan, mis. beras 5 kg + minyak 2 L")
-        listOf(thrText("Jenis THR", true), spinner, other, amount, note).forEach { root.addView(it) }
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val inputs = mutableListOf<android.widget.EditText>()
+        fun hintFor(): String = when (types[spinner.selectedItemPosition]) {
+            "Uang Tunai" -> "Keterangan uang"
+            "Sembako" -> "Isi sembako"
+            "Parsel" -> "Isi parsel"
+            "Voucher Belanja" -> "Keterangan voucher"
+            "Pakaian" -> "Jenis pakaian"
+            else -> "Keterangan"
+        }
+        fun addDetail() {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val input = thrInput(hintFor())
+            row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(thrText("✕").apply {
+                contentDescription = "Hapus keterangan"
+                setPadding(dp(14), dp(12), dp(6), dp(12))
+                setOnClickListener {
+                    inputs.remove(input)
+                    details.removeView(row)
+                }
+            })
+            inputs.add(input)
+            details.addView(row)
+        }
+        val addButton = com.google.android.material.button.MaterialButton(this).apply {
+            text = "+ Tambah Keterangan"
+            setOnClickListener {
+                addDetail()
+                inputs.last().requestFocus()
+            }
+        }
+        listOf(thrText("Jenis THR", true), spinner, other, details, addButton).forEach { root.addView(it) }
         spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
                 other.isVisible = types[position] == "Lainnya"
+                inputs.forEach { it.hint = hintFor() }
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
@@ -6337,24 +6371,19 @@ class MainActivity : AppCompatActivity() {
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val selected = types[spinner.selectedItemPosition]
                 val type = if (selected == "Lainnya") other.text.toString().trim() else selected
-                val value = amount.text.toString().toLongOrNull() ?: 0L
-                val detail = note.text.toString().trim()
+                val detail = inputs.map { it.text.toString().trim() }.filter { it.isNotEmpty() }.joinToString(", ")
                 if (type.isEmpty()) return@setOnClickListener toast("Isi jenis THR.")
-                if (value <= 0L && detail.isEmpty()) return@setOnClickListener toast("Isi nominal atau keterangan THR.")
                 val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-                val program = com.printerstruk.app.management.ThrProgram(System.currentTimeMillis(), "$type $year", value, detail)
                 runCatching {
                     val all = store.programs()
-                    if (all.any { it.title.equals(program.title, ignoreCase = true) }) false
-                    else {
-                        store.savePrograms(all + program)
-                        true
-                    }
-                }.onSuccess { saved ->
-                    if (saved) {
-                        dialog.dismiss()
-                        showThrTypes(store)
-                    } else toast("${program.title} sudah ada.")
+                    // Jenis yang sama boleh dibuat berkali-kali; diberi nomor agar bisa dibedakan.
+                    var title = "$type $year"
+                    var number = 2
+                    while (all.any { it.title.equals(title, ignoreCase = true) }) title = "$type $year (${number++})"
+                    store.savePrograms(all + com.printerstruk.app.management.ThrProgram(System.currentTimeMillis(), title, 0L, detail))
+                }.onSuccess {
+                    dialog.dismiss()
+                    showThrTypes(store)
                 }.onFailure { showError("Jenis THR gagal disimpan.") }
             }
         }
