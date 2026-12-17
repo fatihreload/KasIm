@@ -6130,6 +6130,8 @@ class MainActivity : AppCompatActivity() {
     /** Kotak ceklis dengan tanda di kanan: lingkaran kosong, atau ikon hijau bila dipilih. */
     private fun thrCheckBox() = android.widget.CheckBox(this).apply {
         buttonDrawable = null
+        // Tanpa ini efek sentuh bawaan muncul sebagai lingkaran di tengah baris.
+        background = null
         val empty = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setStroke(dp(2), ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
@@ -6142,6 +6144,32 @@ class MainActivity : AppCompatActivity() {
         setCompoundDrawablesRelative(null, null, icon, null)
         compoundDrawablePadding = dp(12)
         gravity = Gravity.CENTER_VERTICAL
+    }
+
+    /** Ikon 3D untuk tombol-tombol dialog THR. */
+    private fun thrIcons(dialog: androidx.appcompat.app.AlertDialog) {
+        ButtonIcons.decorateDialog(dialog)
+        intArrayOf(
+            androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE,
+            androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE,
+            androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL
+        ).forEach { which ->
+            val button = dialog.getButton(which) ?: return@forEach
+            val icon = when (button.text.toString()) {
+                "Kembali" -> R.drawable.btn3d_back
+                "Jenis THR" -> R.drawable.btn3d_category
+                "Tambah Manual" -> R.drawable.btn3d_user_add
+                else -> return@forEach
+            }
+            ButtonIcons.setIcon(button, icon, 20, 6)
+        }
+    }
+
+    private fun thrCloseIcon(description: String, action: () -> Unit) = ImageView(this).apply {
+        setImageResource(R.drawable.btn3d_close)
+        contentDescription = description
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+        setOnClickListener { action() }
     }
 
     /** Menu THR: daftar nama penerima. */
@@ -6197,12 +6225,17 @@ class MainActivity : AppCompatActivity() {
             }
         })
         dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("THR")
+            .setCustomTitle(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(24), dp(16), dp(12), dp(4))
+                addView(thrText("THR", true).apply { textSize = 20f }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(thrCloseIcon("Tutup") { dialog?.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            })
             .setView(ScrollView(this).apply { addView(root) })
-            .setNegativeButton("Tutup", null)
             .setNeutralButton("Jenis THR") { _, _ -> showThrTypes(store) }
             .setPositiveButton("Tambah Manual") { _, _ -> showThrManual(store, people) }
-            .show()
+            .show().also { thrIcons(it) }
     }
 
     /** Ceklis jenis THR untuk satu penerima. */
@@ -6260,9 +6293,9 @@ class MainActivity : AppCompatActivity() {
                         .onFailure { showError("Nama gagal dihapus.") }
                     showThr()
                 }
-                .show()
+                .show().also { thrIcons(it) }
         }
-        builder.show()
+        builder.show().also { thrIcons(it) }
     }
 
     /** Daftar jenis THR yang dibuat pemilik toko. */
@@ -6290,7 +6323,7 @@ class MainActivity : AppCompatActivity() {
                             }.onFailure { showError("Jenis THR gagal dihapus.") }
                             showThrTypes(store)
                         }
-                        .show()
+                        .show().also { thrIcons(it) }
                 }
             })
         }
@@ -6299,7 +6332,7 @@ class MainActivity : AppCompatActivity() {
             .setView(ScrollView(this).apply { addView(root) })
             .setNegativeButton("Kembali") { _, _ -> showThr() }
             .setPositiveButton("Tambah Jenis THR") { _, _ -> showThrForm(store) }
-            .show()
+            .show().also { thrIcons(it) }
     }
 
     /** Penerima yang belum ada di data pelanggan. */
@@ -6332,7 +6365,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 showThr()
             }
-            .show()
+            .show().also { thrIcons(it) }
     }
 
     /** Input jenis THR beserta isinya, jumlah keterangan tidak dibatasi. */
@@ -6360,19 +6393,16 @@ class MainActivity : AppCompatActivity() {
             }
             val input = thrInput(hintFor())
             row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(thrText("✕").apply {
-                contentDescription = "Hapus keterangan"
-                setPadding(dp(14), dp(12), dp(6), dp(12))
-                setOnClickListener {
-                    inputs.remove(input)
-                    details.removeView(row)
-                }
-            })
+            row.addView(thrCloseIcon("Hapus keterangan") {
+                inputs.remove(input)
+                details.removeView(row)
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
             inputs.add(input)
             details.addView(row)
         }
         val addButton = com.google.android.material.button.MaterialButton(this).apply {
-            text = "+ Tambah Keterangan"
+            text = "Tambah Keterangan"
+            ButtonIcons.setIcon(this, R.drawable.btn3d_plus, 22)
             setOnClickListener {
                 addDetail()
                 inputs.last().requestFocus()
@@ -6393,6 +6423,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Simpan", null)
             .create()
         dialog.setOnShowListener {
+            thrIcons(dialog)
             dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val selected = types[spinner.selectedItemPosition]
                 val type = if (selected == "Lainnya") other.text.toString().trim() else selected
