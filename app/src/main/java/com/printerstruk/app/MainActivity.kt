@@ -10226,6 +10226,42 @@ class MainActivity : AppCompatActivity() {
             wrap.addView(search)
             wrap.addView(spinner)
         }
+        // Metode pembayaran awal (DP): Cash masuk laci; Transfer/QRIS tidak masuk laci kasir.
+        val dpMethodGroup = android.widget.RadioGroup(this).apply {
+            orientation = android.widget.RadioGroup.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val dpMethodButtons = linkedMapOf<String, android.widget.RadioButton>()
+        listOf(
+            PayMethod.CASH to "Cash",
+            PayMethod.TRANSFER to "Transfer",
+            PayMethod.QRIS to "QRIS"
+        ).forEach { (method, label) ->
+            val radio = android.widget.RadioButton(this).apply {
+                id = View.generateViewId()
+                text = label
+                isChecked = method == PayMethod.CASH
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            }
+            dpMethodButtons[method] = radio
+            dpMethodGroup.addView(radio, android.widget.RadioGroup.LayoutParams(0, -2, 1f))
+        }
+        val dpMethodHint = TextView(this).apply {
+            text = "Cash masuk ke laci kasir."
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+        }
+        dpMethodGroup.setOnCheckedChangeListener { _, _ ->
+            val m = dpMethodButtons.entries.firstOrNull { it.value.isChecked }?.key ?: PayMethod.CASH
+            dpMethodHint.text = if (PayMethod.isCash(m)) "Cash masuk ke laci kasir." else "${PayMethod.label(m)} tidak masuk ke laci kasir."
+        }
+        wrap.addView(TextView(this).apply {
+            text = "Metode pembayaran awal (DP)"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            setPadding(0, dp(10), 0, dp(2))
+        })
+        wrap.addView(dpMethodGroup)
+        wrap.addView(dpMethodHint)
         wrap.addView(paid)
         val remainingText = TextView(this).apply { text = "Sisa hutang: ${money(total)}"; setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary)); setPadding(0, dp(4), 0, dp(4)) }
         wrap.addView(remainingText)
@@ -10256,13 +10292,15 @@ class MainActivity : AppCompatActivity() {
                             toast("Transaksi ini sudah tersimpan. Mulai transaksi berikutnya sebelum mencatat cicilan lain.")
                             return@setOnClickListener
                         }
+                        val dpMethod = dpMethodButtons.entries.firstOrNull { it.value.isChecked }?.key ?: PayMethod.CASH
+                        val dpData = data.copy(method = dpMethod)
                         dialog.dismiss()
                         // Pastikan pelanggan yang dipilih pada dialog cicilan juga tersimpan
                         // pada Riwayat transaksi, bukan hanya pada catatan hutang.
                         currentCustomer = customer
                         updateCustomerUi()
                         guardSavedSaleChange {
-                            recordSale(data, printed = false, deferTelegram = true) { savedSale ->
+                            recordSale(dpData, printed = false, deferTelegram = true) { savedSale ->
                                 runCatching {
                                     val debtTitle = "Pembelian ${data.receiptNo}"
                                     val savedDebt = debtStore.add(Debt(
@@ -10272,11 +10310,11 @@ class MainActivity : AppCompatActivity() {
                                         note.text?.toString()?.trim().orEmpty(),
                                         customerPhone = customer?.phone.orEmpty()
                                     ))
-                                    val finalDebt = if (firstPayment > 0L) debtStore.addPayment(savedDebt.id, firstPayment, "Pembayaran awal transaksi ${data.receiptNo}", data.method) ?: savedDebt else savedDebt
+                                    val finalDebt = if (firstPayment > 0L) debtStore.addPayment(savedDebt.id, firstPayment, "Pembayaran awal transaksi ${data.receiptNo}", dpMethod) ?: savedDebt else savedDebt
                                     finalDebt
                                 }.onSuccess { debt ->
                                     reportDebtTelegram("🧾 HUTANG BARU DARI TRANSAKSI CICILAN", debt,
-                                        "Transaksi ${data.receiptNo} berhasil dicatat. Pembayaran awal: ${money(firstPayment)}. Sisa hutang: ${money(debt.remaining)}.")
+                                        "Transaksi ${data.receiptNo} berhasil dicatat. Pembayaran awal: ${money(firstPayment)} (${PayMethod.label(dpMethod)}). Sisa hutang: ${money(debt.remaining)}.")
                                     // Laporan transaksi dikirim setelah hutang tercatat, dengan status cicilan (bukan Lunas).
                                     reportSaleToTelegram(savedSale, previous = null, creditPaid = firstPayment)
                                     if (debt.dueDate.isNotBlank()) DebtReminderScheduler.schedule(this@MainActivity, debt)
@@ -10284,11 +10322,11 @@ class MainActivity : AppCompatActivity() {
                                     if (binding.sectionHistory.root.isVisible) refreshHistory()
                                     refreshHome()
                                     startNewTransaction()
-                                    val creditData = data.copy(creditPaid = firstPayment)
+                                    val creditData = dpData.copy(creditPaid = firstPayment)
                                     val choices = arrayOf("Cetak struk belanja", "Cetak bukti hutang", "Cetak keduanya", "Nanti saja")
                                     MaterialAlertDialogBuilder(this@MainActivity)
                                         .setTitle("Cicilan berhasil disimpan")
-                                        .setMessage("Total: ${money(total)}\nDibayar: ${money(firstPayment)}\nSisa hutang: ${money(debt.remaining)}")
+                                        .setMessage("Total: ${money(total)}\nDibayar: ${money(firstPayment)} (${PayMethod.label(dpMethod)})\nSisa hutang: ${money(debt.remaining)}")
                                         .setItems(choices) { _, which ->
                                             when (which) {
                                                 0 -> sendReceipt(creditData)

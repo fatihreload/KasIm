@@ -96,11 +96,16 @@ object ReceiptFormatter {
             wrap(data.storeInfo.trim(), cols).forEach { lines += PrintLine(it, Align.CENTER) }
         }
         lines += sep
-        lines += PrintLine("Tanggal : ${data.dateTime}")
-        lines += PrintLine("No.     : ${data.receiptNo}")
-        if (data.cashier.isNotBlank()) lines += PrintLine("Kasir   : ${data.cashier.trim()}")
+        // Label disamakan lebarnya (9 karakter, selebar "Pelanggan") agar titik dua sejajar.
+        lines += PrintLine("Tanggal  : ${data.dateTime}")
+        lines += PrintLine("No.      : ${data.receiptNo}")
+        if (data.cashier.isNotBlank()) lines += PrintLine("Kasir    : ${data.cashier.trim()}")
         if (data.customer.isNotBlank()) {
-            wrap("Pelanggan: ${data.customer.trim()}", cols).forEach { lines += PrintLine(it) }
+            val prefix = "Pelanggan: "
+            val indent = " ".repeat(prefix.length)
+            wrap(data.customer.trim(), (cols - prefix.length).coerceAtLeast(1)).forEachIndexed { i, part ->
+                lines += PrintLine((if (i == 0) prefix else indent) + part)
+            }
         }
         lines += sep
 
@@ -141,6 +146,9 @@ object ReceiptFormatter {
             // Cicilan: tampilkan DP dan sisa hutang, jangan tulis Lunas.
             val remaining = (data.total - creditPaid).coerceAtLeast(0L)
             twoCol("Bayar (DP)", rupiah(creditPaid), cols).forEach { lines += PrintLine(it) }
+            if (!PayMethod.isCash(data.method)) {
+                twoCol("Metode DP", PayMethod.label(data.method), cols).forEach { lines += PrintLine(it) }
+            }
             twoCol("Sisa hutang", rupiah(remaining), cols).forEach { lines += PrintLine(it, bold = true) }
             twoCol("Status", if (remaining == 0L) "Lunas" else "Belum lunas", cols).forEach { lines += PrintLine(it, bold = true) }
         } else if (!PayMethod.isCash(data.method)) {
