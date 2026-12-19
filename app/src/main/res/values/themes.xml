@@ -127,7 +127,7 @@
         <item name="boxCornerRadiusTopEnd">14dp</item>
         <item name="boxCornerRadiusBottomStart">14dp</item>
         <item name="boxCornerRadiusBottomEnd">14dp</item>
-        <item name="boxStrokeColor">@color/brand</item>
+        <item name="boxStrokeColor">@color/field_stroke</item>
     </style>
 
     <!-- Kotak menu di Beranda -->
