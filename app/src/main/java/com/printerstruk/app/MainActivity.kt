@@ -7122,6 +7122,7 @@ class MainActivity : AppCompatActivity() {
             text = "Kirim backup ke Telegram sekarang"
             isAllCaps = false
         }
+        ButtonIcons.setIcon(sendNowButton, R.drawable.nav_icon_telegram, 26, 8)
         fun runSendNow() {
             sendNowButton.isEnabled = false
             sendNowButton.text = "Mengirim..."
@@ -7174,10 +7175,39 @@ class MainActivity : AppCompatActivity() {
         box.addView(statusView)
         box.addView(sendNowButton)
 
-        MaterialAlertDialogBuilder(this).setTitle("Backup & Restore")
+        var backupDialog: androidx.appcompat.app.AlertDialog? = null
+        fun backupActionButton(label: String, icon: Int, onClick: () -> Unit) =
+            com.google.android.material.button.MaterialButton(
+                this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = label
+                isAllCaps = false
+                maxLines = 2
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                ButtonIcons.setIcon(this, icon, 22, 6)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener {
+                    backupDialog?.dismiss()
+                    onClick()
+                }
+            }
+        // Download di kiri, Upload / Restore di kanan.
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(16), 0, dp(12))
+        }
+        val downloadButton = backupActionButton("Download backup", R.drawable.btn3d_download) {
+            createBackupLauncher.launch("KasIm-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip")
+        }.also { (it.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(4) }
+        val uploadButton = backupActionButton("Upload / Restore", R.drawable.btn3d_upload) {
+            restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+        }.also { (it.layoutParams as LinearLayout.LayoutParams).marginStart = dp(4) }
+        actionRow.addView(downloadButton)
+        actionRow.addView(uploadButton)
+        box.addView(actionRow)
+
+        backupDialog = MaterialAlertDialogBuilder(this).setTitle("Backup & Restore")
             .setView(box)
-            .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasIm-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
-            .setNeutralButton("Upload / Restore") { _, _ -> restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
             .showWithTopClose("Backup & Restore")
     }
 
