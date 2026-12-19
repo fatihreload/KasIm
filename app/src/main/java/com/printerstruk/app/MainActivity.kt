@@ -1535,20 +1535,34 @@ class MainActivity : AppCompatActivity() {
      */
     private fun emphasizeCenterNavItem() {
         val nav = binding.bottomNav
-        // Izinkan bagian yang menonjol keluar dari batas bar (semua induk sampai root).
-        var v: View? = nav
-        while (v != null) {
-            (v as? ViewGroup)?.apply { clipChildren = false; clipToPadding = false }
-            v = v.parent as? View
+        // Semua slot menu memakai garis dasar yang sama. Hanya Transaksi yang
+        // diberi kartu khusus dan dinaikkan; lebar slot aslinya tidak diubah.
+        var parent: View? = nav
+        while (parent != null) {
+            (parent as? ViewGroup)?.apply {
+                clipChildren = false
+                clipToPadding = false
+            }
+            parent = parent.parent as? View
         }
+
+        val menuView = nav.getChildAt(0) as? ViewGroup
+        if (menuView != null) {
+            for (index in 0 until menuView.childCount) {
+                val child = menuView.getChildAt(index)
+                child.translationY = 0f
+                child.scaleX = 1f
+                child.scaleY = 1f
+            }
+        }
+
         val item = nav.findViewById<View>(R.id.navTransaction) as? ViewGroup ?: return
         item.background = NavCenterBackground(this)
-        item.scaleX = NAV_CENTER_SCALE
-        item.scaleY = NAV_CENTER_SCALE
-        item.translationY = -dp(NAV_CENTER_LIFT_DP).toFloat()
-        item.elevation = dp(2).toFloat() // di atas item lain
+        item.scaleX = 1.10f
+        item.scaleY = 1.16f
+        item.translationY = -dp(9).toFloat()
+        item.elevation = dp(8).toFloat()
 
-        // Ikon & label disesuaikan agar muat di dalam lingkaran. Teks selalu putih.
         item.findViewById<View>(com.google.android.material.R.id.navigation_bar_item_icon_view)
             ?.translationY = -dp(3).toFloat()
         val labels = listOf(

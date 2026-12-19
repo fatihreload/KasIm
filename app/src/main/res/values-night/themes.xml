@@ -90,13 +90,13 @@
         <item name="checkedIconTint">@color/on_brand</item>
     </style>
 
-    <!-- Menu bawah: kapsul melayang bertepi biru menyala -->
+    <!-- Navigasi bawah mode malam; Transaksi diberi latar khusus dari kode. -->
     <style name="Widget.Kasir.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="android:background">@drawable/bg_nav_bar</item>
-        <item name="android:minHeight">68dp</item>
+        <item name="android:minHeight">72dp</item>
         <item name="itemBackground">@drawable/bg_nav_item</item>
         <item name="itemActiveIndicatorStyle">@style/BottomNavIndicator</item>
-        <item name="itemIconSize">28dp</item>
+        <item name="itemIconSize">27dp</item>
         <item name="itemPaddingTop">8dp</item>
         <item name="itemPaddingBottom">8dp</item>
         <item name="itemTextColor">@color/nav_item</item>
