@@ -28,7 +28,11 @@ class Prefs(context: Context) {
 
     /** ID menu yang ditampilkan pada Beranda. Default mempertahankan 12 menu lama. */
     var homeMenuIds: Set<String>
-        get() = (sp.getStringSet("home_menu_ids", null) ?: DEFAULT_HOME_MENU_IDS).toSet()
+        get() {
+            val saved = sp.getStringSet("home_menu_ids", null)?.toSet()
+            // Susunan bawaan lama (belum pernah diubah pemilik) otomatis diganti susunan bawaan baru.
+            return if (saved == null || saved == OLD_DEFAULT_HOME_MENU_IDS) DEFAULT_HOME_MENU_IDS else saved
+        }
         set(value) = sp.edit().putStringSet("home_menu_ids", value.toSet()).apply()
 
     /** Halaman Produk: true = daftar semua produk ditampilkan, false = disembunyikan (tampil hanya saat dicari). */
@@ -136,7 +140,13 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        /** Transaksi & Produk pindah ke menu bawah, jadi Beranda memuat Kas, Jadwal Toko, Pesanan Nanti, dan Poin & Diskon. Cek Stok & Peringatan Stok pindah ke Beranda. */
         val DEFAULT_HOME_MENU_IDS = setOf(
+            "cash", "schedule", "customers", "debts", "purchase_scan", "archive",
+            "backup", "pending", "loyalty", "text", "store_type", "code",
+            "stock_check", "low_stock"
+        )
+        val OLD_DEFAULT_HOME_MENU_IDS = setOf(
             "receipt", "products", "customers", "debts", "purchase_scan", "archive",
             "backup", "report", "history", "text", "store_type", "code"
         )

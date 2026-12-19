@@ -5,13 +5,14 @@
         android:icon="@drawable/btn3d_home"
         android:title="Beranda" />
     <item
-        android:id="@+id/navStockCheck"
-        android:icon="@drawable/btn3d_check"
-        android:title="Cek stok" />
+        android:id="@+id/navProducts"
+        android:icon="@drawable/home3d_product"
+        android:title="Produk" />
+    <!-- Tengah: menu utama, dibuat menonjol lewat kode (emphasizeCenterNavItem) -->
     <item
-        android:id="@+id/navLowStock"
-        android:icon="@drawable/more3d_stock_alert"
-        android:title="Stok menipis" />
+        android:id="@+id/navTransaction"
+        android:icon="@drawable/home3d_transaction"
+        android:title="Transaksi" />
     <item
         android:id="@+id/navTelegram"
         android:icon="@drawable/btn3d_send"

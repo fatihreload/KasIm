@@ -1507,9 +1507,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun navIdFor(root: Page): Int = when (root) {
-        Page.STOCKCHECK -> R.id.navStockCheck
-        Page.LOWSTOCK -> R.id.navLowStock
-        Page.LOSTITEMS -> R.id.navStockCheck
+        Page.PRODUCTS -> R.id.navProducts
+        Page.RECEIPT -> R.id.navTransaction
         Page.RETURNS -> R.id.navMore
         Page.PENDING -> R.id.navMore
         Page.LOYALTY -> R.id.navMore
@@ -1520,16 +1519,38 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rootForNav(itemId: Int): Page = when (itemId) {
-        R.id.navStockCheck -> Page.STOCKCHECK
-        R.id.navLowStock -> Page.LOWSTOCK
+        R.id.navProducts -> Page.PRODUCTS
+        R.id.navTransaction -> Page.RECEIPT
         R.id.navTelegram -> Page.TELEGRAM
         R.id.navMore -> Page.MORE
         else -> Page.HOME
     }
 
+    /** Menu Transaksi (tengah) dibuat lebih besar dan berlingkar supaya paling menonjol di menu bawah. */
+    private fun emphasizeCenterNavItem() {
+        val nav = binding.bottomNav
+        nav.clipChildren = false
+        nav.clipToPadding = false
+        (nav.parent as? ViewGroup)?.clipChildren = false
+        val item = nav.findViewById<View>(R.id.navTransaction) ?: return
+        (item as? ViewGroup)?.clipChildren = false
+        (item as? ViewGroup)?.clipToPadding = false
+        val icon = item.findViewById<View>(com.google.android.material.R.id.navigation_bar_item_icon_view) ?: return
+        icon.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(ContextCompat.getColor(this@MainActivity, R.color.brand_container))
+            setStroke(dp(2), ContextCompat.getColor(this@MainActivity, R.color.brand))
+        }
+        icon.setPadding(dp(3), dp(3), dp(3), dp(3))
+        icon.scaleX = 1.5f
+        icon.scaleY = 1.5f
+        icon.translationY = -dp(3).toFloat()
+    }
+
     private fun setupNavigation() {
         // Ikon navigasi memakai warna masing-masing agar lebih mudah dikenali.
         binding.bottomNav.itemIconTintList = null
+        emphasizeCenterNavItem()
         binding.bottomNav.setOnItemSelectedListener { item ->
             if (!syncingNav) {
                 val root = rootForNav(item.itemId)
@@ -1592,11 +1613,6 @@ class MainActivity : AppCompatActivity() {
         h.tileTelegram.setOnClickListener { openPage(Page.TELEGRAM) }
         binding.sectionMore.rowMoreHomeMenus.setOnClickListener { showHomeMenuPicker() }
         renderHomeMenus()
-        h.tileReport.setOnClickListener { openPage(Page.REPORT) }
-        h.tileDebts.setOnClickListener { openPage(Page.DEBTS) }
-        h.tilePurchaseScan.setOnClickListener { choosePurchaseReceiptSource() }
-        h.tileArchive.setOnClickListener { requireOwnerPin("Masukkan PIN pemilik untuk mengelola arsip dan penghapusan riwayat.", "archive") { showArchiveHistory() } }
-        h.tileBackup.setOnClickListener { requireOwnerPin("Verifikasi pemilik untuk membuat atau memulihkan backup.", "backup") { showBackupOptions() } }
         h.btnHomeSeeAll.setOnClickListener { openPage(Page.HISTORY) }
         setupDayNightToggle()
         applyNeonHomeTiles()
@@ -1680,8 +1696,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Katalog seluruh fitur aplikasi yang dapat dipasang sebagai pintasan Beranda. */
     private fun homeMenuOptions(): List<HomeMenuOption> = listOf(
-        HomeMenuOption("receipt", "Transaksi", R.drawable.home3d_transaction) { openPage(Page.RECEIPT) },
-        HomeMenuOption("products", "Produk", R.drawable.home3d_product) { openPage(Page.PRODUCTS) },
+        HomeMenuOption("cash", "Modal Kas Harian", R.drawable.more3d_cash) { openPage(Page.CASH) },
+        HomeMenuOption("schedule", "Jadwal Toko & Pengingat", R.drawable.more3d_store) { showScheduleSettings() },
         HomeMenuOption("customers", "Pelanggan", R.drawable.home3d_customer) { openPage(Page.CUSTOMERS) },
         HomeMenuOption("debts", "Hutang", R.drawable.home3d_debt) { openPage(Page.DEBTS) },
         HomeMenuOption("purchase_scan", "Scan Struk Pembelian", R.drawable.home3d_scan) { choosePurchaseReceiptSource() },
@@ -1691,13 +1707,19 @@ class MainActivity : AppCompatActivity() {
         HomeMenuOption("backup", "Backup & Restore", R.drawable.home3d_backup) {
             requireOwnerPin("Verifikasi pemilik untuk membuat atau memulihkan backup.", "backup") { showBackupOptions() }
         },
-        HomeMenuOption("report", "Laporan", R.drawable.home3d_report) { openPage(Page.REPORT) },
-        HomeMenuOption("history", "Riwayat", R.drawable.home3d_history) { openPage(Page.HISTORY) },
+        HomeMenuOption("pending", "Pesanan Nanti", R.drawable.more3d_pending) { pendingOpenOrderId = null; openPage(Page.PENDING) },
+        HomeMenuOption("loyalty", "Poin & Diskon", R.drawable.more3d_loyalty) {
+            requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.", "loyalty") { openPage(Page.LOYALTY) }
+        },
         HomeMenuOption("text", "Cetak Teks", R.drawable.home3d_print) { openPage(Page.TEXT) },
         HomeMenuOption("store_type", "Jenis Toko", R.drawable.more3d_store_mode) {
             requireOwnerPin("Verifikasi pemilik untuk mengubah jenis toko.", "store_profile") { showStoreTypeDialog() }
         },
         HomeMenuOption("code", "QR / Barcode", R.drawable.tile_qr) { openPage(Page.CODE) },
+        HomeMenuOption("receipt", "Transaksi", R.drawable.home3d_transaction) { openPage(Page.RECEIPT) },
+        HomeMenuOption("products", "Produk", R.drawable.home3d_product) { openPage(Page.PRODUCTS) },
+        HomeMenuOption("report", "Laporan", R.drawable.home3d_report) { openPage(Page.REPORT) },
+        HomeMenuOption("history", "Riwayat", R.drawable.home3d_history) { openPage(Page.HISTORY) },
         HomeMenuOption("stock_check", "Cek Stok", R.drawable.home3d_product) { openPage(Page.STOCKCHECK) },
         HomeMenuOption("low_stock", "Peringatan Stok", R.drawable.more3d_stock_alert) { openPage(Page.LOWSTOCK) },
         HomeMenuOption("lost_items", "Barang Hilang", R.drawable.home3d_archive_new) { openPage(Page.LOSTITEMS) },
@@ -1712,15 +1734,9 @@ class MainActivity : AppCompatActivity() {
 
         // Manajemen Toko
         HomeMenuOption("checklist", "Cek Buka & Tutup Toko", R.drawable.btn3d_check) { showChecklistDialog(StoreSchedule.phaseNow(this)) },
-        HomeMenuOption("schedule", "Jadwal Toko & Pengingat", R.drawable.more3d_store) { showScheduleSettings() },
         HomeMenuOption("expenses", "Pengeluaran Toko", R.drawable.more3d_expense) { showExpenses() },
         HomeMenuOption("supplier_debts", "Hutang Supplier", R.drawable.more3d_supplier_debt) { showSupplierDebts() },
-        HomeMenuOption("pending", "Pesanan Nanti", R.drawable.more3d_pending) { pendingOpenOrderId = null; openPage(Page.PENDING) },
         HomeMenuOption("cashier_voice", "Asisten Suara Kasir", R.drawable.ic_nav_telegram) { showCashierVoiceSettings() },
-        HomeMenuOption("loyalty", "Poin & Diskon", R.drawable.more3d_loyalty) {
-            requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.", "loyalty") { openPage(Page.LOYALTY) }
-        },
-        HomeMenuOption("cash", "Modal Kas Harian", R.drawable.more3d_cash) { openPage(Page.CASH) },
         HomeMenuOption("activity_log", "Catatan Aktivitas", R.drawable.more3d_activity_log) {
             requireOwnerPin("Catatan aktivitas hanya boleh dilihat pemilik toko.", "activity_log") { showActivityLog() }
         },

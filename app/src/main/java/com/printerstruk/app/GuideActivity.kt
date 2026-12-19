@@ -580,9 +580,9 @@ class GuideActivity : AppCompatActivity() {
         }
 
         page("✅", "Cek stok & barang hilang",
-            "Cocokkan stok di aplikasi dengan barang asli di rak. Selisihnya menunjukkan barang hilang atau salah catat. Buka lewat menu bawah Cek stok (butuh PIN pemilik).") {
+            "Cocokkan stok di aplikasi dengan barang asli di rak. Selisihnya menunjukkan barang hilang atau salah catat. Buka lewat menu Cek Stok di Beranda (butuh PIN pemilik bila dikunci).") {
             h("Cara mengecek stok")
-            step("Buka menu bawah Cek stok, masukkan PIN pemilik.")
+            step("Buka menu Cek Stok di Beranda, masukkan PIN pemilik bila menu itu dikunci.")
             step("Di kolom 'Di toko', isi jumlah barang yang benar-benar ada untuk tiap produk.")
             step("Tanda centang hijau ✓ berarti sama dengan stok aplikasi. Tanda silang merah ✗ berarti berbeda, lengkap dengan selisihnya.")
             step("Gunakan kolom cari bila produknya banyak. Ringkasan di atas menghitung yang cocok, beda, dan belum dicek.")
@@ -603,7 +603,7 @@ class GuideActivity : AppCompatActivity() {
         }
 
         page("⚠️", "Peringatan stok menipis & kedaluwarsa",
-            "Jangan sampai kehabisan barang laris atau menjual barang kedaluwarsa. Buka lewat menu bawah Stok menipis.") {
+            "Jangan sampai kehabisan barang laris atau menjual barang kedaluwarsa. Buka lewat menu Peringatan Stok di Beranda.") {
             h("Yang ditampilkan")
             b("Merah: stok sudah HABIS atau produk SUDAH KEDALUWARSA.")
             b("Kuning: stok menipis (5 atau kurang) atau SEGERA KEDALUWARSA (dalam 30 hari ke depan).")
