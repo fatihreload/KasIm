@@ -56,6 +56,23 @@ class TelegramSettings(context: Context) {
         get() = sp.getLong("last_sent_at", 0L)
         set(value) { sp.edit().putLong("last_sent_at", value).apply() }
 
+    /** Backup otomatis harian ke Telegram. */
+    var autoBackup: Boolean
+        get() = sp.getBoolean("auto_backup", false)
+        set(value) { sp.edit().putBoolean("auto_backup", value).commit() }
+
+    var lastBackupAt: Long
+        get() = sp.getLong("last_backup_at", 0L)
+        set(value) { sp.edit().putLong("last_backup_at", value).apply() }
+
+    var lastBackupAttemptAt: Long
+        get() = sp.getLong("last_backup_attempt_at", 0L)
+        set(value) { sp.edit().putLong("last_backup_attempt_at", value).apply() }
+
+    var lastBackupError: String?
+        get() = sp.getString("last_backup_error", null)
+        set(value) { sp.edit().putString("last_backup_error", value).apply() }
+
     val isConnected: Boolean get() = token.isNotBlank() && chatId.isNotBlank()
 }
 

@@ -82,6 +82,9 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
+    // Backup otomatis terjadwal ke Telegram
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // QR Code dan barcode
     implementation("com.google.zxing:core:3.5.3")
 

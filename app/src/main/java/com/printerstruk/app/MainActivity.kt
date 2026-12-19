@@ -669,6 +669,7 @@ class MainActivity : AppCompatActivity() {
         updateConnectionUi()
         TelegramReporter.onChanged = telegramListener
         TelegramReporter.onAppResumed()
+        com.printerstruk.app.telegram.TelegramBackup.onAppResumed(applicationContext)
         updateTelegramUi()
         if (binding.scrollHome.isVisible) refreshHome()
         binding.root.removeCallbacks(homeCashTicker)
@@ -7123,8 +7124,100 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showBackupOptions() {
+        val tg = com.printerstruk.app.telegram.TelegramSettings(this)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(4), dp(24), dp(4))
+        }
+        box.addView(TextView(this).apply {
+            text = "Backup mencakup data toko, foto produk, riwayat transaksi dan cicilan, modal kas, serta pengaturan aplikasi. " +
+                "Lisensi/trial tidak dipindahkan karena terikat pada perangkat. " +
+                "Backup ZIP berisi konfigurasi sensitif seperti token Telegram, jadi simpan di tempat aman."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        })
+        box.addView(TextView(this).apply {
+            text = "Backup otomatis ke Telegram"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(16), 0, 0)
+        })
+        val statusView = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, dp(2), 0, dp(4))
+        }
+        fun refreshStatus() {
+            val at = tg.lastBackupAt
+            val error = tg.lastBackupError
+            statusView.text = when {
+                !tg.isConnected -> "Telegram belum terhubung. Hubungkan dulu di menu Telegram."
+                error != null -> "Terakhir gagal: $error"
+                at > 0 -> "Terakhir terkirim: " + SimpleDateFormat("d MMM yyyy HH:mm", Locale("id", "ID")).format(Date(at))
+                else -> "Belum pernah dikirim. Data di aplikasi tetap tersimpan; yang dikirim hanya salinan."
+            }
+        }
+        var switchBusy = false
+        val autoSwitch = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text = "Kirim backup otomatis tiap hari"
+            isChecked = tg.autoBackup
+        }
+        val sendNowButton = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Kirim backup ke Telegram sekarang"
+            isAllCaps = false
+        }
+        fun runSendNow() {
+            sendNowButton.isEnabled = false
+            sendNowButton.text = "Mengirim..."
+            com.printerstruk.app.telegram.TelegramBackup.sendAsync(this) { result ->
+                if (isFinishing || isDestroyed) return@sendAsync
+                sendNowButton.isEnabled = true
+                sendNowButton.text = "Kirim backup ke Telegram sekarang"
+                refreshStatus()
+                toast(result.message)
+            }
+        }
+        autoSwitch.setOnCheckedChangeListener { _, checked ->
+            if (switchBusy) return@setOnCheckedChangeListener
+            fun revert() { switchBusy = true; autoSwitch.isChecked = !checked; switchBusy = false }
+            if (!checked) {
+                tg.autoBackup = false
+                com.printerstruk.app.telegram.TelegramBackup.cancel(this)
+                toast("Backup otomatis dimatikan")
+                return@setOnCheckedChangeListener
+            }
+            if (!tg.isConnected) {
+                revert()
+                toast("Hubungkan Telegram dulu di menu Telegram")
+                return@setOnCheckedChangeListener
+            }
+            val group = tg.chatId.startsWith("-")
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Aktifkan backup otomatis?")
+                .setMessage(
+                    "Setiap hari (saat ada internet) aplikasi mengirim file backup ke chat Telegram yang terhubung" +
+                        (if (tg.chatName.isNotBlank()) " (${tg.chatName})" else "") + ". " +
+                        "File ini berisi seluruh data toko dan token bot, jadi pastikan hanya Anda yang bisa membuka chat tersebut." +
+                        (if (group) "\n\nPERHATIAN: chat ini adalah grup/kanal. Semua anggota grup bisa mengunduh backup. Disarankan memakai chat pribadi dengan bot." else "") +
+                        "\n\nData di aplikasi tidak dihapus; yang dikirim hanya salinan."
+                )
+                .setPositiveButton("Aktifkan") { _, _ ->
+                    tg.autoBackup = true
+                    com.printerstruk.app.telegram.TelegramBackup.schedule(this, replace = true)
+                    runSendNow() // kirim langsung sekali untuk memastikan Telegram bisa menerima
+                }
+                .setNegativeButton("Batal") { _, _ -> revert() }
+                .setOnCancelListener { revert() }
+                .show()
+        }
+        sendNowButton.setOnClickListener {
+            if (!tg.isConnected) toast("Hubungkan Telegram dulu di menu Telegram") else runSendNow()
+        }
+        refreshStatus()
+        box.addView(autoSwitch)
+        box.addView(statusView)
+        box.addView(sendNowButton)
+
         MaterialAlertDialogBuilder(this).setTitle("Backup & Restore")
-            .setMessage("Backup mencakup data toko, foto produk, riwayat transaksi dan cicilan, modal kas, serta pengaturan aplikasi. Lisensi/trial tidak dipindahkan karena terikat pada perangkat. Backup ZIP dapat berisi konfigurasi sensitif seperti token Telegram, jadi simpan di tempat aman. Backup otomatis tersimpan di HP; untuk pindah HP atau berjaga jika HP hilang, Download backup dan simpan di luar HP.")
+            .setView(box)
             .setPositiveButton("Download backup") { _, _ -> createBackupLauncher.launch("KasIm-Backup-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.zip") }
             .setNeutralButton("Upload / Restore") { _, _ -> restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
             .showWithTopClose("Backup & Restore")

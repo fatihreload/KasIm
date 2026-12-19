@@ -79,9 +79,14 @@ object LocalBackup {
     private fun isDeviceLicensePref(name: String): Boolean =
         name == DEVICE_LICENSE_PREFS || name.startsWith("$DEVICE_LICENSE_PREFS.")
 
-    private fun collectItems(context: Context): List<BackupItem> {
+    private val MEDIA_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "bmp")
+
+    private fun collectItems(context: Context, includeMedia: Boolean = true): List<BackupItem> {
         val result = mutableListOf<BackupItem>()
-        context.filesDir.walkTopDown().filter { it.isFile && it.name != AUTO_BACKUP_FILE && it.name != "auto_backup.tmp" }.forEach { file ->
+        context.filesDir.walkTopDown().filter {
+            it.isFile && it.name != AUTO_BACKUP_FILE && it.name != "auto_backup.tmp" &&
+                (includeMedia || it.extension.lowercase() !in MEDIA_EXTENSIONS)
+        }.forEach { file ->
             result += BackupItem("files/" + file.relativeTo(context.filesDir).invariantSeparatorsPath, file, file.length(), sha256(file))
         }
         val prefs = File(context.applicationInfo.dataDir, "shared_prefs")
@@ -120,8 +125,8 @@ object LocalBackup {
             .toString().toByteArray(Charsets.UTF_8)
     }
 
-    private fun writeZip(context: Context, output: java.io.OutputStream) {
-        val items = collectItems(context)
+    private fun writeZip(context: Context, output: java.io.OutputStream, includeMedia: Boolean = true) {
+        val items = collectItems(context, includeMedia)
         ZipOutputStream(output.buffered()).use { zip ->
             items.forEach { item ->
                 zip.putNextEntry(ZipEntry(item.zipPath))
@@ -137,6 +142,12 @@ object LocalBackup {
     fun export(context: Context, uri: Uri) {
         val output = context.contentResolver.openOutputStream(uri) ?: error("Tidak dapat membuat file backup")
         output.use { writeZip(context, it) }
+    }
+
+    /** Membuat backup ZIP ke sebuah file (dipakai untuk dikirim ke Telegram). [includeMedia] = false: tanpa foto/gambar. */
+    fun exportToFile(context: Context, target: File, includeMedia: Boolean = true) {
+        target.parentFile?.mkdirs()
+        target.outputStream().use { writeZip(context, it, includeMedia) }
     }
 
     /** Backup otomatis dijalankan di thread latar agar UI tidak tertahan. */
