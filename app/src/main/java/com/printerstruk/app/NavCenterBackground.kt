@@ -18,7 +18,7 @@ import kotlin.math.min
  * kilau di atas, dan cahaya lembut di sekelilingnya. Selalu berbentuk lingkaran sempurna
  * walaupun ukuran itemnya tidak persegi. Warna mengikuti mode siang / malam (colors.xml).
  */
-class NavCenterBackground(context: Context) : Drawable() {
+class NavCenterBackground(private val context: Context) : Drawable() {
 
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Float) = v * density
