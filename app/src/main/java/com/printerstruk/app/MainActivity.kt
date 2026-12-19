@@ -337,6 +337,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var ownerPin: OwnerPinManager
     private lateinit var securitySettings: SecuritySettingsStore
     private var appSecurityUnlocked = false
+    private var skipPinOfferOnce = false
+    private var pinOfferShowing = false
     private var securityPromptShowing = false
     /** Penjualan yang sudah tersimpan untuk daftar barang saat ini (agar cetak ulang tidak tercatat dua kali). */
     private var currentSale: Sale? = null
@@ -628,6 +630,8 @@ class MainActivity : AppCompatActivity() {
         // Pemasangan baru: tampilkan panduan penggunaan satu kali saat aplikasi pertama dibuka.
         if (savedInstanceState == null && prefs.shouldShowGuide()) {
             startActivity(Intent(this, GuideActivity::class.java).putExtra(GuideActivity.EXTRA_FIRST_RUN, true))
+            // Tawaran membuat PIN baru muncul setelah panduan ditutup, bukan di bawahnya.
+            skipPinOfferOnce = true
         }
         if (savedInstanceState == null) handleChecklistIntent(intent)
     }
@@ -679,6 +683,50 @@ class MainActivity : AppCompatActivity() {
                 } else securityPromptShowing = false
             }
         }
+        if (skipPinOfferOnce) skipPinOfferOnce = false else maybeOfferPinSetup()
+    }
+
+    /**
+     * Pertama kali memakai aplikasi: tawarkan membuat PIN pemilik. Boleh dilewati; setelah itu
+     * ditunjukkan di mana PIN diaktifkan nanti (menu Pengaturan). Hanya muncul satu kali.
+     */
+    private fun maybeOfferPinSetup() {
+        if (!::ownerPin.isInitialized || pinOfferShowing || prefs.pinOfferShown) return
+        prefs.pinOfferShown = true
+        if (ownerPin.isSet) return
+        pinOfferShowing = true
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Buat PIN pemilik?")
+            .setMessage(
+                "PIN dipakai untuk mengunci menu penting (hapus riwayat, ubah transaksi, Telegram, dan lainnya) " +
+                    "supaya tidak dibuka sembarang orang.\n\n" +
+                    "Saat ini tidak ada menu yang meminta PIN. Anda boleh membuatnya sekarang atau melewatinya."
+            )
+            .setCancelable(false)
+            .setPositiveButton("Buat PIN") { _, _ ->
+                pinOfferShowing = false
+                showCreatePin(changing = false) { showPinHowToDialog(created = true) }
+            }
+            .setNegativeButton("Lewati") { _, _ ->
+                pinOfferShowing = false
+                showPinHowToDialog(created = false)
+            }
+            .show()
+    }
+
+    /** Petunjuk letak pengaktifan PIN dan pemilihan menu terkunci. */
+    private fun showPinHowToDialog(created: Boolean) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (created) "PIN sudah dibuat" else "PIN dilewati")
+            .setMessage(
+                (if (created)
+                    "Sekarang belum ada menu yang dikunci.\n\nPilih menu yang ingin dikunci di Lainnya › Pengaturan › Keamanan & Kunci Menu."
+                else
+                    "Tidak apa-apa. Kapan saja Anda bisa membuat atau mengaktifkan PIN di Lainnya › Pengaturan › PIN Pemilik.\n\n" +
+                        "Setelah PIN dibuat, pilih menu yang ingin dikunci di Lainnya › Pengaturan › Keamanan & Kunci Menu.")
+            )
+            .setPositiveButton("Mengerti", null)
+            .show()
     }
 
     override fun onStop() {
@@ -7034,7 +7082,7 @@ class MainActivity : AppCompatActivity() {
         requireOwnerPin("Masukkan PIN pemilik untuk membuka manajemen kasir.", "cashier_mgmt") {
             val input = EditText(this).apply { hint = "Nama kasir/pemilik"; setText(prefs.cashier); inputType = InputType.TYPE_CLASS_TEXT }
             MaterialAlertDialogBuilder(this).setTitle("Manajemen kasir")
-                .setMessage("Mode akun tunggal aktif. Akses pengaturan penting tetap dilindungi PIN pemilik.")
+                .setMessage("Mode akun tunggal aktif. Menu penting bisa dikunci dengan PIN pemilik lewat Keamanan & Kunci Menu.")
                 .setView(input).setPositiveButton("Simpan nama") { _, _ ->
                     prefs.cashier = input.text.toString().trim()
                     binding.sectionReceipt.inputCashier.setText(prefs.cashier)
@@ -13160,7 +13208,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Sama seperti [requireOwnerPin] di bawah, tetapi hanya meminta PIN bila fitur [featureKey]
-     * dikunci di Keamanan & Kunci Menu. Bila kuncinya dimatikan pemilik, langsung dijalankan.
+     * sengaja dikunci pemilik di Keamanan & Kunci Menu. Bawaannya tidak dikunci: langsung dijalankan.
      */
     private fun requireOwnerPin(message: String, featureKey: String, onGranted: () -> Unit) {
         if (securitySettings.isFeatureLocked(featureKey)) requireOwnerPin(message, onGranted) else onGranted()
@@ -13373,7 +13421,7 @@ class MainActivity : AppCompatActivity() {
     private fun showCreatePin(changing: Boolean, onDone: () -> Unit) {
         val pb = DialogPinBinding.inflate(layoutInflater)
         pb.txtPinMessage.text = "PIN ${OwnerPin.MIN_LENGTH}–${OwnerPin.MAX_LENGTH} angka, hanya pemilik toko yang boleh tahu. " +
-            "PIN dipakai untuk menghapus atau mengubah riwayat penjualan."
+            "PIN dipakai untuk mengunci menu yang Anda pilih di Keamanan & Kunci Menu."
         pb.layoutPin.hint = if (changing) "PIN baru" else "PIN pemilik"
         pb.layoutPinConfirm.isVisible = true
         pinDialog(
@@ -13470,7 +13518,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         val note = TextView(this).apply {
-            text = "Gunakan sidik jari untuk membuka menu terkunci dan mengonfirmasi tindakan penting yang sebelumnya meminta PIN. PIN pemilik tetap tersedia sebagai cadangan."
+            text = "Gunakan sidik jari untuk membuka menu terkunci dan mengonfirmasi tindakan penting yang Anda kunci. PIN pemilik tetap tersedia sebagai cadangan."
             textSize = 13f
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
             setPadding(0, 0, 0, dp(12))
@@ -13536,7 +13584,7 @@ class MainActivity : AppCompatActivity() {
             .showWithTopClose()
     }
 
-    /** Menu yang punya verifikasi PIN bawaan (kunci: nama fitur, judul). Terkunci kecuali dimatikan pemilik. */
+    /** Menu yang bisa dikunci dengan PIN (kunci: nama fitur, judul). Tidak terkunci kecuali dicentang pemilik. */
     private val lockMenuFeatures = listOf(
         "stockcheck" to "Cek Stok Toko",
         "lostitems" to "Barang Hilang",
@@ -13548,7 +13596,7 @@ class MainActivity : AppCompatActivity() {
         "backup" to "Backup & pulihkan data"
     )
 
-    /** Tindakan penting yang meminta PIN/fingerprint. Terkunci kecuali dimatikan pemilik. */
+    /** Tindakan penting yang bisa meminta PIN/fingerprint. Tidak terkunci kecuali dicentang pemilik. */
     private val lockActionFeatures = listOf(
         "store_profile" to "Ubah nama & logo toko",
         "cash_float" to "Ubah modal kas",
@@ -13609,7 +13657,7 @@ class MainActivity : AppCompatActivity() {
             panel.addView(cb, LinearLayout.LayoutParams(-1, -2))
         }
 
-        note("Centang menu atau tindakan yang ingin dikunci (minta fingerprint/PIN). Yang tidak dicentang bisa dibuka langsung tanpa PIN.")
+        note("Secara bawaan tidak ada yang dikunci. Centang menu atau tindakan yang ingin dikunci (minta fingerprint/PIN); yang tidak dicentang bisa dibuka langsung tanpa PIN.")
 
         // Pilihan cepat
         val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -13637,7 +13685,7 @@ class MainActivity : AppCompatActivity() {
 
         header("Halaman / menu")
         pages.forEach { row(pageTitle(it), true, it.name, it.name in lockedPages) }
-        header("Menu dengan PIN pemilik")
+        header("Menu yang bisa dikunci PIN")
         lockMenuFeatures.forEach { (key, title) -> row(title, false, key, securitySettings.isFeatureLocked(key)) }
         header("Tindakan penting")
         lockActionFeatures.forEach { (key, title) -> row(title, false, key, securitySettings.isFeatureLocked(key)) }
@@ -13647,7 +13695,7 @@ class MainActivity : AppCompatActivity() {
             .setView(ScrollView(this).apply { addView(panel) })
             .setPositiveButton("Simpan pilihan") { _, _ ->
                 securitySettings.setLockedPages(choices.filter { it.isPage && it.box.isChecked }.map { it.id }.toSet())
-                securitySettings.setUnlockedFeatures(choices.filter { !it.isPage && !it.box.isChecked }.map { it.id }.toSet())
+                securitySettings.setLockedFeatures(choices.filter { !it.isPage && it.box.isChecked }.map { it.id }.toSet())
                 updateSecurityStatus()
                 onSaved()
                 toast("Pilihan kunci menu disimpan.")
@@ -13667,7 +13715,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePinStatus() {
         if (ownerPin.isSet) {
-            binding.sectionMore.txtMorePin.text = "Aktif · hapus/ubah riwayat perlu PIN"
+            binding.sectionMore.txtMorePin.text = "Aktif · pilih menu terkunci di Keamanan & Kunci Menu"
         } else {
             binding.sectionMore.txtMorePin.text = "Belum dibuat · ketuk untuk membuat"
         }

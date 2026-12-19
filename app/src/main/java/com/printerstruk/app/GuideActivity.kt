@@ -335,7 +335,7 @@ class GuideActivity : AppCompatActivity() {
             h("Urutan yang disarankan untuk toko baru")
             step("Hubungkan printer Bluetooth (Beranda › kartu Printer Bluetooth).")
             step("Pilih jenis toko (Eceran atau Grosir) dan isi nama toko.")
-            step("Buat PIN pemilik, lalu tulis kode pemulihannya di kertas.")
+            step("Buat PIN pemilik bila perlu (boleh dilewati), lalu tulis kode pemulihannya di kertas.")
             step("Isi daftar produk: nama, modal, harga jual, dan stok.")
             step("Isi modal kas harian jika aplikasi memintanya.")
             step("Buka Transaksi dan mulai melayani pembeli.")
@@ -366,7 +366,7 @@ class GuideActivity : AppCompatActivity() {
             h("Berpindah halaman")
             b("Tombol ‹ di kiri atas (atau tombol kembali HP) membawa Anda ke halaman sebelumnya.")
             b("Label Printer di kanan atas halaman menunjukkan status printer dan bisa diketuk.")
-            tip("Jika sebuah menu meminta PIN, itu fitur khusus pemilik toko. Kasir biasa tidak perlu membukanya.")
+            tip("Jika sebuah menu meminta PIN, berarti pemilik toko mengunci menu itu. Kasir biasa tidak perlu membukanya.")
         }
 
         page("🖨️", "Menyambungkan printer Bluetooth",
@@ -407,13 +407,13 @@ class GuideActivity : AppCompatActivity() {
         }
 
         page("🔐", "PIN pemilik & keamanan",
-            "PIN pemilik adalah kunci agar karyawan tidak bisa menghapus riwayat, mengubah transaksi, atau membuka menu penting. Buatlah sendiri sebelum HP dipakai karyawan.") {
+            "PIN pemilik adalah kunci agar karyawan tidak bisa menghapus riwayat, mengubah transaksi, atau membuka menu penting. Buatlah sendiri sebelum HP dipakai karyawan. Secara bawaan tidak ada menu yang meminta PIN; Anda sendiri yang memilih menu yang dikunci.") {
             h("Membuat PIN")
             step("Buka Lainnya › Pengaturan › PIN Pemilik.")
             step("Ketik PIN 4 sampai 6 angka, lalu ketik ulang. PIN yang terlalu mudah (misalnya 1234 atau 1111) ditolak.")
             step("Muncul KODE PEMULIHAN (contoh K7QM-3XTP). Tulis di kertas dan simpan di tempat aman. Kode ini hanya tampil satu kali.")
             warn("Tanpa kode pemulihan, PIN yang lupa tidak bisa dibuka. Satu-satunya jalan adalah menghapus data aplikasi, dan semua produk serta riwayat ikut hilang.")
-            h("Yang dilindungi PIN")
+            h("Yang bisa dikunci dengan PIN (pilih sendiri)")
             b("Menghapus transaksi atau riwayat, dan mengubah transaksi yang sudah tersimpan.")
             b("Mengubah nama toko, jenis toko, dan pengaturan Telegram.")
             b("Cek stok, Arsip, Backup & Restore, Poin & diskon, dan Catatan aktivitas.")

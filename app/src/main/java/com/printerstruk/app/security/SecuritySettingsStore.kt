@@ -23,14 +23,15 @@ class SecuritySettingsStore(context: Context) {
     fun isLocked(pageName: String): Boolean = pageName in lockedPages()
 
     /**
-     * Fitur yang punya verifikasi PIN bawaan (Cek stok, hapus produk, Telegram, dll.).
-     * Secara bawaan semuanya terkunci; yang disimpan di sini hanya yang sengaja dibuka kuncinya oleh pemilik.
+     * Fitur yang punya verifikasi PIN (Cek stok, hapus produk, Telegram, dll.).
+     * Secara bawaan TIDAK ADA yang terkunci; hanya yang sengaja dikunci pemilik di
+     * Keamanan & Kunci Menu yang meminta PIN. (Kunci lama "unlocked_features" tidak dipakai lagi.)
      */
-    fun unlockedFeatures(): Set<String> = sp.getStringSet("unlocked_features", emptySet())?.toSet() ?: emptySet()
+    fun lockedFeatures(): Set<String> = sp.getStringSet("locked_features", emptySet())?.toSet() ?: emptySet()
 
-    fun setUnlockedFeatures(keys: Set<String>) {
-        sp.edit().putStringSet("unlocked_features", keys.toSet()).apply()
+    fun setLockedFeatures(keys: Set<String>) {
+        sp.edit().putStringSet("locked_features", keys.toSet()).apply()
     }
 
-    fun isFeatureLocked(key: String): Boolean = key !in unlockedFeatures()
+    fun isFeatureLocked(key: String): Boolean = key in lockedFeatures()
 }

@@ -46,6 +46,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("product_list_mode", false)
         set(value) = sp.edit().putBoolean("product_list_mode", value).apply()
 
+    /** Tawaran membuat PIN pemilik (boleh dilewati) sudah pernah ditampilkan. */
+    var pinOfferShown: Boolean
+        get() = sp.getBoolean("pin_offer_shown", false)
+        set(value) = sp.edit().putBoolean("pin_offer_shown", value).apply()
+
     /** Cek stok: tampilkan rincian Dus / Pack / Pcs. Disimpan terpisah untuk toko grosir dan eceran. */
     var stockCheckBreakdown: Boolean
         get() = sp.getBoolean("stock_check_breakdown_" + StoreType.current, true)
