@@ -248,12 +248,12 @@
     <!-- Menu bawah: lima item sejajar dengan ukuran seragam -->
     <style name="Widget.Kasir.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="android:background">@drawable/bg_nav_bar</item>
-        <item name="android:minHeight">68dp</item>
+        <item name="android:minHeight">72dp</item>
         <item name="itemBackground">@drawable/bg_nav_item</item>
         <item name="itemActiveIndicatorStyle">@style/BottomNavIndicator</item>
-        <item name="itemIconSize">26dp</item>
-        <item name="itemPaddingTop">7dp</item>
-        <item name="itemPaddingBottom">7dp</item>
+        <item name="itemIconSize">28dp</item>
+        <item name="itemPaddingTop">10dp</item>
+        <item name="itemPaddingBottom">14dp</item>
         <item name="itemTextColor">@color/nav_item</item>
         <item name="labelVisibilityMode">labeled</item>
         <item name="itemTextAppearanceActive">@style/BottomNavText.Active</item>
@@ -263,7 +263,7 @@
     </style>
 
     <style name="BottomNavText" parent="TextAppearance.Material3.LabelMedium">
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">11sp</item>
         <item name="android:textStyle">bold</item>
     </style>
 
