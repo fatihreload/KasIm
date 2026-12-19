@@ -11,9 +11,15 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
+import kotlin.math.min
 
-/** Tab Transaksi berbentuk panel menonjol dengan bahu melengkung, bukan tombol lingkaran. */
+/**
+ * Latar bulat tombol tengah menu bawah (Transaksi): cincin terang, inti biru bergradasi,
+ * kilau di atas, dan cahaya lembut di sekelilingnya. Selalu berbentuk lingkaran sempurna
+ * walaupun ukuran itemnya tidak persegi. Warna mengikuti mode siang / malam (colors.xml).
+ */
 class NavCenterBackground(private val context: Context) : Drawable() {
+
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Float) = v * density
     private fun color(id: Int) = ContextCompat.getColor(context, id)
@@ -24,51 +30,58 @@ class NavCenterBackground(private val context: Context) : Drawable() {
     private val coreTop = color(R.color.nav_center_core_top)
     private val coreBottom = color(R.color.nav_center_core_bottom)
     private val strokeColor = color(R.color.nav_center_stroke)
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outer = Path()
-    private val inner = Path()
-    private val rect = RectF()
 
-    private fun makeTab(path: Path, r: RectF, inset: Float) {
-        val shoulder = dp(18f) + inset
-        val rise = dp(25f) + inset
-        val corner = dp(12f) + inset
-        path.reset()
-        path.moveTo(r.left + corner, r.bottom)
-        path.lineTo(r.left + corner, r.top + rise)
-        path.cubicTo(r.left + corner, r.top + dp(7f), r.left + shoulder, r.top, r.left + shoulder + dp(10f), r.top)
-        path.lineTo(r.right - shoulder - dp(10f), r.top)
-        path.cubicTo(r.right - shoulder, r.top, r.right - corner, r.top + dp(7f), r.right - corner, r.top + rise)
-        path.lineTo(r.right - corner, r.bottom)
-        path.close()
-    }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val clip = Path()
+    private val box = RectF()
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        if (b.width() <= 0 || b.height() <= 0) return
-        val pad = dp(2f)
-        rect.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad)
-        makeTab(outer, rect, 0f)
+        val size = min(b.width(), b.height()).toFloat()
+        if (size <= 0f) return
+        val cx = b.exactCenterX()
+        val cy = b.exactCenterY()
+        val r = size / 2f
 
-        paint.reset(); paint.isAntiAlias = true; paint.style = Paint.Style.FILL
+        // 1) Cahaya lembut di luar cincin
+        paint.reset(); paint.isAntiAlias = true
+        paint.style = Paint.Style.FILL
         paint.color = glow
-        canvas.drawPath(outer, paint)
-        paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, ringTop, ringBottom, Shader.TileMode.CLAMP)
-        canvas.drawPath(outer, paint); paint.shader = null
+        canvas.drawCircle(cx, cy, r, paint)
 
-        val inset = dp(4f)
-        val innerRect = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
-        makeTab(inner, innerRect, inset * 0.15f)
-        paint.shader = LinearGradient(0f, innerRect.top, 0f, innerRect.bottom, coreTop, coreBottom, Shader.TileMode.CLAMP)
-        canvas.drawPath(inner, paint); paint.shader = null
+        // 2) Cincin luar (gradasi atas -> bawah)
+        val ringR = r - dp(2f)
+        paint.shader = LinearGradient(cx, cy - ringR, cx, cy + ringR, ringTop, ringBottom, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, ringR, paint)
+        paint.shader = null
+
+        // 3) Inti biru
+        val coreR = ringR - dp(4.5f)
+        paint.shader = LinearGradient(cx, cy - coreR, cx, cy + coreR, coreTop, coreBottom, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, coreR, paint)
+        paint.shader = null
+
+        // 4) Garis tepi tipis pada inti
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1.2f)
         paint.color = strokeColor
-        canvas.drawPath(inner, paint)
+        canvas.drawCircle(cx, cy, coreR, paint)
+
+        // 5) Kilau di bagian atas inti
+        paint.style = Paint.Style.FILL
+        clip.reset()
+        clip.addCircle(cx, cy, coreR - dp(1f), Path.Direction.CW)
+        val save = canvas.save()
+        canvas.clipPath(clip)
+        box.set(cx - coreR * 0.78f, cy - coreR * 1.05f, cx + coreR * 0.78f, cy - coreR * 0.05f)
+        paint.shader = LinearGradient(cx, box.top, cx, box.bottom, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        canvas.drawOval(box, paint)
+        paint.shader = null
+        canvas.restoreToCount(save)
     }
 
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    override fun setAlpha(alpha: Int) { /* tidak dipakai */ }
+    override fun setColorFilter(colorFilter: ColorFilter?) { /* tidak dipakai */ }
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

@@ -1528,64 +1528,11 @@ class MainActivity : AppCompatActivity() {
         else -> Page.HOME
     }
 
-    /**
-     * Menu Transaksi berada di tengah dengan panel tab melengkung yang menonjol ke atas.
-     * Empat menu lain tetap sejajar pada slot dengan lebar yang sama.
-     */
-    private fun emphasizeCenterNavItem() {
-        val nav = binding.bottomNav
-        // Semua slot menu memakai garis dasar yang sama. Hanya Transaksi yang
-        // diberi kartu khusus dan dinaikkan; lebar slot aslinya tidak diubah.
-        var parent: View? = nav
-        while (parent != null) {
-            (parent as? ViewGroup)?.apply {
-                clipChildren = false
-                clipToPadding = false
-            }
-            parent = parent.parent as? View
-        }
-
-        val menuView = nav.getChildAt(0) as? ViewGroup
-        if (menuView != null) {
-            for (index in 0 until menuView.childCount) {
-                val child = menuView.getChildAt(index)
-                child.translationY = 0f
-                child.scaleX = 1f
-                child.scaleY = 1f
-            }
-        }
-
-        val item = nav.findViewById<View>(R.id.navTransaction) as? ViewGroup ?: return
-        item.background = NavCenterBackground(this)
-        // Jangan memperbesar slot (yang membuatnya tampak seperti tombol bulat).
-        // Panel Transaksi naik sedikit, tetapi lebar dan garis dasar slot tetap sama.
-        item.scaleX = 1f
-        item.scaleY = 1f
-        item.translationY = -dp(8).toFloat()
-        item.elevation = dp(8).toFloat()
-
-        item.findViewById<View>(com.google.android.material.R.id.navigation_bar_item_icon_view)
-            ?.translationY = -dp(3).toFloat()
-        val labels = listOf(
-            com.google.android.material.R.id.navigation_bar_item_small_label_view,
-            com.google.android.material.R.id.navigation_bar_item_large_label_view
-        )
-        for (id in labels) {
-            (item.findViewById<View>(id) as? android.widget.TextView)?.apply {
-                setTextColor(Color.WHITE)
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, NAV_CENTER_LABEL_SP)
-                translationY = -dp(2).toFloat()
-            }
-        }
-    }
-
     private fun setupNavigation() {
         // Ikon navigasi memakai warna masing-masing agar lebih mudah dikenali.
         binding.bottomNav.itemIconTintList = null
         binding.bottomNav.isItemActiveIndicatorEnabled = false // tab aktif digambar oleh bg_nav_item
-        emphasizeCenterNavItem()
         binding.bottomNav.setOnItemSelectedListener { item ->
-            binding.bottomNav.post { emphasizeCenterNavItem() } // warna/ukuran label tengah dipulihkan
             if (!syncingNav) {
                 val root = rootForNav(item.itemId)
                 requestPageAccess(root) {
@@ -14289,9 +14236,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         // Tombol tengah menu bawah (Transaksi): ubah di sini bila ingin lebih besar / kecil.
-        private const val NAV_CENTER_SCALE = 1.22f
-        private const val NAV_CENTER_LIFT_DP = 16
-        private const val NAV_CENTER_LABEL_SP = 9f
 
         /** Tangkapan layar sementara untuk transisi halus saat berganti mode siang/malam. */
         private var themeSwitchSnapshot: Bitmap? = null

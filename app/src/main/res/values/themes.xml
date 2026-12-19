@@ -181,7 +181,7 @@
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:gravity">center_vertical</item>
-        <item name="android:minHeight">72dp</item>
+        <item name="android:minHeight">68dp</item>
         <item name="android:orientation">horizontal</item>
         <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">12dp</item>
@@ -245,15 +245,15 @@
         <item name="checkedIconTint">@color/on_brand</item>
     </style>
 
-    <!-- Empat menu sejajar; Transaksi memakai kartu khusus yang menonjol di tengah. -->
+    <!-- Menu bawah: lima item sejajar dengan ukuran seragam -->
     <style name="Widget.Kasir.BottomNav" parent="Widget.Material3.BottomNavigationView">
         <item name="android:background">@drawable/bg_nav_bar</item>
-        <item name="android:minHeight">72dp</item>
+        <item name="android:minHeight">68dp</item>
         <item name="itemBackground">@drawable/bg_nav_item</item>
         <item name="itemActiveIndicatorStyle">@style/BottomNavIndicator</item>
-        <item name="itemIconSize">27dp</item>
-        <item name="itemPaddingTop">8dp</item>
-        <item name="itemPaddingBottom">8dp</item>
+        <item name="itemIconSize">26dp</item>
+        <item name="itemPaddingTop">7dp</item>
+        <item name="itemPaddingBottom">7dp</item>
         <item name="itemTextColor">@color/nav_item</item>
         <item name="labelVisibilityMode">labeled</item>
         <item name="itemTextAppearanceActive">@style/BottomNavText.Active</item>

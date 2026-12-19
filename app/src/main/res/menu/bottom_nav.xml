@@ -8,7 +8,7 @@
         android:id="@+id/navProducts"
         android:icon="@drawable/home3d_product"
         android:title="Produk" />
-    <!-- Tengah: menu utama, dibuat menonjol lewat kode (emphasizeCenterNavItem) -->
+    <!-- Semua menu memakai ukuran dan posisi yang sama. -->
     <item
         android:id="@+id/navTransaction"
         android:icon="@drawable/nav3d_transaction"
