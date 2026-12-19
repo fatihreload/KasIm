@@ -1987,9 +1987,13 @@ class MainActivity : AppCompatActivity() {
         val heading = TextView(this).apply {
             tag = "kasim_all_main_menus_heading"
             text = "🧭  Semua Menu Utama"
-            textSize = 17f
+            // Samakan dengan style SectionTitle
+            textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(4), dp(18), dp(4), dp(8))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(4), dp(16), 0, dp(8)) }
         }
 
         val card = MaterialCardView(this).apply {
@@ -2073,8 +2077,12 @@ class MainActivity : AppCompatActivity() {
         val heading = TextView(this).apply {
             id = View.generateViewId()
             text = "🏪  Manajemen Toko"
-            textSize = 17f; setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(4), dp(18), dp(4), dp(8))
+            // Samakan dengan style SectionTitle (Dokumen & Cetak, Pengaturan, dst.)
+            textSize = 16f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(4), dp(16), 0, dp(8)) }
             isClickable = true; isFocusable = true
         }
         val card = com.google.android.material.card.MaterialCardView(this).apply {
