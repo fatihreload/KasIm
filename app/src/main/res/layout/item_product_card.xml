@@ -1,189 +1,185 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kartu produk (dipakai di daftar produk 2 kolom) -->
+<!-- Kartu produk mode GRID (2 kolom): foto besar, barcode, nama, harga, stok, kedaluwarsa -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/productCardRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="120dp"
-    android:background="@drawable/bg_product_card"
+    android:background="@drawable/bg_product_card_pro"
     android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:padding="6dp">
 
-    <!-- Baris atas: foto di kiri, ikon pensil (ubah produk) di kanan atas -->
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:layout_height="112dp">
 
         <ImageView
             android:id="@+id/imgCardPhoto"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_product_photo"
             android:importantForAccessibility="no"
+            android:padding="22dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_row_box" />
-
-        <!-- Stok di samping foto: label satuan di atas, angka di bawah (tanpa ikon) -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/txtCardStockLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:breakStrategy="high_quality"
-                android:hyphenationFrequency="none"
-                android:maxLines="2"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/txtCardStock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:breakStrategy="high_quality"
-                android:hyphenationFrequency="none"
-                android:maxLines="2"
-                android:textColor="@color/status_ok"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <!-- Sisa renceng bila stok Pack/Dus tidak habis dibagi, mis. "+ 6 renceng" -->
-            <TextView
-                android:id="@+id/txtCardStockRest"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp"
-                android:visibility="gone" />
-        </LinearLayout>
 
         <CheckBox
             android:id="@+id/checkCardSelect"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:layout_gravity="top"
+            android:layout_gravity="top|end"
             android:background="@null"
             android:button="@drawable/selector_product_checkbox_3d"
-            android:gravity="center"
             android:buttonTint="@null"
             android:contentDescription="Pilih produk untuk dihapus"
+            android:gravity="center"
             android:visibility="gone" />
 
         <ImageButton
             android:id="@+id/btnCardEdit"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_gravity="top"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_circle_action"
             android:contentDescription="Ubah produk"
-            android:padding="4dp"
+            android:padding="8dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/btn3d_edit" />
-    </LinearLayout>
+            android:src="@drawable/ic_pencil" />
+    </FrameLayout>
 
-    <!-- Nama produk memakai lebar penuh kartu: pecah per kata, tidak di tengah kata.
-         minLines 2 agar tinggi kartu seragam; huruf mengecil otomatis untuk nama panjang. -->
-    <TextView
-        android:id="@+id/txtCardName"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:ellipsize="end"
-        android:gravity="start|top"
-        android:maxLines="2"
-        android:minLines="2"
-        android:textColor="@color/text_primary"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        app:autoSizeMaxTextSize="15sp"
-        app:autoSizeMinTextSize="11sp"
-        app:autoSizeStepGranularity="1sp"
-        app:autoSizeTextType="uniform" />
+        android:orientation="vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp">
 
-    <!-- Panah buka/tutup: kartu awalnya hanya menampilkan nama dan stok -->
-    <ImageView
-        android:id="@+id/imgCardChevron"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="4dp"
-        android:importantForAccessibility="no"
-        android:rotation="90"
-        android:src="@drawable/btn3d_chevron_right" />
+        <ImageView
+            android:id="@+id/imgCardBarcode"
+            android:layout_width="match_parent"
+            android:layout_height="22dp"
+            android:layout_marginTop="8dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:visibility="gone" />
 
-    <!-- Rincian produk: tertutup di awal, terbuka dengan geser ke bawah -->
+        <!-- Nama: pecah per kata; minLines 2 agar tinggi kartu seragam; huruf mengecil untuk nama panjang -->
+        <TextView
+            android:id="@+id/txtCardName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:gravity="start|top"
+            android:maxLines="2"
+            android:minLines="2"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            app:autoSizeMaxTextSize="15sp"
+            app:autoSizeMinTextSize="11sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform" />
+
+        <TextView
+            android:id="@+id/txtCardPrice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:textColor="@color/product_price"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/btn3d_box" />
+
+            <TextView
+                android:id="@+id/txtCardStock"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:breakStrategy="high_quality"
+                android:hyphenationFrequency="none"
+                android:maxLines="2"
+                android:textColor="@color/status_ok"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtCardExpiryChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_pill_ok"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="3dp"
+            android:textColor="@color/status_ok"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Panah buka/tutup: kartu awalnya hanya menampilkan ringkasan -->
+        <ImageView
+            android:id="@+id/imgCardChevron"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp"
+            android:importantForAccessibility="no"
+            android:rotation="90"
+            android:src="@drawable/btn3d_chevron_right" />
+    </LinearLayout>
+
+    <!-- Rincian produk: tertutup di awal, terbuka dengan ketuk kartu -->
     <LinearLayout
         android:id="@+id/cardDetails"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
         android:visibility="gone">
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="10dp"
-        android:layout_marginBottom="6dp"
-        android:background="@color/divider" />
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="6dp"
+            android:background="@color/divider" />
 
-    <!-- Baris renceng / pack / dus diisi lewat kode -->
-    <LinearLayout
-        android:id="@+id/cardUnitsContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="8dp"
-        android:background="@color/divider" />
-
-    <!-- Barcode -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_marginEnd="8dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/btn3d_barcode" />
-
-        <TextView
-            android:id="@+id/txtCardBarcode"
-            android:layout_width="0dp"
+        <!-- Baris renceng / pack / dus diisi lewat kode -->
+        <LinearLayout
+            android:id="@+id/cardUnitsContainer"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:breakStrategy="high_quality"
-            android:hyphenationFrequency="none"
-            android:maxLines="2"
-            android:textColor="@color/text_primary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            android:orientation="vertical" />
 
-    <!-- Kedaluwarsa -->
-    <LinearLayout
-        android:id="@+id/cardExpiryBlock"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="vertical">
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="8dp"
+            android:background="@color/divider" />
 
+        <!-- Nomor barcode -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -195,10 +191,10 @@
                 android:layout_height="22dp"
                 android:layout_marginEnd="8dp"
                 android:importantForAccessibility="no"
-                android:src="@drawable/btn3d_calendar" />
+                android:src="@drawable/btn3d_barcode" />
 
             <TextView
-                android:id="@+id/txtCardExpiry"
+                android:id="@+id/txtCardBarcode"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -210,20 +206,31 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/txtCardExpiryPill"
-            android:layout_width="wrap_content"
+        <!-- Sisa waktu kedaluwarsa -->
+        <LinearLayout
+            android:id="@+id/cardExpiryBlock"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_pill_ok"
-            android:paddingStart="12dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="3dp"
-            android:textColor="@color/status_ok"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+            android:layout_marginTop="8dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/txtCardExpiryPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:background="@drawable/bg_pill_ok"
+                android:paddingStart="12dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="3dp"
+                android:textColor="@color/status_ok"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="4dp" />
     </LinearLayout>
 </LinearLayout>

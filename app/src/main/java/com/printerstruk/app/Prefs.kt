@@ -41,6 +41,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("product_name_stock_only", false)
         set(value) = sp.edit().putBoolean("product_name_stock_only", value).apply()
 
+    /** Halaman Produk: false = kartu grid 2 kolom (bawaan), true = daftar 1 kolom. */
+    var productListMode: Boolean
+        get() = sp.getBoolean("product_list_mode", false)
+        set(value) = sp.edit().putBoolean("product_list_mode", value).apply()
+
     /** Cek stok: tampilkan rincian Dus / Pack / Pcs. Disimpan terpisah untuk toko grosir dan eceran. */
     var stockCheckBreakdown: Boolean
         get() = sp.getBoolean("stock_check_breakdown_" + StoreType.current, true)

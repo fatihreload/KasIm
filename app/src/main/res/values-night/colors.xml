@@ -40,4 +40,9 @@
     <color name="neon_nav_line">#CC00E5FF</color>
     <color name="status_warn">#FFB74D</color>
     <color name="status_warn_bg">#4A3A17</color>
+
+    <!-- Kartu produk gaya baru (harga kuning & tombol aksi kuning di mode gelap) -->
+    <color name="product_accent">#FFC83D</color>
+    <color name="product_on_accent">#10151E</color>
+    <color name="product_price">#FFC83D</color>
 </resources>

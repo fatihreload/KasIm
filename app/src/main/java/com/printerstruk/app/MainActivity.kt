@@ -122,7 +122,6 @@ import com.printerstruk.app.databinding.ActivityMainBinding
 import com.printerstruk.app.databinding.DialogCustomerBinding
 import com.printerstruk.app.databinding.DialogCustomerPickerBinding
 import com.printerstruk.app.databinding.ItemCustomerRowBinding
-import com.printerstruk.app.databinding.ItemProductCardBinding
 import com.printerstruk.app.databinding.ItemProductTileBinding
 import com.printerstruk.app.databinding.ItemProductUnitBinding
 import com.printerstruk.app.databinding.DialogProductBinding
@@ -8303,6 +8302,10 @@ class MainActivity : AppCompatActivity() {
             }
             renderProducts()
         }
+        pr.btnToggleProductLayout.setOnClickListener {
+            prefs.productListMode = !prefs.productListMode
+            renderProducts()
+        }
         pr.btnToggleProductSelection.setOnClickListener {
             productSelectionMode = !productSelectionMode
             selectedProductIds.clear()
@@ -8643,8 +8646,58 @@ class MainActivity : AppCompatActivity() {
         return row
     }
 
-    private fun buildProductCard(p: Product, parent: ViewGroup): View {
-        val c = ItemProductCardBinding.inflate(layoutInflater, parent, false)
+    /** Akses cepat ke isi kartu produk; id sama di tampilan grid maupun daftar. */
+    private class ProductCardViews(val root: View) {
+        val imgCardPhoto: ImageView = root.findViewById(R.id.imgCardPhoto)
+        val txtCardName: TextView = root.findViewById(R.id.txtCardName)
+        val txtCardPrice: TextView = root.findViewById(R.id.txtCardPrice)
+        val imgCardBarcode: ImageView = root.findViewById(R.id.imgCardBarcode)
+        val txtCardStock: TextView = root.findViewById(R.id.txtCardStock)
+        val txtCardExpiryChip: TextView = root.findViewById(R.id.txtCardExpiryChip)
+        val imgCardChevron: ImageView = root.findViewById(R.id.imgCardChevron)
+        val cardDetails: View = root.findViewById(R.id.cardDetails)
+        val cardUnitsContainer: LinearLayout = root.findViewById(R.id.cardUnitsContainer)
+        val txtCardBarcode: TextView = root.findViewById(R.id.txtCardBarcode)
+        val cardExpiryBlock: View = root.findViewById(R.id.cardExpiryBlock)
+        val txtCardExpiryPill: TextView = root.findViewById(R.id.txtCardExpiryPill)
+        val checkCardSelect: CheckBox = root.findViewById(R.id.checkCardSelect)
+        val btnCardEdit: View = root.findViewById(R.id.btnCardEdit)
+    }
+
+    private val barcodeStripCache = android.util.LruCache<String, Bitmap>(80)
+
+    /** Gambar garis barcode kecil untuk hiasan kartu produk; null bila isinya kosong/tidak bisa digambar. */
+    private fun barcodeStrip(code: String): Bitmap? {
+        val text = code.trim()
+        if (text.isEmpty()) return null
+        val color = ContextCompat.getColor(this, R.color.text_primary)
+        val key = "$text|$color"
+        barcodeStripCache.get(key)?.let { return it }
+        return try {
+            val writer = com.google.zxing.MultiFormatWriter()
+            val format = if (text.length == 13 && text.all { it.isDigit() }) com.google.zxing.BarcodeFormat.EAN_13
+            else com.google.zxing.BarcodeFormat.CODE_128
+            val matrix = try {
+                writer.encode(text, format, 300, 1)
+            } catch (e: Exception) {
+                writer.encode(text, com.google.zxing.BarcodeFormat.CODE_128, 300, 1)
+            }
+            val w = matrix.width
+            val h = 24
+            val row = IntArray(w) { x -> if (matrix.get(x, 0)) color else android.graphics.Color.TRANSPARENT }
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            for (y in 0 until h) bmp.setPixels(row, 0, w, 0, y, w, 1)
+            barcodeStripCache.put(key, bmp)
+            bmp
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun buildProductCard(p: Product, parent: ViewGroup, listMode: Boolean = false): View {
+        val c = ProductCardViews(
+            layoutInflater.inflate(if (listMode) R.layout.item_product_card_list else R.layout.item_product_card, parent, false)
+        )
         val alertRed = ContextCompat.getColor(this, R.color.status_error)
         val okGreen = ContextCompat.getColor(this, R.color.status_ok)
         val warnColor = ContextCompat.getColor(this, R.color.status_warn)
@@ -8653,28 +8706,33 @@ class MainActivity : AppCompatActivity() {
         c.txtCardName.text = p.name
         if (lowOrExpired) c.txtCardName.setTextColor(alertRed)
 
+        // Harga: satuan jual pertama (Pcs; atau Pack/Dus bila itu yang dijual). Bila ada beberapa satuan, nama satuan ikut tampil kecil.
+        val units = p.sellUnits()
+        val firstUnit = units.firstOrNull()
+        val shownPrice = firstUnit?.let { p.priceForUnit(it.unitQty, it.price) } ?: p.price
+        val priceText = "Rp ${ReceiptFormatter.rupiah(shownPrice)}"
+        c.txtCardPrice.text = if (firstUnit != null && units.size > 1) {
+            android.text.SpannableString("$priceText / ${firstUnit.label}").apply {
+                setSpan(android.text.style.RelativeSizeSpan(0.7f), priceText.length, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(
+                    android.text.style.ForegroundColorSpan(ContextCompat.getColor(this@MainActivity, R.color.text_secondary)),
+                    priceText.length, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+        } else priceText
+
         // Stok gabungan ditampilkan sebagai Dus + Pack + sisa satuan dasar.
-        when {
-            !p.trackStock -> {
-                c.txtCardStockLabel.text = "Stok"
-                c.txtCardStock.text = "Tidak dihitung"
-                c.txtCardStock.textSize = 13f
-                c.txtCardStock.setTextColor(ContextCompat.getColor(this, R.color.status_off))
-                c.txtCardStockRest.isVisible = false
-            }
-            else -> {
-                c.txtCardStockLabel.text = "Stok"
-                c.txtCardStock.text = StockOps.formatQuantityLines(p, p.stock)
-                c.txtCardStock.maxLines = 4
-                c.txtCardStock.textSize = 14f
-                c.txtCardStockRest.isVisible = false
-                c.txtCardStock.setTextColor(if (StockOps.isLow(p)) alertRed else okGreen)
-            }
+        if (!p.trackStock) {
+            c.txtCardStock.text = "Stok tidak dihitung"
+            c.txtCardStock.setTextColor(ContextCompat.getColor(this, R.color.status_off))
+        } else {
+            c.txtCardStock.text = StockOps.formatQuantityLines(p, p.stock).replace("\n", " + ")
+            c.txtCardStock.setTextColor(if (StockOps.isLow(p)) alertRed else okGreen)
         }
 
         // Harga per renceng jual
         c.cardUnitsContainer.removeAllViews()
-        p.sellUnits().forEach { unit ->
+        units.forEach { unit ->
             val u = ItemProductUnitBinding.inflate(layoutInflater, c.cardUnitsContainer, false)
             u.imgUnitIcon.setImageResource(unitTextRes(unit.label))
             val salePrice = p.priceForUnit(unit.unitQty, unit.price)
@@ -8707,16 +8765,18 @@ class MainActivity : AppCompatActivity() {
             })
         }
 
-        // Barcode
+        // Barcode: garis di kartu + nomornya di rincian
         c.txtCardBarcode.text = if (p.barcode.isEmpty()) "Tanpa Barcode" else p.barcode
+        val strip = barcodeStrip(p.barcode)
+        c.imgCardBarcode.isVisible = strip != null
+        if (strip != null) c.imgCardBarcode.setImageBitmap(strip)
 
-        // Kedaluwarsa
+        // Kedaluwarsa: lencana tanggal di kartu, sisa hari di rincian
         val days = ExpiryOps.daysLeft(p)
         if (days == null) {
+            c.txtCardExpiryChip.isVisible = false
             c.cardExpiryBlock.isVisible = false
         } else {
-            c.cardExpiryBlock.isVisible = true
-            c.txtCardExpiry.text = "Expired : ${ExpiryOps.display(p.expiry)}"
             val (pillText, pillBg, pillColor) = when {
                 days < 0 -> Triple("Lewat ${-days} hari", R.drawable.bg_pill_error, alertRed)
                 days == 0 -> Triple("Hari ini", R.drawable.bg_pill_error, alertRed)
@@ -8724,14 +8784,21 @@ class MainActivity : AppCompatActivity() {
                 days <= ExpiryOps.WARN_DAYS -> Triple("$days Hari lagi", R.drawable.bg_pill_warn, warnColor)
                 else -> Triple("$days Hari lagi", R.drawable.bg_pill_ok, okGreen)
             }
+            c.txtCardExpiryChip.isVisible = true
+            c.txtCardExpiryChip.text = "Exp: ${ExpiryOps.display(p.expiry).replace('/', '-')}"
+            c.txtCardExpiryChip.setBackgroundResource(pillBg)
+            c.txtCardExpiryChip.setTextColor(pillColor)
+            ButtonIcons.setIcon(c.txtCardExpiryChip, R.drawable.btn3d_calendar, 14, 4)
+            c.cardExpiryBlock.isVisible = true
             c.txtCardExpiryPill.text = pillText
             c.txtCardExpiryPill.setBackgroundResource(pillBg)
             c.txtCardExpiryPill.setTextColor(pillColor)
         }
 
-        // Foto produk
+        // Foto produk (tanpa foto: ikon kotak bawaan)
         if (lowOrExpired) c.imgCardPhoto.setColorFilter(alertRed)
-        if (bindProductPhoto(c.imgCardPhoto, p.id, 52)) {
+        if (bindProductPhoto(c.imgCardPhoto, p.id, if (listMode) 100 else 170, 14)) {
+            c.imgCardPhoto.setPadding(0, 0, 0, 0)
             c.imgCardPhoto.setOnClickListener { showProductPhoto(p) }
         }
 
@@ -8745,7 +8812,7 @@ class MainActivity : AppCompatActivity() {
         }
         c.btnCardEdit.isVisible = !productSelectionMode
 
-        // Awalnya hanya nama + stok; ketuk kartu untuk membuka/menutup rincian.
+        // Awalnya hanya ringkasan; ketuk kartu untuk membuka/menutup rincian.
         c.btnCardEdit.setOnClickListener { showProductDialog(p) }
         setProductCardExpanded(c.cardDetails, c.imgCardChevron, p.id in expandedProductIds, animate = false)
         c.root.setOnClickListener {
@@ -9018,6 +9085,9 @@ class MainActivity : AppCompatActivity() {
         renderCategoryChips()
         // Daftar bisa disembunyikan (pilihan pemilik); produk tetap tampil bila dicari.
         val compact = prefs.productNameStockOnly
+        val listMode = prefs.productListMode
+        pr.btnToggleProductLayout.setIconResource(if (listMode) R.drawable.ic_view_grid else R.drawable.ic_view_list)
+        pr.btnToggleProductLayout.contentDescription = if (listMode) "Ganti ke tampilan grid" else "Ganti ke tampilan daftar"
         val showAll = prefs.showProductList || compact
         pr.btnToggleProducts.text = if (showAll) "Sembunyikan" else "Tampilkan semua"
         ButtonIcons.setIcon(
@@ -9034,6 +9104,12 @@ class MainActivity : AppCompatActivity() {
             shown.take(MAX_PRODUCT_ROWS).forEach { p ->
                 pr.productsContainer.addView(buildProductNameStockRow(p), LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            }
+        } else if (listMode) {
+            // Mode daftar: satu kartu per baris, foto di kiri.
+            shown.take(MAX_PRODUCT_ROWS).forEach { p ->
+                pr.productsContainer.addView(buildProductCard(p, pr.productsContainer, true), LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             }
         } else
         // Kartu produk disusun 2 kolom: produk A di kiri, produk B di kanan, lalu ke bawah.

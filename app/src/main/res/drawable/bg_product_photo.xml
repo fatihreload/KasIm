@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Latar lembut di belakang foto produk (mode terang) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:startColor="#FFF4F8FF" android:endColor="#FFDCE8FF" />
+    <corners android:radius="14dp" />
+</shape>
