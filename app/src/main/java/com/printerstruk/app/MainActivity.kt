@@ -8952,6 +8952,8 @@ class MainActivity : AppCompatActivity() {
 
         // Mode pilihan: checkbox menggantikan tombol edit agar beberapa produk bisa ditandai.
         c.checkCardSelect.isVisible = productSelectionMode
+        // Tanpa pewarnaan tema: gambar tong sampah/kotak tampil sesuai aslinya.
+        c.checkCardSelect.buttonTintList = null
         c.checkCardSelect.setOnCheckedChangeListener(null)
         c.checkCardSelect.isChecked = p.id in selectedProductIds
         c.checkCardSelect.setOnCheckedChangeListener { _, checked ->

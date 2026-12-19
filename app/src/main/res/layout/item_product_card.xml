@@ -32,6 +32,7 @@
             android:background="@null"
             android:button="@drawable/selector_product_checkbox_3d"
             android:buttonTint="@null"
+            app:buttonTint="@null"
             app:useMaterialThemeColors="false"
             android:contentDescription="Pilih produk untuk dihapus"
             android:gravity="center"
