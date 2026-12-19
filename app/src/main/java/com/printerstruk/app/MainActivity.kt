@@ -2587,7 +2587,7 @@ class MainActivity : AppCompatActivity() {
                 setBackgroundResource(R.drawable.bg_field)
             }
             val total = EditText(this).apply { hint = "Total beli (Rp)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(totalValue); textSize = 14f }
-            val sell = EditText(this).apply { hint = "Harga jual (produk baru)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(sellValue); textSize = 14f }
+            val sell = EditText(this).apply { hint = "Harga jual (baru)"; setSingleLine(true); inputType = InputType.TYPE_CLASS_NUMBER; setText(sellValue); textSize = 14f }
             formatRupiahInput(total); formatRupiahInput(sell)
             col.addView(name, LinearLayout.LayoutParams(-1, d(48)))
             // Baris 2: jumlah + satuan. Baris 3: total beli + harga jual. Dua kolom saja supaya teks tidak terpotong.
