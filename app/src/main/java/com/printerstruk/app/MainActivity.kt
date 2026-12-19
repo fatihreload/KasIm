@@ -1529,9 +1529,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Menu Transaksi (tengah): tombol bulat besar yang menonjol di atas bar. Latar bulatnya
-     * (NavCenterBackground) dipasang pada seluruh item, sehingga labelnya ikut berada di dalam
-     * lingkaran, seperti desain menu bawah baru.
+     * Menu Transaksi berada di tengah dengan panel tab melengkung yang menonjol ke atas.
+     * Empat menu lain tetap sejajar pada slot dengan lebar yang sama.
      */
     private fun emphasizeCenterNavItem() {
         val nav = binding.bottomNav
@@ -1558,9 +1557,11 @@ class MainActivity : AppCompatActivity() {
 
         val item = nav.findViewById<View>(R.id.navTransaction) as? ViewGroup ?: return
         item.background = NavCenterBackground(this)
-        item.scaleX = 1.10f
-        item.scaleY = 1.16f
-        item.translationY = -dp(9).toFloat()
+        // Jangan memperbesar slot (yang membuatnya tampak seperti tombol bulat).
+        // Panel Transaksi naik sedikit, tetapi lebar dan garis dasar slot tetap sama.
+        item.scaleX = 1f
+        item.scaleY = 1f
+        item.translationY = -dp(8).toFloat()
         item.elevation = dp(8).toFloat()
 
         item.findViewById<View>(com.google.android.material.R.id.navigation_bar_item_icon_view)

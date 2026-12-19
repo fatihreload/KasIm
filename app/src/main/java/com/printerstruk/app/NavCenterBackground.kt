@@ -12,11 +12,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
 
-/**
- * Latar khusus menu Transaksi. Bentuk kapsul membulat yang sedikit menonjol,
- * sementara empat menu lain tetap sejajar pada garis navigasi yang sama.
- * Warna otomatis mengikuti resource mode siang/malam.
- */
+/** Tab Transaksi berbentuk panel menonjol dengan bahu melengkung, bukan tombol lingkaran. */
 class NavCenterBackground(private val context: Context) : Drawable() {
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -28,57 +24,47 @@ class NavCenterBackground(private val context: Context) : Drawable() {
     private val coreTop = color(R.color.nav_center_core_top)
     private val coreBottom = color(R.color.nav_center_core_bottom)
     private val strokeColor = color(R.color.nav_center_stroke)
-
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outer = RectF()
-    private val inner = RectF()
-    private val clip = Path()
+    private val outer = Path()
+    private val inner = Path()
+    private val rect = RectF()
+
+    private fun makeTab(path: Path, r: RectF, inset: Float) {
+        val shoulder = dp(18f) + inset
+        val rise = dp(25f) + inset
+        val corner = dp(12f) + inset
+        path.reset()
+        path.moveTo(r.left + corner, r.bottom)
+        path.lineTo(r.left + corner, r.top + rise)
+        path.cubicTo(r.left + corner, r.top + dp(7f), r.left + shoulder, r.top, r.left + shoulder + dp(10f), r.top)
+        path.lineTo(r.right - shoulder - dp(10f), r.top)
+        path.cubicTo(r.right - shoulder, r.top, r.right - corner, r.top + dp(7f), r.right - corner, r.top + rise)
+        path.lineTo(r.right - corner, r.bottom)
+        path.close()
+    }
 
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.width() <= 0 || b.height() <= 0) return
-        val inset = dp(2f)
-        outer.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset)
-        val radius = dp(28f)
+        val pad = dp(2f)
+        rect.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad)
+        makeTab(outer, rect, 0f)
 
-        // Glow luar dan bingkai biru.
-        paint.reset()
-        paint.isAntiAlias = true
-        paint.style = Paint.Style.FILL
+        paint.reset(); paint.isAntiAlias = true; paint.style = Paint.Style.FILL
         paint.color = glow
-        canvas.drawRoundRect(outer, radius, radius, paint)
+        canvas.drawPath(outer, paint)
+        paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, ringTop, ringBottom, Shader.TileMode.CLAMP)
+        canvas.drawPath(outer, paint); paint.shader = null
 
-        paint.shader = LinearGradient(0f, outer.top, 0f, outer.bottom,
-            ringTop, ringBottom, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(outer, radius, radius, paint)
-        paint.shader = null
-
-        val border = dp(4f)
-        inner.set(outer.left + border, outer.top + border, outer.right - border, outer.bottom - border)
-        val innerRadius = dp(25f)
-        paint.shader = LinearGradient(0f, inner.top, 0f, inner.bottom,
-            coreTop, coreBottom, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(inner, innerRadius, innerRadius, paint)
-        paint.shader = null
-
+        val inset = dp(4f)
+        val innerRect = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+        makeTab(inner, innerRect, inset * 0.15f)
+        paint.shader = LinearGradient(0f, innerRect.top, 0f, innerRect.bottom, coreTop, coreBottom, Shader.TileMode.CLAMP)
+        canvas.drawPath(inner, paint); paint.shader = null
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp(1.2f)
         paint.color = strokeColor
-        canvas.drawRoundRect(inner, innerRadius, innerRadius, paint)
-
-        // Kilau lembut di bagian atas.
-        paint.style = Paint.Style.FILL
-        clip.reset()
-        clip.addRoundRect(inner, innerRadius, innerRadius, Path.Direction.CW)
-        val save = canvas.save()
-        canvas.clipPath(clip)
-        val shine = RectF(inner.left + dp(12f), inner.top, inner.right - dp(12f),
-            inner.top + inner.height() * 0.48f)
-        paint.shader = LinearGradient(0f, shine.top, 0f, shine.bottom,
-            0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(shine, dp(24f), dp(24f), paint)
-        paint.shader = null
-        canvas.restoreToCount(save)
+        canvas.drawPath(inner, paint)
     }
 
     override fun setAlpha(alpha: Int) {}
