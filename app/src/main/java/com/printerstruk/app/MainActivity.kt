@@ -20,6 +20,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.graphics.Rect
@@ -1526,32 +1527,49 @@ class MainActivity : AppCompatActivity() {
         else -> Page.HOME
     }
 
-    /** Menu Transaksi (tengah) dibuat lebih besar dan berlingkar supaya paling menonjol di menu bawah. */
+    /**
+     * Menu Transaksi (tengah): tombol bulat besar yang menonjol di atas bar. Latar bulatnya
+     * (NavCenterBackground) dipasang pada seluruh item, sehingga labelnya ikut berada di dalam
+     * lingkaran, seperti desain menu bawah baru.
+     */
     private fun emphasizeCenterNavItem() {
         val nav = binding.bottomNav
-        nav.clipChildren = false
-        nav.clipToPadding = false
-        (nav.parent as? ViewGroup)?.clipChildren = false
-        val item = nav.findViewById<View>(R.id.navTransaction) ?: return
-        (item as? ViewGroup)?.clipChildren = false
-        (item as? ViewGroup)?.clipToPadding = false
-        val icon = item.findViewById<View>(com.google.android.material.R.id.navigation_bar_item_icon_view) ?: return
-        icon.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(ContextCompat.getColor(this@MainActivity, R.color.brand_container))
-            setStroke(dp(2), ContextCompat.getColor(this@MainActivity, R.color.brand))
+        // Izinkan bagian yang menonjol keluar dari batas bar (semua induk sampai root).
+        var v: View? = nav
+        while (v != null) {
+            (v as? ViewGroup)?.apply { clipChildren = false; clipToPadding = false }
+            v = v.parent as? View
         }
-        icon.setPadding(dp(3), dp(3), dp(3), dp(3))
-        icon.scaleX = 1.5f
-        icon.scaleY = 1.5f
-        icon.translationY = -dp(3).toFloat()
+        val item = nav.findViewById<View>(R.id.navTransaction) as? ViewGroup ?: return
+        item.background = NavCenterBackground(this)
+        item.scaleX = NAV_CENTER_SCALE
+        item.scaleY = NAV_CENTER_SCALE
+        item.translationY = -dp(NAV_CENTER_LIFT_DP).toFloat()
+        item.elevation = dp(2).toFloat() // di atas item lain
+
+        // Ikon & label disesuaikan agar muat di dalam lingkaran. Teks selalu putih.
+        item.findViewById<View>(com.google.android.material.R.id.navigation_bar_item_icon_view)
+            ?.translationY = -dp(3).toFloat()
+        val labels = listOf(
+            com.google.android.material.R.id.navigation_bar_item_small_label_view,
+            com.google.android.material.R.id.navigation_bar_item_large_label_view
+        )
+        for (id in labels) {
+            (item.findViewById<View>(id) as? android.widget.TextView)?.apply {
+                setTextColor(Color.WHITE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, NAV_CENTER_LABEL_SP)
+                translationY = -dp(2).toFloat()
+            }
+        }
     }
 
     private fun setupNavigation() {
         // Ikon navigasi memakai warna masing-masing agar lebih mudah dikenali.
         binding.bottomNav.itemIconTintList = null
+        binding.bottomNav.isItemActiveIndicatorEnabled = false // tab aktif digambar oleh bg_nav_item
         emphasizeCenterNavItem()
         binding.bottomNav.setOnItemSelectedListener { item ->
+            binding.bottomNav.post { emphasizeCenterNavItem() } // warna/ukuran label tengah dipulihkan
             if (!syncingNav) {
                 val root = rootForNav(item.itemId)
                 requestPageAccess(root) {
@@ -14162,6 +14180,11 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        // Tombol tengah menu bawah (Transaksi): ubah di sini bila ingin lebih besar / kecil.
+        private const val NAV_CENTER_SCALE = 1.22f
+        private const val NAV_CENTER_LIFT_DP = 16
+        private const val NAV_CENTER_LABEL_SP = 9f
+
         /** Tangkapan layar sementara untuk transisi halus saat berganti mode siang/malam. */
         private var themeSwitchSnapshot: Bitmap? = null
 

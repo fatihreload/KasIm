@@ -507,17 +507,14 @@
             app:trackColor="#33FFFFFF" />
     </FrameLayout>
 
-    <!-- Garis neon di atas menu bawah (hanya terlihat di mode malam) -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/neon_nav_line"
-        android:importantForAccessibility="no" />
-
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
         style="@style/Widget.Kasir.BottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="22dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="8dp"
         app:menu="@menu/bottom_nav" />
 </LinearLayout>

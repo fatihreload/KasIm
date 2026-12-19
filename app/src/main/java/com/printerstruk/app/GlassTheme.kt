@@ -60,7 +60,7 @@ object GlassTheme {
                     view.setTag(R.id.tag_glass_applied, true)
                 }
                 view is BottomNavigationView -> {
-                    view.setBackgroundColor(BAR_FILL)
+                    // Latar kapsul menu bawah tetap memakai desain sendiri (bg_nav_bar).
                     view.elevation = 0f
                     view.setTag(R.id.tag_glass_applied, true)
                 }

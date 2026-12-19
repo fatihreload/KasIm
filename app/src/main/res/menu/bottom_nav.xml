@@ -11,7 +11,7 @@
     <!-- Tengah: menu utama, dibuat menonjol lewat kode (emphasizeCenterNavItem) -->
     <item
         android:id="@+id/navTransaction"
-        android:icon="@drawable/home3d_transaction"
+        android:icon="@drawable/nav3d_transaction"
         android:title="Transaksi" />
     <item
         android:id="@+id/navTelegram"

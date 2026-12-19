@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Menu bawah (Mode Malam): kaca gelap dengan tepi biru menyala -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="34dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#2F86FF"
+                android:endColor="#0A3FD0" />
+        </shape>
+    </item>
+    <item android:bottom="3dp" android:left="1.5dp" android:right="1.5dp" android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="34dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#263045"
+                android:endColor="#141A28" />
+            <stroke android:width="1dp" android:color="#552F6BFF" />
+        </shape>
+    </item>
+</layer-list>

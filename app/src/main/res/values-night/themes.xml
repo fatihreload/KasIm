@@ -90,22 +90,25 @@
         <item name="checkedIconTint">@color/on_brand</item>
     </style>
 
-    <!-- Menu bawah: cahaya neon di tepi atas, penanda menu aktif neon -->
+    <!-- Menu bawah: kapsul melayang bertepi biru menyala -->
     <style name="Widget.Kasir.BottomNav" parent="Widget.Material3.BottomNavigationView">
-        <item name="backgroundTint">@color/card</item>
-        <item name="itemIconSize">28dp</item>
-        <item name="itemTextColor">@color/nav_item</item>
+        <item name="android:background">@drawable/bg_nav_bar</item>
+        <item name="android:minHeight">68dp</item>
+        <item name="itemBackground">@drawable/bg_nav_item</item>
         <item name="itemActiveIndicatorStyle">@style/BottomNavIndicator</item>
+        <item name="itemIconSize">28dp</item>
+        <item name="itemPaddingTop">8dp</item>
+        <item name="itemPaddingBottom">8dp</item>
+        <item name="itemTextColor">@color/nav_item</item>
         <item name="labelVisibilityMode">labeled</item>
         <item name="itemTextAppearanceActive">@style/BottomNavText.Active</item>
         <item name="itemTextAppearanceInactive">@style/BottomNavText</item>
         <item name="android:elevation">0dp</item>
-        <item name="android:outlineSpotShadowColor">@android:color/transparent</item>
-        <item name="android:outlineAmbientShadowColor">@android:color/transparent</item>
+        <item name="android:outlineProvider">none</item>
     </style>
 
     <style name="BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">@color/neon_indicator</item>
+        <item name="android:color">@android:color/transparent</item>
     </style>
 
     <!-- Teks judul bercahaya -->

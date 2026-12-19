@@ -48,8 +48,14 @@
     <color name="neon_line">#E7ECF5</color>
     <color name="neon_shadow">#FF000000</color>
     <color name="neon_text_glow">#00000000</color>
-    <color name="neon_indicator">#E3EBFF</color>
-    <color name="neon_nav_line">#00000000</color>
+    <!-- Menu bawah (Mode Siang) -->
+    <color name="nav_text_inactive">#2E3A59</color>
+    <color name="nav_center_glow">#401E5BFF</color>
+    <color name="nav_center_ring_top">#FFFFFF</color>
+    <color name="nav_center_ring_bottom">#CFE0FF</color>
+    <color name="nav_center_core_top">#3F8CFF</color>
+    <color name="nav_center_core_bottom">#0B3FD2</color>
+    <color name="nav_center_stroke">#0A2F9E</color>
     <color name="status_warn">#B45309</color>
     <color name="status_warn_bg">#FFF3D6</color>
 
