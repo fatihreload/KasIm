@@ -1,13 +1,19 @@
 package com.printerstruk.app
 
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
+import android.text.style.ReplacementSpan
 import android.text.style.UpdateAppearance
 
 /**
@@ -44,6 +50,61 @@ object StoreNameStyle {
             out.setSpan(GoldGradientSpan(text, goldStart), goldStart, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return out
+    }
+
+    private const val BADGE_GROSIR = "#1E6BFF"
+    private const val BADGE_ECERAN = "#12A57C"
+
+    /**
+     * Nama toko berwarna + lencana jenis toko (GROSIR / ECERAN) tepat di sebelahnya.
+     * Lencana berada dalam teks yang sama, jadi bila nama terlalu panjang teks turun ke baris
+     * berikutnya dan lencana ikut mengikuti di ujung nama.
+     */
+    fun applyWithBadge(name: String, typeLabel: String, isGrosir: Boolean): CharSequence {
+        val styled = apply(name)
+        if (styled.isEmpty()) return styled
+        val out = SpannableStringBuilder(styled)
+        out.append(' ')
+        val start = out.length
+        out.append(typeLabel.uppercase())
+        val color = Color.parseColor(if (isGrosir) BADGE_GROSIR else BADGE_ECERAN)
+        out.setSpan(TypeBadgeSpan(color), start, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return out
+    }
+
+    /** Lencana pil berwarna dengan tulisan putih; ukurannya mengikuti ukuran teks nama toko. */
+    private class TypeBadgeSpan(private val fill: Int) : ReplacementSpan() {
+
+        private fun chipPaint(base: Paint) = Paint(base).apply {
+            clearShadowLayer()
+            shader = null
+            textSize = base.textSize * 0.4f
+            typeface = Typeface.create(base.typeface, Typeface.BOLD)
+            letterSpacing = 0.06f
+            color = Color.WHITE
+            isAntiAlias = true
+        }
+
+        override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+            val cp = chipPaint(paint)
+            return (cp.measureText(text, start, end) + cp.textSize * 1.5f).toInt() + 1
+        }
+
+        override fun draw(
+            canvas: Canvas, text: CharSequence, start: Int, end: Int,
+            x: Float, top: Int, y: Int, bottom: Int, paint: Paint
+        ) {
+            val cp = chipPaint(paint)
+            val w = cp.measureText(text, start, end) + cp.textSize * 1.4f
+            val h = cp.textSize * 1.9f
+            // Tengah lencana sejajar dengan tengah huruf kecil pada nama toko.
+            val cy = y - paint.textSize * 0.30f
+            val rect = RectF(x + cp.textSize * 0.05f, cy - h / 2f, x + cp.textSize * 0.05f + w, cy + h / 2f)
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill }
+            canvas.drawRoundRect(rect, h / 2f, h / 2f, bg)
+            val fmi = cp.fontMetrics
+            canvas.drawText(text, start, end, rect.left + cp.textSize * 0.7f, cy - (fmi.ascent + fmi.descent) / 2f, cp)
+        }
     }
 
     /**

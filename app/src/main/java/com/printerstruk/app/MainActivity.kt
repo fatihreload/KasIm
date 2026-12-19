@@ -1144,7 +1144,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Batal", null)
             .setPositiveButton("Simpan") { _, _ ->
                 prefs.storeName = input.text?.toString()?.trim().orEmpty()
-                binding.sectionHome.txtHomeStore.text = StoreNameStyle.apply(prefs.storeName.trim().ifBlank { "Toko Saya" })
+                binding.sectionHome.txtHomeStore.text = StoreNameStyle.applyWithBadge(prefs.storeName.trim().ifBlank { "Toko Saya" }, StoreType.displayName, StoreType.isGrosir)
                 binding.sectionReceipt.inputStoreName.setText(prefs.storeName)
                 toast("Nama toko berhasil disimpan")
             }
@@ -7420,7 +7420,7 @@ class MainActivity : AppCompatActivity() {
         val h = binding.sectionHome
         saveReceiptSettings()
         h.txtGreeting.text = greeting()
-        h.txtHomeStore.text = StoreNameStyle.apply(prefs.storeName.trim().ifBlank { "Toko Saya" })
+        h.txtHomeStore.text = StoreNameStyle.applyWithBadge(prefs.storeName.trim().ifBlank { "Toko Saya" }, StoreType.displayName, StoreType.isGrosir)
         refreshHomeLogo()
         updatePrinterBadges()
         refreshHomeCash()
