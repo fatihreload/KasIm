@@ -493,7 +493,7 @@ class GuideActivity : AppCompatActivity() {
         page("🎁", "Diskon & poin pelanggan",
             "Beri potongan harga atau hadiah poin kepada pelanggan setia. Aturannya hanya bisa dibuat pemilik toko dengan PIN.") {
             h("Pemilik: mengatur aturan")
-            step("Buka Lainnya › Manajemen Toko › Poin & diskon, lalu masukkan PIN pemilik.")
+            step("Buka menu Poin & Diskon di Beranda, lalu masukkan PIN pemilik.")
             step("Poin: aktifkan, lalu atur belanja berapa rupiah menjadi 1 poin, nilai 1 poin dalam rupiah, poin minimal yang boleh dipakai, dan batas maksimal poin untuk membayar.")
             step("Diskon: buat pilihan diskon berupa persen atau rupiah, misalnya 'Member 5%' atau 'Promo Rp 2.000'.")
             b("Pemilik juga bisa menambah atau mengurangi poin pelanggan secara manual di halaman yang sama.")
@@ -580,9 +580,9 @@ class GuideActivity : AppCompatActivity() {
         }
 
         page("✅", "Cek stok & barang hilang",
-            "Cocokkan stok di aplikasi dengan barang asli di rak. Selisihnya menunjukkan barang hilang atau salah catat. Buka lewat menu Cek Stok di Beranda (butuh PIN pemilik bila dikunci).") {
+            "Cocokkan stok di aplikasi dengan barang asli di rak. Selisihnya menunjukkan barang hilang atau salah catat. Buka lewat Lainnya › Manajemen Toko › Cek stok (butuh PIN pemilik).") {
             h("Cara mengecek stok")
-            step("Buka menu Cek Stok di Beranda, masukkan PIN pemilik bila menu itu dikunci.")
+            step("Buka Lainnya › Manajemen Toko › Cek stok, masukkan PIN pemilik bila diminta.")
             step("Di kolom 'Di toko', isi jumlah barang yang benar-benar ada untuk tiap produk.")
             step("Tanda centang hijau ✓ berarti sama dengan stok aplikasi. Tanda silang merah ✗ berarti berbeda, lengkap dengan selisihnya.")
             step("Gunakan kolom cari bila produknya banyak. Ringkasan di atas menghitung yang cocok, beda, dan belum dicek.")
@@ -603,7 +603,7 @@ class GuideActivity : AppCompatActivity() {
         }
 
         page("⚠️", "Peringatan stok menipis & kedaluwarsa",
-            "Jangan sampai kehabisan barang laris atau menjual barang kedaluwarsa. Buka lewat menu Peringatan Stok di Beranda.") {
+            "Jangan sampai kehabisan barang laris atau menjual barang kedaluwarsa. Buka lewat Lainnya › Manajemen Toko › Peringatan stok.") {
             h("Yang ditampilkan")
             b("Merah: stok sudah HABIS atau produk SUDAH KEDALUWARSA.")
             b("Kuning: stok menipis (5 atau kurang) atau SEGERA KEDALUWARSA (dalam 30 hari ke depan).")

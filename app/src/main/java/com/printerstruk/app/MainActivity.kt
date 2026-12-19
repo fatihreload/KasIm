@@ -2115,15 +2115,11 @@ class MainActivity : AppCompatActivity() {
             val column = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8)) }
             addView(column)
             managementRow(column, "Cek buka & tutup toko", "Daftar yang harus dicek: stok, modal kas, hutang, dan lainnya", "📋") { showChecklistDialog(StoreSchedule.phaseNow(this@MainActivity)) }
-            managementRow(column, "Jadwal toko & pengingat", "Atur jam buka, jam tutup, dan pengingat sebelum buka/tutup", "⏰") { showScheduleSettings() }
+            managementRow(column, "Cek stok", "Cocokkan stok aplikasi dengan stok asli di toko (PIN pemilik)", "✅") { openPage(Page.STOCKCHECK) }
+            managementRow(column, "Peringatan stok", "Produk habis, menipis, dan kedaluwarsa", "⚠️", R.drawable.more3d_stock_alert) { openPage(Page.LOWSTOCK) }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
-            managementRow(column, "Pesanan nanti", "Bon titipan pelanggan: scan barang, centang yang cocok, masukkan ke transaksi", "🧾") { pendingOpenOrderId = null; openPage(Page.PENDING) }
             managementRow(column, "Asisten suara kasir", "Bacakan nama produk, harga, dan total saat barang ditambahkan", "🔊") { showCashierVoiceSettings() }
-            managementRow(column, "Poin & diskon", "Atur poin pelanggan dan pilihan diskon (PIN pemilik)", "🎁") {
-                requireOwnerPin("Poin dan diskon hanya boleh diatur oleh pemilik toko.", "loyalty") { openPage(Page.LOYALTY) }
-            }
-            managementRow(column, "Modal kas harian", "Catat uang recehan untuk kembalian & cek uang di laci", "💵") { openPage(Page.CASH) }
             managementRow(column, "Catatan aktivitas", "Siapa & kapan hapus transaksi, ubah modal/poin, pakai PIN pemilik", "🕵️") {
                 requireOwnerPin("Catatan aktivitas hanya boleh dilihat pemilik toko.", "activity_log") { showActivityLog() }
             }
@@ -5202,7 +5198,7 @@ class MainActivity : AppCompatActivity() {
             actions += { requireOwnerPin("Diskon manual hanya boleh dengan PIN pemilik toko.", "manual_discount") { showManualDiscount() } }
         }
         if (labels.size == 1) {
-            toast("Belum ada pilihan diskon. Pemilik toko bisa menambahkannya di Lainnya → Poin & diskon.")
+            toast("Belum ada pilihan diskon. Pemilik toko bisa menambahkannya di menu Poin & Diskon.")
             return
         }
         MaterialAlertDialogBuilder(this)

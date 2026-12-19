@@ -31,7 +31,7 @@ class Prefs(context: Context) {
         get() {
             val saved = sp.getStringSet("home_menu_ids", null)?.toSet()
             // Susunan bawaan lama (belum pernah diubah pemilik) otomatis diganti susunan bawaan baru.
-            return if (saved == null || saved == OLD_DEFAULT_HOME_MENU_IDS) DEFAULT_HOME_MENU_IDS else saved
+            return if (saved == null || saved == OLD_DEFAULT_HOME_MENU_IDS || saved == PREVIOUS_DEFAULT_HOME_MENU_IDS) DEFAULT_HOME_MENU_IDS else saved
         }
         set(value) = sp.edit().putStringSet("home_menu_ids", value.toSet()).apply()
 
@@ -140,8 +140,13 @@ class Prefs(context: Context) {
     }
 
     companion object {
-        /** Transaksi & Produk pindah ke menu bawah, jadi Beranda memuat Kas, Jadwal Toko, Pesanan Nanti, dan Poin & Diskon. Cek Stok & Peringatan Stok pindah ke Beranda. */
+        /** Transaksi & Produk pindah ke menu bawah, jadi Beranda memuat Kas, Jadwal Toko, Pesanan Nanti, dan Poin & Diskon. Cek Stok & Peringatan Stok kini ada di Lainnya > Manajemen Toko. */
         val DEFAULT_HOME_MENU_IDS = setOf(
+            "cash", "schedule", "customers", "debts", "purchase_scan", "archive",
+            "backup", "pending", "loyalty", "text", "store_type", "code"
+        )
+        /** Susunan bawaan sebelumnya (dengan Cek Stok & Peringatan Stok di Beranda); otomatis diganti bila belum pernah diubah. */
+        val PREVIOUS_DEFAULT_HOME_MENU_IDS = setOf(
             "cash", "schedule", "customers", "debts", "purchase_scan", "archive",
             "backup", "pending", "loyalty", "text", "store_type", "code",
             "stock_check", "low_stock"
