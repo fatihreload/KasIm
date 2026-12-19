@@ -2613,12 +2613,17 @@ class MainActivity : AppCompatActivity() {
                 val n = name.text?.toString()?.trim().orEmpty()
                 val known = if (n.isBlank()) null else hintProducts.firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(n) }
                 val u = unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
+                // Kolom harga jual hanya muncul bila memang dipakai; kolom total beli melebar bila disembunyikan.
+                fun showSell(show: Boolean) {
+                    sell.isVisible = show
+                    (total.layoutParams as LinearLayout.LayoutParams).marginEnd = if (show) d(8) else 0
+                    total.requestLayout()
+                }
                 when {
-                    known == null -> { sell.isEnabled = true; sell.hint = "Harga jual (baru)" }
-                    purchaseNeedsConversion(known, u) -> { sell.isEnabled = true; sell.hint = "Harga jual per $u" }
+                    known == null -> { showSell(true); sell.hint = "Harga jual (baru)" }
+                    purchaseNeedsConversion(known, u) -> { showSell(true); sell.hint = "Harga jual per $u" }
                     else -> {
-                        sell.isEnabled = false
-                        sell.hint = "Harga jual tetap"
+                        showSell(false)
                         if (!sell.text.isNullOrEmpty()) sell.setText("")
                     }
                 }
@@ -2814,6 +2819,7 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 val costRaisedNames = mutableListOf<String>()
+                val costRaisedProducts = mutableListOf<Product>()
                 runCatching {
                     lines.forEach { line ->
                         val existingRaw = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(line.name) }
@@ -2847,6 +2853,7 @@ class MainActivity : AppCompatActivity() {
                                 prevPackCost = if (keepBaseline) existing.prevPackCost else if (raised) existing.packCost else 0L,
                                 prevDusCost = if (keepBaseline) existing.prevDusCost else if (raised) existing.dusCost else 0L
                             ))
+                            if (raised) costRaisedProducts += saved
                             stockMovementStore.add(saved.id, saved.name, "Pembelian stok", line.qty, before, newStock,
                                 "Supplier: $supplierName • Tanggal: $dateText")
                         } else {
@@ -2889,7 +2896,12 @@ class MainActivity : AppCompatActivity() {
                         dateText,
                         lines.map { TelegramFormat.PurchaseItem(it.name, it.inputQty, it.unit, it.qty, it.baseWord, it.total) },
                         totalPurchase,
-                        nowText()
+                        nowText(),
+                        costRaisedProducts.map { p ->
+                            TelegramFormat.CostRaise(p.name, p.raisedCostUnits().map { u ->
+                                TelegramFormat.UnitRaise(u.label, p.prevCostOf(u), u.cost, p.priceForUnit(u.unitQty, u.price))
+                            })
+                        }.filter { it.units.isNotEmpty() }
                     )
                     TelegramReporter.report(purchaseNotice)
                     dialog.dismiss()

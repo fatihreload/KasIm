@@ -22,6 +22,7 @@ object TelegramFormat {
     private const val COLS = 30
     private const val MAX_ITEM_LINES = 60
     private const val MAX_NAME = 40
+    private const val MAX_RAISE_LINES = 8
 
     private val TOKEN_REGEX = Regex("^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$")
 
@@ -260,13 +261,20 @@ object TelegramFormat {
     }
 
     /** Laporan pembelian stok dengan rincian terstruktur agar mudah dibaca di Telegram. */
+    /** Satu satuan jual yang modalnya naik: modal lama → baru dan harga jual saat ini. */
+    data class UnitRaise(val unit: String, val oldCost: Long, val newCost: Long, val sellPrice: Long)
+
+    /** Produk yang harga belinya naik pada pembelian ini. */
+    data class CostRaise(val name: String, val units: List<UnitRaise>)
+
     fun purchaseStock(
         store: String,
         supplier: String,
         purchaseDate: String,
         items: List<PurchaseItem>,
         total: Long,
-        dateTime: String
+        dateTime: String,
+        costRaises: List<CostRaise> = emptyList()
     ): String {
         val sb = header("📥", "Pembelian stok", store)
         sb.append("\nSupplier: ").append(esc(cut(supplier, 80)))
@@ -278,9 +286,27 @@ object TelegramFormat {
         if (rows.isNotEmpty()) sb.append("\n").append(rows.joinToString("\n"))
         if (items.size > MAX_ITEM_LINES) sb.append("\n… dan ").append(items.size - MAX_ITEM_LINES).append(" item lainnya")
         sb.append("\n\n<b>Total pembelian: ").append(rp(total)).append("</b>")
+        if (costRaises.isNotEmpty()) {
+            sb.append("\n\n⚠️ <b>Harga beli naik (").append(costRaises.size).append(" produk)</b>")
+            costRaises.take(MAX_RAISE_LINES).forEach { r ->
+                sb.append("\n• ").append(esc(cut(r.name, MAX_NAME)))
+                r.units.take(3).forEach { u ->
+                    val profit = u.sellPrice - u.newCost
+                    val result = when {
+                        profit < 0L -> "RUGI ${rp(-profit)}"
+                        profit == 0L -> "tanpa untung"
+                        else -> "untung ${rp(profit)} (${"%.1f".format(java.util.Locale.US, profit * 100.0 / u.newCost.coerceAtLeast(1L)).replace('.', ',')}%)"
+                    }
+                    sb.append("\n   ").append(esc(u.unit)).append(": modal ").append(rp(u.oldCost)).append(" → ").append(rp(u.newCost))
+                    sb.append("\n   Harga jual ").append(rp(u.sellPrice)).append(" · ").append(result)
+                }
+            }
+            if (costRaises.size > MAX_RAISE_LINES) sb.append("\n… dan ").append(costRaises.size - MAX_RAISE_LINES).append(" produk lainnya")
+            sb.append("\nHarga jual tidak berubah otomatis, mohon dicek.")
+        }
         sb.append("\nJenis produk: ").append(items.size)
         sb.append("\nWaktu catat: ").append(esc(dateTime))
-        return if (sb.length > MAX_MESSAGE) sb.substring(0, MAX_MESSAGE - 1) + "…" else sb.toString()
+        return if (sb.length > MAX_MESSAGE) sb.substring(0, MAX_MESSAGE - 1).substringBeforeLast('\n') + "\n…" else sb.toString()
     }
 
     /** Pesan pemberitahuan singkat (mode, PIN, aktif/nonaktif, tes). */
