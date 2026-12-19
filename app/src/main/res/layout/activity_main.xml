@@ -17,8 +17,10 @@
             android:id="@+id/scrollHome"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:clipToPadding="false"
             android:fillViewport="true"
-            android:overScrollMode="never">
+            android:overScrollMode="never"
+            android:paddingBottom="44dp">
 
             <include
                 android:id="@+id/sectionHome"
@@ -158,7 +160,8 @@
                 android:layout_weight="1"
                 android:clipToPadding="false"
                 android:fillViewport="true"
-                android:paddingTop="4dp">
+                android:paddingTop="4dp"
+                android:paddingBottom="44dp">
 
                 <FrameLayout
                     android:layout_width="match_parent"
@@ -442,7 +445,7 @@
             android:layout_gravity="bottom"
             android:layout_marginStart="16dp"
             android:layout_marginEnd="16dp"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="56dp"
             android:background="@drawable/bg_sales_card"
             android:clickable="true"
             android:elevation="8dp"
@@ -513,7 +516,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
-        android:layout_marginTop="22dp"
+        android:layout_marginTop="-22dp"
         android:layout_marginEnd="10dp"
         android:layout_marginBottom="8dp"
         app:menu="@menu/bottom_nav" />
