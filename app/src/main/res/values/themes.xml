@@ -134,7 +134,7 @@
 
     <style name="HomeTileCompact" parent="Widget.Kasir.Card">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">76dp</item>
+        <item name="android:layout_height">94dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:layout_margin">3dp</item>
         <item name="android:clickable">true</item>
@@ -151,7 +151,7 @@
     <style name="HomeTileCompactLabel">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:layout_marginTop">4dp</item>
         <item name="android:gravity">center</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">10sp</item>
@@ -163,9 +163,12 @@
     <style name="HomeTileBody">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">match_parent</item>
-        <item name="android:gravity">center</item>
+        <item name="android:gravity">center_horizontal|top</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:padding">4dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
     </style>
 
 
