@@ -1616,12 +1616,6 @@ class MainActivity : AppCompatActivity() {
         addMainMenuDirectory()
         addManagementMenuRows()
         setupMoreGroupCollapse()
-        m.rowContactWhatsApp.setOnClickListener {
-            openContactLink("https://wa.me/6289643667444")
-        }
-        m.rowContactTikTok.setOnClickListener {
-            openContactLink("https://www.tiktok.com/@fatihreload")
-        }
         refreshActivationRow()
         m.rowActivation.setOnClickListener { showActivationDialog() }
 
@@ -1740,13 +1734,7 @@ class MainActivity : AppCompatActivity() {
         HomeMenuOption("guide", "Panduan Penggunaan", R.drawable.more3d_document) {
             startActivity(Intent(this, GuideActivity::class.java))
         },
-        HomeMenuOption("activation", "Kode Aktivasi", R.drawable.tile_lock) { showActivationDialog() },
-        HomeMenuOption("contact_whatsapp", "WhatsApp Fatih", R.drawable.more3d_whatsapp) {
-            openContactLink("https://wa.me/6289643667444")
-        },
-        HomeMenuOption("contact_tiktok", "TikTok Fatih", R.drawable.more3d_tiktok) {
-            openContactLink("https://www.tiktok.com/@fatihreload")
-        }
+        HomeMenuOption("activation", "Kode Aktivasi", R.drawable.tile_lock) { showActivationDialog() }
     )
 
     private fun homeMenuTileSlots(): List<View> {
@@ -7544,17 +7532,6 @@ class MainActivity : AppCompatActivity() {
         }
         tb.txtTrafficCompare.text = "Total ${traffic.total} transaksi · rata-rata ${"%.1f".format(Locale.US, perHour).replace('.', ',')}/jam · $compare"
         tb.txtTrafficCompare.isVisible = true
-    }
-
-    /** Membuka tautan kontak resmi Fatih melalui aplikasi yang tersedia atau browser. */
-    private fun openContactLink(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (e: ActivityNotFoundException) {
-            toast("Tidak ada aplikasi untuk membuka tautan ini")
-        } catch (e: Exception) {
-            toast("Tautan tidak dapat dibuka: ${e.message}")
-        }
     }
 
     /** Status printer di Beranda, bilah judul, dan halaman Lainnya. */

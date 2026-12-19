@@ -731,8 +731,6 @@ class GuideActivity : AppCompatActivity() {
             h("PIN & Telegram")
             b("Lupa PIN: tekan Lupa PIN? lalu masukkan kode pemulihan.")
             b("Telegram tidak masuk: pastikan internet aktif dan mode Online, lihat pesan di kartu Laporan Telegram. Jika tertulis bot diblokir atau chat tidak ditemukan, buka bot di Telegram, tekan Start, lalu Hubungkan lagi.")
-            h("Butuh bantuan?")
-            b("Buka Lainnya › Kontak Fatih untuk chat WhatsApp atau melihat TikTok.")
         }
 
         page("🎉", "Siap berjualan!",
