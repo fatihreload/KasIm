@@ -38,7 +38,13 @@ data class Product(
     /** Nama satuan dasar per produk, mis. Pcs atau Renceng. Kosong = bawaan jenis toko. */
     val baseUnitName: String = "",
     /** Kategori produk (mis. Minuman, Sembako). Kosong = belum dikategorikan. */
-    val category: String = ""
+    val category: String = "",
+    /** Penanda "harga beli naik" dari Scan Struk. Hilang setelah produk disimpan atau ditandai sudah dicek. */
+    val costAlert: Boolean = false,
+    /** Modal (per satuan dasar / pack / dus) sebelum naik, untuk catatan "modal naik dari ... ke ...". */
+    val prevCost: Long = 0L,
+    val prevPackCost: Long = 0L,
+    val prevDusCost: Long = 0L
 ) {
     val baseUnitLabel: String get() = baseUnitName.trim().let { if (it.equals("renceng", ignoreCase = true)) "Pcs" else it }.ifBlank { StoreType.baseLabel }
     val baseUnitWord: String get() = baseUnitLabel.lowercase()
@@ -94,6 +100,20 @@ data class Product(
         else -> "isi $unitQty"
     }
 
+    /** Modal satuan jual [unit] sebelum naik (0 = tidak diketahui). */
+    fun prevCostOf(unit: SellUnit): Long = when (unit.label) {
+        SellUnit.PACK -> prevPackCost
+        SellUnit.DUS -> prevDusCost
+        else -> prevCost
+    }
+
+    /** Satuan jual yang modalnya naik dibanding sebelum produk diberi penanda. */
+    fun raisedCostUnits(): List<SellUnit> =
+        if (!costAlert) emptyList() else sellUnits().filter { u -> prevCostOf(u).let { it > 0L && u.cost > it } }
+
+    /** Salinan tanpa penanda harga beli naik. */
+    fun withoutCostAlert(): Product = copy(costAlert = false, prevCost = 0L, prevPackCost = 0L, prevDusCost = 0L)
+
     val hasExpiry: Boolean get() = expiry.isNotEmpty()
     val hasCost: Boolean get() = cost > 0L
     val profitPerUnit: Long get() = price - cost
@@ -101,7 +121,7 @@ data class Product(
 
 /**
  * Format penyimpanan daftar produk: satu produk per baris, kolom dipisah TAB
- * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen, jual_renceng 1/0, jumlah_pack_per_dus, nama_satuan_dasar, kategori). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
+ * (id, nama, harga jual, barcode, modal, stok, hitung_stok 1/0, kedaluwarsa yyyy-MM-dd, isi_pack, harga_pack, modal_pack, isi_dus, harga_dus, modal_dus, kolom_grosir_lama, kolom_grosir_lama, diskon_dus_persen, jual_renceng 1/0, jumlah_pack_per_dus, nama_satuan_dasar, kategori, penanda_harga_beli_naik). Kolom grosir lama diabaikan untuk kompatibilitas file lama.
  * File versi lama (tanpa kolom modal / stok) tetap terbaca; modal dianggap belum diisi dan stok tidak dihitung.
  */
 object ProductCodec {
@@ -127,7 +147,9 @@ object ProductCodec {
             append(if (p.sellBase) "1" else "0").append('\t')
             append(p.dusPackQty.coerceAtLeast(0)).append('\t')
             append(clean(p.baseUnitName)).append('\t')
-            append(clean(p.category).take(40)).append('\n')
+            append(clean(p.category).take(40)).append('\t')
+            // Kolom 22: penanda harga beli naik "1:modal_lama:modal_pack_lama:modal_dus_lama" (kosong = tidak ada).
+            append(if (p.costAlert) "1:${p.prevCost}:${p.prevPackCost}:${p.prevDusCost}" else "").append('\n')
         }
     }
 
@@ -162,13 +184,18 @@ object ProductCodec {
                 else if (parts.size <= 18 && packQty > 0 && dusQty > 0 && dusQty % packQty == 0) dusQty / packQty
                 else 0
             }
+            val alertParts = parts.getOrElse(21) { "" }.trim().split(':')
             Product(id, name, price, parts.getOrElse(3) { "" }.trim(), cost, track, stock, expiry,
                 packQty, packPrice, packCost, dusQty, dusPrice, dusCost,
                 bandingQty, bandingPrice, num(16).coerceIn(0L, 100L).toInt(),
                 sellBase = sellsBaseStored,
                 dusPackQty = storedDusPackQty,
                 baseUnitName = parts.getOrElse(19) { "" }.trim().take(16),
-                category = parts.getOrElse(20) { "" }.trim().take(40))
+                category = parts.getOrElse(20) { "" }.trim().take(40),
+                costAlert = alertParts.getOrNull(0) == "1",
+                prevCost = alertParts.getOrNull(1)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+                prevPackCost = alertParts.getOrNull(2)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L,
+                prevDusCost = alertParts.getOrNull(3)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
         }
         .toList()
 

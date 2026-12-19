@@ -1491,7 +1491,7 @@ class MainActivity : AppCompatActivity() {
         Page.MORE -> "Semua menu & pengaturan"
         Page.STOCKCHECK -> "Samakan stok aplikasi dengan stok toko"
         Page.LOSTITEMS -> "Catatan barang hilang dari cek stok"
-        Page.LOWSTOCK -> "Stok hampir habis dan produk kedaluwarsa"
+        Page.LOWSTOCK -> "Stok hampir habis, kedaluwarsa, dan harga jual perlu dicek"
         Page.RETURNS -> "Barang reject yang diambil sales untuk diganti"
         Page.PENDING -> "Bon titipan pelanggan: scan & cocokkan barangnya"
         Page.LOYALTY -> "Aturan poin dan diskon, hanya untuk pemilik toko"
@@ -2093,7 +2093,7 @@ class MainActivity : AppCompatActivity() {
             addView(column)
             managementRow(column, "Cek buka & tutup toko", "Daftar yang harus dicek: stok, modal kas, hutang, dan lainnya", "📋") { showChecklistDialog(StoreSchedule.phaseNow(this@MainActivity)) }
             managementRow(column, "Cek stok", "Cocokkan stok aplikasi dengan stok asli di toko (PIN pemilik)", "✅") { openPage(Page.STOCKCHECK) }
-            managementRow(column, "Peringatan stok", "Produk habis, menipis, dan kedaluwarsa", "⚠️", R.drawable.more3d_stock_alert) { openPage(Page.LOWSTOCK) }
+            managementRow(column, "Peringatan stok", "Produk habis, menipis, kedaluwarsa, dan harga beli naik", "⚠️", R.drawable.more3d_stock_alert) { openPage(Page.LOWSTOCK) }
             managementRow(column, "Pengeluaran toko", "Catat biaya dan lihat total pengeluaran", "💸") { showExpenses() }
             managementRow(column, "Hutang supplier", "Catat hutang sales/distributor, jatuh tempo, dan cicilan", "📦") { showSupplierDebts() }
             managementRow(column, "Asisten suara kasir", "Bacakan nama produk, harga, dan total saat barang ditambahkan", "🔊") { showCashierVoiceSettings() }
@@ -2550,6 +2550,9 @@ class MainActivity : AppCompatActivity() {
         supplier.addTextChangedListener(draftWatcher)
         date.addTextChangedListener(draftWatcher)
 
+        // Daftar produk dibaca sekali: dipakai untuk petunjuk kolom harga jual di tiap baris.
+        val hintProducts by lazy { productStore.all() }
+
         fun addLine(nameValue: String = "", qtyValue: String = "1", totalValue: String = "", sellValue: String = "", unitValue: String = "") {
             val card = com.google.android.material.card.MaterialCardView(this).apply {
                 radius = d(12).toFloat(); cardElevation = 0f
@@ -2604,11 +2607,29 @@ class MainActivity : AppCompatActivity() {
             val unitIndex = options.indexOf(unitValue)
             if (unitIndex >= 0) unit.setSelection(unitIndex)
             drafts += PurchaseDraftLine(name, qty, unit, total, sell)
+            // Harga jual hanya berlaku untuk produk baru (atau satuan baru produk lama). Untuk produk
+            // yang sudah terdaftar kolom ini dinonaktifkan supaya angka yang diketik tidak hilang diam-diam.
+            fun refreshSellHint() {
+                val n = name.text?.toString()?.trim().orEmpty()
+                val known = if (n.isBlank()) null else hintProducts.firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(n) }
+                val u = unit.selectedItem?.toString() ?: purchaseUnitOptions().first()
+                when {
+                    known == null -> { sell.isEnabled = true; sell.hint = "Harga jual (baru)" }
+                    purchaseNeedsConversion(known, u) -> { sell.isEnabled = true; sell.hint = "Harga jual per $u" }
+                    else -> {
+                        sell.isEnabled = false
+                        sell.hint = "Harga jual tetap"
+                        if (!sell.text.isNullOrEmpty()) sell.setText("")
+                    }
+                }
+            }
             listOf<EditText>(name, qty, total, sell).forEach { it.addTextChangedListener(draftWatcher) }
+            name.doAfterTextChanged { refreshSellHint() }
             unit.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) { persistDraft() }
+                override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) { refreshSellHint(); persistDraft() }
                 override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
             }
+            refreshSellHint()
         }
         // Scan baru memakai hasil scan; input manual memulihkan isian yang belum sempat disimpan.
         val savedDraft = if (ocrText.isBlank()) runCatching {
@@ -2792,6 +2813,7 @@ class MainActivity : AppCompatActivity() {
                     showError("Struk dengan supplier, tanggal, dan rincian yang sama sudah pernah disimpan. Data tidak ditambahkan lagi.")
                     return@setOnClickListener
                 }
+                val costRaisedNames = mutableListOf<String>()
                 runCatching {
                     lines.forEach { line ->
                         val existingRaw = productStore.all().firstOrNull { normalizePurchaseName(it.name) == normalizePurchaseName(line.name) }
@@ -2811,7 +2833,20 @@ class MainActivity : AppCompatActivity() {
                             }
                             val newPackCost = if (existing.hasPack) line.total * packStockQty / line.qty else existing.packCost
                             val newDusCost = if (existing.hasDus) line.total * dusStockQty / line.qty else existing.dusCost
-                            val saved = productStore.save(existing.copy(cost = unitCost, packCost = newPackCost, dusCost = newDusCost, trackStock = true, stock = newStock))
+                            // Harga beli selalu mengikuti pembelian terbaru. Bila naik, produk diberi penanda supaya
+                            // harga jualnya dicek (harga jual tidak pernah diubah otomatis).
+                            val raised = (existing.cost > 0L && unitCost > existing.cost) ||
+                                (existing.hasPack && existing.packCost > 0L && newPackCost > existing.packCost) ||
+                                (existing.hasDus && existing.dusCost > 0L && newDusCost > existing.dusCost)
+                            val keepBaseline = existing.costAlert   // penanda lama belum dicek: modal pembanding tetap yang paling awal
+                            if (raised) costRaisedNames += existing.name
+                            val saved = productStore.save(existing.copy(
+                                cost = unitCost, packCost = newPackCost, dusCost = newDusCost, trackStock = true, stock = newStock,
+                                costAlert = existing.costAlert || raised,
+                                prevCost = if (keepBaseline) existing.prevCost else if (raised) existing.cost else 0L,
+                                prevPackCost = if (keepBaseline) existing.prevPackCost else if (raised) existing.packCost else 0L,
+                                prevDusCost = if (keepBaseline) existing.prevDusCost else if (raised) existing.dusCost else 0L
+                            ))
                             stockMovementStore.add(saved.id, saved.name, "Pembelian stok", line.qty, before, newStock,
                                 "Supplier: $supplierName • Tanggal: $dateText")
                         } else {
@@ -2858,10 +2893,17 @@ class MainActivity : AppCompatActivity() {
                     )
                     TelegramReporter.report(purchaseNotice)
                     dialog.dismiss()
+                    val raisedNote = if (costRaisedNames.isEmpty()) "" else {
+                        val shown = costRaisedNames.take(3).joinToString(", ")
+                        val more = if (costRaisedNames.size > 3) " dan ${costRaisedNames.size - 3} lainnya" else ""
+                        "\n\n⚠ ${costRaisedNames.size} produk harga belinya naik: $shown$more.\nHarga jual tidak berubah otomatis, silakan cek."
+                    }
                     MaterialAlertDialogBuilder(this)
                         .setTitle("Pembelian tersimpan")
-                        .setMessage("Stok ${lines.size} produk berhasil diperbarui. Pengeluaran Rp ${ReceiptFormatter.rupiah(totalPurchase)} sudah dicatat.")
-                        .setPositiveButton("OK", null).show()
+                        .setMessage("Stok ${lines.size} produk berhasil diperbarui. Pengeluaran Rp ${ReceiptFormatter.rupiah(totalPurchase)} sudah dicatat.$raisedNote")
+                        .setPositiveButton("OK", null)
+                        .apply { if (costRaisedNames.isNotEmpty()) setNeutralButton("Cek harga jual") { _, _ -> openPage(Page.LOWSTOCK) } }
+                        .show()
                 }.onFailure { showError("Gagal menyimpan pembelian: ${it.message}") }
         }
         dialog.show()
@@ -5800,6 +5842,22 @@ class MainActivity : AppCompatActivity() {
         }
         if (expired.isEmpty() && near.isEmpty()) {
             header("✓  Tidak ada produk kedaluwarsa atau segera kedaluwarsa", okColor)
+        }
+
+        // ---- Cek harga jual (harga beli naik dari Scan Struk)
+        val costUp = all.filter { it.costAlert }.sortedByDescending { costAlertRisk(it) }
+        if (costUp.isNotEmpty()) {
+            header("💰  CEK HARGA JUAL: ${costUp.size} produk (harga beli naik)", warnColor)
+            costUp.forEach { p ->
+                val risk = costAlertRisk(p)
+                card(
+                    (if (risk == 2) "✗ RUGI  •  " else if (risk == 1) "⚠ UNTUNG TIPIS  •  " else "⚠ ") + p.name,
+                    costAlertLines(p).joinToString("\n") + "\n(ketuk untuk mengubah harga jual)",
+                    if (risk == 2) badColor else warnColor,
+                    if (risk == 2) ContextCompat.getColor(this, R.color.status_error_bg) else warnBg
+                )
+                box.getChildAt(box.childCount - 1).setOnClickListener { showProductDialog(p) }
+            }
         }
 
         // ---- Saran restok (dari kecepatan terjual)
@@ -8808,6 +8866,7 @@ class MainActivity : AppCompatActivity() {
         val txtCardBarcode: TextView = root.findViewById(R.id.txtCardBarcode)
         val cardExpiryBlock: View = root.findViewById(R.id.cardExpiryBlock)
         val txtCardExpiryPill: TextView = root.findViewById(R.id.txtCardExpiryPill)
+        val txtCardCostChip: TextView = root.findViewById(R.id.txtCardCostChip)
         val checkCardSelect: CheckBox = root.findViewById(R.id.checkCardSelect)
         val btnCardEdit: View = root.findViewById(R.id.btnCardEdit)
     }
@@ -8839,6 +8898,39 @@ class MainActivity : AppCompatActivity() {
             bmp
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /** Risiko harga jual setelah modal naik: 0 = aman, 1 = untung tipis (< 3% dari modal), 2 = rugi / impas. */
+    private fun costAlertRisk(p: Product): Int {
+        var risk = 0
+        p.sellUnits().forEach { u ->
+            if (u.cost <= 0L) return@forEach
+            val profit = p.priceForUnit(u.unitQty, u.price) - u.cost
+            risk = maxOf(risk, when {
+                profit <= 0L -> 2
+                profit * 100L < u.cost * 3L -> 1
+                else -> 0
+            })
+        }
+        return risk
+    }
+
+    /** Rincian per satuan untuk produk bertanda "harga beli naik": modal lama → baru, harga jual, untung/rugi. */
+    private fun costAlertLines(p: Product): List<String> {
+        val units = p.raisedCostUnits().ifEmpty { p.sellUnits().filter { it.cost > 0L } }
+        return units.map { u ->
+            val sale = p.priceForUnit(u.unitQty, u.price)
+            val profit = sale - u.cost
+            val prev = p.prevCostOf(u)
+            val modal = if (prev > 0L && prev != u.cost) "modal Rp ${ReceiptFormatter.rupiah(prev)} → Rp ${ReceiptFormatter.rupiah(u.cost)}"
+            else "modal Rp ${ReceiptFormatter.rupiah(u.cost)}"
+            val result = when {
+                profit < 0L -> "RUGI Rp ${ReceiptFormatter.rupiah(-profit)}"
+                profit == 0L -> "tanpa untung"
+                else -> "untung Rp ${ReceiptFormatter.rupiah(profit)} (${"%.1f".format(Locale.US, profit * 100.0 / u.cost).replace('.', ',')}%)"
+            }
+            "${u.label}: $modal\nHarga jual Rp ${ReceiptFormatter.rupiah(sale)} · $result"
         }
     }
 
@@ -8941,6 +9033,21 @@ class MainActivity : AppCompatActivity() {
             c.txtCardExpiryPill.text = pillText
             c.txtCardExpiryPill.setBackgroundResource(pillBg)
             c.txtCardExpiryPill.setTextColor(pillColor)
+        }
+
+        // Penanda harga beli naik (dari Scan Struk): ingatkan untuk mengecek harga jual.
+        if (p.costAlert) {
+            val risk = costAlertRisk(p)
+            c.txtCardCostChip.isVisible = true
+            c.txtCardCostChip.text = when (risk) {
+                2 -> "⚠ Naik · RUGI"
+                1 -> "⚠ Naik · untung tipis"
+                else -> "⚠ Harga beli naik"
+            }
+            c.txtCardCostChip.setBackgroundResource(if (risk == 2) R.drawable.bg_pill_error else R.drawable.bg_pill_warn)
+            c.txtCardCostChip.setTextColor(if (risk == 2) alertRed else warnColor)
+        } else {
+            c.txtCardCostChip.isVisible = false
         }
 
         // Foto produk (tanpa foto: ikon kotak bawaan)
@@ -9336,6 +9443,32 @@ class MainActivity : AppCompatActivity() {
         pdb.checkSellBase.isVisible = grosirStore
         // Sumber isian awal: produk yang diubah, atau produk yang diduplikat.
         val src = existing ?: duplicateFrom
+        // Catatan "harga beli naik" (dari Scan Struk). Hilang setelah produk disimpan atau ditandai sudah dicek.
+        if (existing != null && existing.costAlert) {
+            pdb.blockCostAlert.isVisible = true
+            val risk = costAlertRisk(existing)
+            pdb.txtCostAlertTitle.text = when (risk) {
+                2 -> "⚠ Harga beli naik · harga jual rugi"
+                1 -> "⚠ Harga beli naik · untung tipis"
+                else -> "⚠ Harga beli naik"
+            }
+            pdb.txtCostAlertTitle.setTextColor(ContextCompat.getColor(this, if (risk == 2) R.color.status_error else R.color.status_warn))
+            pdb.txtCostAlertBody.text = costAlertLines(existing).joinToString("\n\n") +
+                "\n\nHarga jual tidak berubah otomatis. Ubah di kolom harga jual bila perlu, lalu Simpan."
+            pdb.btnCostAlertChecked.setOnClickListener {
+                try {
+                    productStore.save(existing.withoutCostAlert())
+                } catch (e: Exception) {
+                    showError("Gagal menyimpan: ${e.message}")
+                    return@setOnClickListener
+                }
+                products = productStore.all()
+                renderProducts()
+                if (shownPage == Page.LOWSTOCK) renderLowStockPage()
+                pdb.blockCostAlert.isVisible = false
+                toast("Ditandai sudah dicek")
+            }
+        }
         var selectedCategory = src?.category.orEmpty()
         pdb.inputProductCategory.setText(selectedCategory)
         val pickCategory = {
@@ -9790,6 +9923,7 @@ class MainActivity : AppCompatActivity() {
                 if (saved.category.isNotBlank()) productCategoryStore.add(saved.category)
                 products = productStore.all()
                 renderProducts()
+                if (shownPage == Page.LOWSTOCK) renderLowStockPage()
                 LocalBackup.autoBackup(this)
                 dialog.dismiss()
                 toast(if (existing == null) "Produk disimpan" else "Produk diperbarui")

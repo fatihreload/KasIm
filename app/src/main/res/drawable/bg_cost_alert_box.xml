@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kotak catatan "harga beli naik" di dialog Ubah produk -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/status_warn_bg" />
+    <corners android:radius="14dp" />
+    <stroke android:width="1dp" android:color="@color/status_warn" />
+</shape>
