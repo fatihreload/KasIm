@@ -468,10 +468,25 @@ class MainActivity : AppCompatActivity() {
                 val bytes = buildArchivePdf(archiveStart, archiveEnd, archiveQuery, archiveKind)
                 contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Tidak dapat menyimpan PDF")
             }.onSuccess {
-                MaterialAlertDialogBuilder(this).setTitle("PDF berhasil disimpan")
+                // Dua pilihan sejajar: Hapus kategori ini (kiri) dan Jangan hapus (kanan).
+                var pdfSavedDialog: androidx.appcompat.app.AlertDialog? = null
+                val deleteButton = dialogActionButton("Hapus kategori ini", R.drawable.btn3d_trash) {
+                    pdfSavedDialog?.dismiss()
+                    deleteArchivedHistory(archiveStart, archiveEnd, archiveQuery, archiveKind)
+                }.also { (it.layoutParams as LinearLayout.LayoutParams).marginEnd = dp(4) }
+                val keepButton = dialogActionButton("Jangan hapus", R.drawable.btn3d_close) {
+                    pdfSavedDialog?.dismiss()
+                }.also { (it.layoutParams as LinearLayout.LayoutParams).marginStart = dp(4) }
+                val buttonRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(dp(24), dp(12), dp(24), dp(8))
+                    addView(deleteButton)
+                    addView(keepButton)
+                }
+                pdfSavedDialog = MaterialAlertDialogBuilder(this).setTitle("PDF berhasil disimpan")
                     .setMessage("Arsip PDF kategori ${archiveKindLabel(archiveKind)} sudah tersimpan. Hapus hanya riwayat kategori ini pada periode terpilih? Kategori lain, produk, pelanggan, dan stok saat ini tetap aman.")
-                    .setPositiveButton("Hapus kategori ini") { _, _ -> deleteArchivedHistory(archiveStart, archiveEnd, archiveQuery, archiveKind) }
-                    .setNegativeButton("Jangan hapus", null).show()
+                    .setView(buttonRow)
+                    .show()
             }.onFailure { showError("Gagal membuat PDF: ${it.message}. Data tetap aman.") }
         }
 
@@ -6715,11 +6730,39 @@ class MainActivity : AppCompatActivity() {
             }
     }
 
+    /**
+     * Jumlah stok dalam Dus + Pack + satuan dasar, mis. "2 Dus + 3 Pack + 4 pcs". Bila produk punya hierarki
+     * satuan, total dalam satuan dasar ikut ditulis di dalam kurung. Produk yang sudah dihapus tampil dalam pcs.
+     */
+    private fun stockQtyDetail(p: Product?, qty: Int): String {
+        val n = qty.coerceAtLeast(0)
+        if (p == null) return "$n pcs"
+        val text = StockOps.formatQuantity(p, n)
+        val parts = if (text.contains('(')) emptyList()
+            else Regex("\\d+ \\D+?(?= \\d|$)").findAll(text).map { it.value.trim() }.toList()
+        val joined = if (parts.size > 1) parts.joinToString(" + ") else text
+        val hasHierarchy = p.sellsBase && (p.hasPack || p.hasDus)
+        return if (hasHierarchy && joined != "$n ${p.baseUnitWord}") "$joined ($n ${p.baseUnitWord})" else joined
+    }
+
+    /** Rincian satu pergerakan stok: Sebelum, Sesudah, dan Perubahan (masing-masing dalam Dus/Pack/pcs). */
+    private fun stockMovementText(m: com.printerstruk.app.management.StockMovement, products: Map<String, Product>): List<String> {
+        val p = products[m.productName.trim().lowercase(Locale.ROOT)]
+        val delta = if (m.after != m.before) m.after - m.before else m.quantity
+        val sign = if (delta >= 0) "+" else "-"
+        return listOf(
+            "Sebelum: ${stockQtyDetail(p, m.before)}",
+            "Sesudah: ${stockQtyDetail(p, m.after)}",
+            "Perubahan: $sign${stockQtyDetail(p, kotlin.math.abs(delta))}"
+        )
+    }
+
     private fun showStockHistory() {
         val rows = stockMovementStore.all().take(60)
+        val productMap = productStore.all().associateBy { it.name.trim().lowercase(Locale.ROOT) }
         val text = if (rows.isEmpty()) "Belum ada riwayat stok baru. Perubahan stok berikutnya akan tercatat di sini."
             else rows.joinToString("\n\n") { row ->
-                "${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID")).format(Date(row.time))} · ${row.type}\n${row.productName}: ${row.before} → ${row.after} (perubahan ${if (row.quantity >= 0) "+" else ""}${row.quantity})${if (row.note.isBlank()) "" else "\n${row.note}"}"
+                "${SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id", "ID")).format(Date(row.time))} · ${row.type}\n${row.productName}\n${stockMovementText(row, productMap).joinToString("\n")}${if (row.note.isBlank()) "" else "\n${row.note}"}"
             }
         MaterialAlertDialogBuilder(this).setTitle("Riwayat stok").setMessage(text).setPositiveButton("Tutup", null).show()
     }
@@ -6733,6 +6776,20 @@ class MainActivity : AppCompatActivity() {
             else showRestockDialog(p)
         }
     }
+
+    /** Tombol bergaris (outlined) berukuran sama untuk baris tombol di dalam isi dialog; lebar dibagi rata. */
+    private fun dialogActionButton(label: String, icon: Int, onClick: () -> Unit) =
+        com.google.android.material.button.MaterialButton(
+            this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = label
+            isAllCaps = false
+            maxLines = 2
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            ButtonIcons.setIcon(this, icon, 22, 6)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { onClick() }
+        }
 
     private fun archiveKindLabel(kind: String): String = when (kind) {
         "SALES" -> "Penjualan"
@@ -6807,6 +6864,7 @@ class MainActivity : AppCompatActivity() {
         val q = query.lowercase(Locale.ROOT)
         val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("id","ID"))
         val rows = mutableListOf<String>()
+        val archiveProducts by lazy { productStore.all().associateBy { it.name.trim().lowercase(Locale.ROOT) } }
         if (kind == "ALL" || kind == "SALES") {
             val sales = saleStore.all().filter { sale ->
                 sale.time in start..end && (q.isBlank() || listOf(sale.receiptNo, sale.cashier, sale.customerName, sale.items.joinToString(" ") { it.name }).any { value -> value.lowercase(Locale.ROOT).contains(q) })
@@ -6828,7 +6886,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (kind == "ALL" || kind == "EXPENSE") expenseStore.all().filter { it.time in start..end && (q.isBlank() || "${it.category} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "PENGELUARAN/PEMBELIAN | ${date.format(Date(it.time))} | ${it.category} | ${it.note} | Rp ${ReceiptFormatter.rupiah(it.amount)}" }
-        if (kind == "ALL" || kind == "STOCK") stockMovementStore.all().filter { it.time in start..end && (q.isBlank() || "${it.productName} ${it.type} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "RIWAYAT STOK | ${date.format(Date(it.time))} | ${it.productName} | ${it.type} | ${it.before} → ${it.after} (${it.quantity}) | ${it.note}" }
+        if (kind == "ALL" || kind == "STOCK") stockMovementStore.all().filter { it.time in start..end && (q.isBlank() || "${it.productName} ${it.type} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "RIWAYAT STOK | ${date.format(Date(it.time))} | ${it.productName} | ${it.type} | ${stockMovementText(it, archiveProducts).joinToString("; ")} | ${it.note}" }
         return rows
     }
 
@@ -6911,7 +6969,9 @@ class MainActivity : AppCompatActivity() {
                         3 -> "Jumlah"
                         else -> "Info"
                     }
-                    "$label: ${value.trim()}"
+                    if (parts.firstOrNull()?.trim() == "RIWAYAT STOK" && i == 3 && value.contains("Sebelum:"))
+                        "$label:\n" + value.trim().split("; ").joinToString("\n") { "   $it" }
+                    else "$label: ${value.trim()}"
                 }.joinToString("\n") else raw.trim()
                 item.addView(TextView(this).apply {
                     text = detailText
@@ -7063,16 +7123,17 @@ class MainActivity : AppCompatActivity() {
                 p.size >= 6 && p[0] == "RIWAYAT STOK" -> {
                     // Setiap pergerakan stok memiliki waktu sendiri dan kolom JUMLAH
                     // menampilkan stok produk saat ini, bukan total gabungan seluruh produk.
-                    val currentStock = productStore.all().firstOrNull {
+                    val currentProduct = productStore.all().firstOrNull {
                         it.name.equals(p[2].trim(), ignoreCase = true)
-                    }?.let { if (it.trackStock) it.stock else it.stock }
-                    val movement = p.getOrElse(4) { "" }.trim()
+                    }
+                    val currentStock = currentProduct?.stock
+                    val movement = p.getOrElse(4) { "" }.trim().replace("; ", "\n")
                     val note = p.getOrElse(5) { "" }.trim()
                     val detail = buildList {
                         if (movement.isNotBlank()) add(movement)
                         if (note.isNotBlank()) add(note)
                     }.joinToString("\n")
-                    val quantityLabel = currentStock?.let { "$it pcs (stok sekarang)" } ?: "Tidak tersedia"
+                    val quantityLabel = currentStock?.let { "${stockQtyDetail(currentProduct, it)}\n(stok sekarang)" } ?: "Tidak tersedia"
                     rows += ArchiveTableRow("RIWAYAT STOK", p[1].trim(), p[2].trim(), detail, quantityLabel)
                 }
                 else -> rows += ArchiveTableRow("RIWAYAT", "", raw, "", "")
