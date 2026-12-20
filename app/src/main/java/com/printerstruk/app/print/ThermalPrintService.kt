@@ -219,12 +219,9 @@ class ThermalPrintService : PrintService() {
             val normal = mils(paper.printableMm + 2 * CHROME_MARGIN_MM)
             val small = mils(paper.printableMm + 2 * CHROME_MARGIN_MM + 20)
             return listOf(
-                // Tinggi halaman harus cukup panjang untuk dokumen web. Nilai lama 600 mils
-                // hanya sekitar 15 mm sehingga Chrome memecah/memotong halaman menjadi
-                // potongan sangat pendek dan sebagian dokumen tidak tercetak.
-                PrintAttributes.MediaSize("${prefix}_STD", "Struk ${paper.label}", normal, mils(10000)),
-                PrintAttributes.MediaSize("${prefix}_PENDEK", "Struk ${paper.label} (pendek)", normal, mils(3000)),
-                PrintAttributes.MediaSize("${prefix}_KECIL", "Struk ${paper.label} (tulisan kecil)", small, mils(10000))
+                PrintAttributes.MediaSize("${prefix}_STD", "Struk ${paper.label}", normal, mils(600)),
+                PrintAttributes.MediaSize("${prefix}_PENDEK", "Struk ${paper.label} (pendek)", normal, mils(210)),
+                PrintAttributes.MediaSize("${prefix}_KECIL", "Struk ${paper.label} (tulisan kecil)", small, mils(600))
             )
         }
 
