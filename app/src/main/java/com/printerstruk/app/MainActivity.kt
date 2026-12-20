@@ -6741,10 +6741,42 @@ class MainActivity : AppCompatActivity() {
         else -> "Semua riwayat"
     }
 
+    /** Kolom tanggal tanpa mengetik: ketuk untuk memilih lewat kalender. Isinya berformat dd/MM/yyyy. */
+    private fun calendarDateField(initialMillis: Long, onPicked: (Long) -> Unit = {}): EditText {
+        val fmt = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
+        return EditText(this).apply {
+            setText(fmt.format(Date(initialMillis)))
+            isFocusable = false
+            isFocusableInTouchMode = false
+            isCursorVisible = false
+            isLongClickable = false
+            setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.ic_menu_my_calendar, 0)
+            setOnClickListener {
+                val cal = Calendar.getInstance()
+                runCatching { fmt.parse(text.toString().trim()) }.getOrNull()?.let { cal.time = it }
+                DatePickerDialog(this@MainActivity, { _, y, m, d ->
+                    val picked = Calendar.getInstance().apply { clear(); set(y, m, d) }
+                    setText(fmt.format(picked.time))
+                    onPicked(picked.timeInMillis)
+                }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+            }
+        }
+    }
+
     private fun showArchiveHistory() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
-        val start = EditText(this).apply { hint = "Tanggal awal (dd/MM/yyyy)"; setText(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(System.currentTimeMillis() - 6L*86400000L))) }
-        val end = EditText(this).apply { hint = "Tanggal akhir (dd/MM/yyyy)"; setText(SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date())) }
+        val dateFmt = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
+        lateinit var start: EditText
+        lateinit var end: EditText
+        // Tanggal awal tidak boleh lebih besar dari tanggal akhir: kolom lawannya ikut disesuaikan.
+        start = calendarDateField(System.currentTimeMillis() - 6L * 86400000L) { picked ->
+            val e = runCatching { dateFmt.parse(end.text.toString().trim())?.time }.getOrNull()
+            if (e != null && picked > e) end.setText(dateFmt.format(Date(picked)))
+        }
+        end = calendarDateField(System.currentTimeMillis()) { picked ->
+            val b = runCatching { dateFmt.parse(start.text.toString().trim())?.time }.getOrNull()
+            if (b != null && picked < b) start.setText(dateFmt.format(Date(picked)))
+        }
         val kind = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Semua riwayat", "Penjualan saja", "Pengeluaran saja", "Riwayat stok saja"))
             setSelection(listOf("ALL", "SALES", "EXPENSE", "STOCK").indexOf(archiveKind).coerceAtLeast(0))
@@ -6752,13 +6784,18 @@ class MainActivity : AppCompatActivity() {
         val search = EditText(this).apply { hint = "Cari produk, pelanggan, supplier, kategori, keterangan…"; setText(archiveQuery) }
         box.addView(TextView(this).apply { text = "Pilih kategori yang ingin diunduh atau dihapus. PDF dan penghapusan hanya mencakup kategori terpilih."; textSize = 13f })
         box.addView(TextView(this).apply { text = "Kategori arsip"; textSize = 12f; setPadding(0, dp(10), 0, dp(2)) })
-        box.addView(kind); box.addView(start); box.addView(end); box.addView(search)
+        box.addView(kind)
+        box.addView(TextView(this).apply { text = "Tanggal awal"; textSize = 12f; setPadding(0, dp(10), 0, 0) })
+        box.addView(start, LinearLayout.LayoutParams(-1, dp(48)))
+        box.addView(TextView(this).apply { text = "Tanggal akhir"; textSize = 12f; setPadding(0, dp(8), 0, 0) })
+        box.addView(end, LinearLayout.LayoutParams(-1, dp(48)))
+        box.addView(search)
         MaterialAlertDialogBuilder(this).setTitle("Arsip & hapus riwayat").setView(box)
             .setPositiveButton("Cari & lanjut") { _, _ ->
                 val fmt = SimpleDateFormat("dd/MM/yyyy", Locale.US).apply { isLenient = false }
                 val a = runCatching { fmt.parse(start.text.toString().trim())?.time }.getOrNull()
                 val b = runCatching { fmt.parse(end.text.toString().trim())?.time }.getOrNull()
-                if (a == null || b == null || b < a) { showError("Tanggal tidak valid. Gunakan dd/MM/yyyy dan pastikan tanggal akhir tidak lebih awal."); return@setPositiveButton }
+                if (a == null || b == null || b < a) { showError("Tanggal tidak valid. Pilih tanggal dari kalender dan pastikan tanggal akhir tidak lebih awal."); return@setPositiveButton }
                 val cal = Calendar.getInstance().apply { timeInMillis = b; set(Calendar.HOUR_OF_DAY,23); set(Calendar.MINUTE,59); set(Calendar.SECOND,59); set(Calendar.MILLISECOND,999) }
                 archiveStart = a; archiveEnd = cal.timeInMillis; archiveQuery = search.text.toString().trim()
                 archiveKind = listOf("ALL", "SALES", "EXPENSE", "STOCK")[kind.selectedItemPosition.coerceIn(0,3)]
