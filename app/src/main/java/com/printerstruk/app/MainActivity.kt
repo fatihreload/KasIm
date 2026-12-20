@@ -6885,7 +6885,20 @@ class MainActivity : AppCompatActivity() {
                 rows += "TOTAL PENJUALAN |  |  | ${sales.size} transaksi | Rp ${ReceiptFormatter.rupiah(sales.sumOf { it.total })}"
             }
         }
-        if (kind == "ALL" || kind == "EXPENSE") expenseStore.all().filter { it.time in start..end && (q.isBlank() || "${it.category} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "PENGELUARAN/PEMBELIAN | ${date.format(Date(it.time))} | ${it.category} | ${it.note} | Rp ${ReceiptFormatter.rupiah(it.amount)}" }
+        if (kind == "ALL" || kind == "EXPENSE") {
+            val expenses = expenseStore.all().filter { it.time in start..end && (q.isBlank() || "${it.category} ${it.note}".lowercase(Locale.ROOT).contains(q)) }
+            expenses.forEach { rows += "PENGELUARAN/PEMBELIAN | ${date.format(Date(it.time))} | ${it.category} | ${it.note} | Rp ${ReceiptFormatter.rupiah(it.amount)}" }
+            if (expenses.isNotEmpty()) {
+                // Total keseluruhan, plus rincian per kategori bila ada lebih dari satu kategori.
+                val byCategory = expenses.groupBy { it.category.ifBlank { "Lainnya" } }
+                    .map { (cat, list) -> cat to list.sumOf { it.amount } }.sortedByDescending { it.second }
+                val detail = buildList {
+                    add("${expenses.size} pengeluaran")
+                    if (byCategory.size > 1) byCategory.forEach { (cat, sum) -> add("$cat: Rp ${ReceiptFormatter.rupiah(sum)}") }
+                }.joinToString("; ")
+                rows += "TOTAL PENGELUARAN |  |  | $detail | Rp ${ReceiptFormatter.rupiah(expenses.sumOf { it.amount })}"
+            }
+        }
         if (kind == "ALL" || kind == "STOCK") stockMovementStore.all().filter { it.time in start..end && (q.isBlank() || "${it.productName} ${it.type} ${it.note}".lowercase(Locale.ROOT).contains(q)) }.forEach { rows += "RIWAYAT STOK | ${date.format(Date(it.time))} | ${it.productName} | ${it.type} | ${stockMovementText(it, archiveProducts).joinToString("; ")} | ${it.note}" }
         return rows
     }
@@ -6917,7 +6930,9 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, dp(18), 0, dp(18))
             })
         } else {
-            rows.take(80).forEachIndexed { index, raw ->
+            // 80 baris pertama + baris ringkasan total (selalu tampil walau datanya banyak).
+            (rows.take(80) + rows.drop(80).filter { it.startsWith("TOTAL PENGELUARAN") || it.startsWith("TOTAL PENJUALAN") })
+                .forEachIndexed { index, raw ->
                 val parts = raw.trim().split(" | ")
                 val item = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
@@ -6961,6 +6976,8 @@ class MainActivity : AppCompatActivity() {
                     }
                     fields += "Jumlah: ${parts[4].trim()}"
                     fields.joinToString("\n")
+                } else if ((parts.firstOrNull()?.trim() == "TOTAL PENGELUARAN" || parts.firstOrNull()?.trim() == "TOTAL PENJUALAN") && parts.size >= 5) {
+                    parts[3].trim().replace("; ", "\n") + "\nTotal: ${parts[4].trim()}"
                 } else if (parts.size > 1) parts.drop(1).mapIndexed { i, value ->
                     val label = when (i) {
                         0 -> "Waktu"
@@ -7090,6 +7107,7 @@ class MainActivity : AppCompatActivity() {
                 p.size >= 5 && p[0] == "PENJUALAN" -> rows += ArchiveTableRow(p[0], p[1], p[2], p[3], p.getOrElse(4) { "" })
                 p.size >= 5 && p[0] == "TOTAL STRUK" -> rows += ArchiveTableRow("TOTAL STRUK", p[1], p[2], p[3], p[4])
                 p.size >= 5 && p[0] == "TOTAL PENJUALAN" -> rows += ArchiveTableRow("TOTAL PENJUALAN", "", "RINGKASAN PENJUALAN", p[3], p[4])
+                p.size >= 5 && p[0] == "TOTAL PENGELUARAN" -> rows += ArchiveTableRow("TOTAL PENGELUARAN", "", "RINGKASAN PENGELUARAN", p[3].replace("; ", "\n"), p[4])
                 p.size >= 5 && p[0] == "PENGELUARAN/PEMBELIAN" -> {
                     val note = p[3]
                     val supplier = Regex("Supplier:\\s*(.*?)\\s*(?:•|$)", RegexOption.IGNORE_CASE).find(note)?.groupValues?.getOrNull(1)?.trim().orEmpty()
@@ -7144,6 +7162,8 @@ class MainActivity : AppCompatActivity() {
         var page: PdfDocument.Page? = null
         var y = 0f
         var rowIndex = 0
+        // Baris ringkasan (TOTAL PENJUALAN / TOTAL PENGELUARAN) dicetak tebal agar mudah ditemukan.
+        val totalPaint = Paint(bodyPaint).apply { typeface = Typeface.create(bodyPaint.typeface, Typeface.BOLD) }
         fun wrap(text: String, paint: Paint, maxWidth: Float): List<String> {
             if (text.isBlank()) return listOf("")
             val result = mutableListOf<String>()
@@ -7196,7 +7216,7 @@ class MainActivity : AppCompatActivity() {
             var x = left
             wrapped.forEachIndexed { col, lines ->
                 lines.forEachIndexed { lineNo, line ->
-                    c.drawText(line, x + 5f, y + 14f + lineNo * 11f, bodyPaint)
+                    c.drawText(line, x + 5f, y + 14f + lineNo * 11f, if (row.category.startsWith("TOTAL P")) totalPaint else bodyPaint)
                 }
                 x += widths[col]
             }
