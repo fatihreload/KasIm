@@ -38,11 +38,14 @@ class ThermalPrintService : PrintService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val cancelledJobs: MutableSet<PrintJobId> = Collections.synchronizedSet(HashSet())
+    @Volatile private var activeJobId: PrintJobId? = null
 
     override fun onCreatePrinterDiscoverySession(): PrinterDiscoverySession = ThermalDiscoverySession(this)
 
     override fun onRequestCancelPrintJob(printJob: PrintJob) {
         cancelledJobs.add(printJob.id)
+        // Bila pekerjaan ini sedang mengirim data ke printer, putuskan agar tidak tersangkut selamanya.
+        if (activeJobId == printJob.id) PrinterConnection.abortWrite()
         if (printJob.isQueued || printJob.isStarted) printJob.cancel()
     }
 
@@ -115,6 +118,7 @@ class ThermalPrintService : PrintService() {
     ) {
         // 1. Simpan PDF ke file sementara (PdfRenderer butuh file yang bisa dibaca bolak-balik).
         val pdf = File.createTempFile("cetak", ".pdf", cacheDir)
+        activeJobId = jobId
         try {
             ParcelFileDescriptor.AutoCloseInputStream(data).use { input ->
                 FileOutputStream(pdf).use { output -> input.copyTo(output) }
@@ -141,6 +145,7 @@ class ThermalPrintService : PrintService() {
             // 3. Kirim ke printer.
             sendToPrinter(address, bytes, copies)
         } finally {
+            activeJobId = null
             pdf.delete()
         }
     }
@@ -153,8 +158,19 @@ class ThermalPrintService : PrintService() {
         val adapter = BluetoothUtils.adapter(this) ?: throw IOException("HP ini tidak memiliki Bluetooth.")
         if (!adapter.isEnabled) throw IOException("Bluetooth mati. Nyalakan Bluetooth lalu coba lagi.")
 
-        val alreadyConnected = PrinterConnection.isConnected && PrinterConnection.deviceAddress == address
-        if (!alreadyConnected) {
+        val reused = PrinterConnection.isConnected && PrinterConnection.deviceAddress == address
+        var openedHere = !reused
+        if (reused) {
+            // Sambungan milik KasIm bisa sudah basi (printer sempat mati atau tidur). Uji dulu dengan perintah
+            // reset kecil; bila gagal, sambung ulang. Perintah ini belum mencetak apa pun, jadi aman diulang.
+            try {
+                PrinterConnection.write(byteArrayOf(0x1B, 0x40))
+            } catch (e: IOException) {
+                PrinterConnection.disconnect()
+                openedHere = true
+            }
+        }
+        if (openedHere) {
             val device = try {
                 adapter.getRemoteDevice(address)
             } catch (e: IllegalArgumentException) {
@@ -170,9 +186,9 @@ class ThermalPrintService : PrintService() {
             repeat(copies) { PrinterConnection.write(bytes) }
         } catch (e: IOException) {
             PrinterConnection.disconnect()
-            throw IOException("Koneksi ke printer terputus saat mencetak.")
+            throw IOException("Koneksi ke printer terputus saat mencetak. Cek kertas, tutup printer, dan baterai, lalu coba lagi.")
         }
-        if (!alreadyConnected) {
+        if (openedHere) {
             // Beri waktu data terkirim penuh sebelum koneksi ditutup, agar printer bisa dipakai aplikasi lain.
             Thread.sleep((1500L + bytes.size.toLong() * copies / 10).coerceAtMost(8000L))
             PrinterConnection.disconnect()

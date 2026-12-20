@@ -4,12 +4,15 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
 
 /**
  * Koneksi Bluetooth Classic (SPP) ke printer thermal.
@@ -31,6 +34,16 @@ object PrinterConnection {
     private const val SETTLE_MS = 150L
 
     val dispatcher: CoroutineDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+
+    // Pengiriman yang tersangkut (printer berhenti membaca: kertas habis, tutup terbuka, mati di tengah jalan)
+    // akan memblokir thread printer dan semua cetakan sesudahnya. Pengawas ini memutus koneksi bila tidak
+    // ada kemajuan selama [WRITE_STALL_MS], sehingga pekerjaan gagal dengan pesan jelas dan antrean bebas lagi.
+    private const val WRITE_STALL_MS = 20_000L
+    private val watchdog: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "printer-watchdog").apply { isDaemon = true }
+    }
+    @Volatile private var writing = false
+    @Volatile private var lastProgressAt = 0L
 
     @Volatile private var socket: BluetoothSocket? = null
     @Volatile private var output: OutputStream? = null
@@ -91,16 +104,39 @@ object PrinterConnection {
         val big = data.size > BIG_DATA_BYTES
         val chunk = if (big) BIG_CHUNK_SIZE else CHUNK_SIZE
         val delay = if (big) BIG_CHUNK_DELAY_MS else CHUNK_DELAY_MS
-        var offset = 0
-        while (offset < data.size) {
-            val len = minOf(chunk, data.size - offset)
-            out.write(data, offset, len)
-            out.flush()
-            offset += len
-            if (offset < data.size) Thread.sleep(delay)
+        lastProgressAt = SystemClock.elapsedRealtime()
+        writing = true
+        val guard = watchdog.scheduleWithFixedDelay({
+            if (writing && SystemClock.elapsedRealtime() - lastProgressAt > WRITE_STALL_MS) abortWrite()
+        }, 2, 2, TimeUnit.SECONDS)
+        try {
+            var offset = 0
+            while (offset < data.size) {
+                val len = minOf(chunk, data.size - offset)
+                out.write(data, offset, len)
+                out.flush()
+                lastProgressAt = SystemClock.elapsedRealtime()
+                offset += len
+                if (offset < data.size) Thread.sleep(delay)
+            }
+            // Beri printer waktu menghabiskan buffer sebelum pekerjaan berikutnya / koneksi ditutup.
+            if (big) Thread.sleep(SETTLE_MS)
+        } finally {
+            writing = false
+            guard.cancel(false)
         }
-        // Beri printer waktu menghabiskan buffer sebelum pekerjaan berikutnya / koneksi ditutup.
-        if (big) Thread.sleep(SETTLE_MS)
+    }
+
+    /**
+     * Memutus paksa koneksi bila sedang ada pengiriman data, sehingga pengiriman yang tersangkut
+     * langsung gagal (IOException) dan thread printer bebas lagi. Aman dipanggil dari thread mana pun.
+     */
+    fun abortWrite() {
+        if (!writing) return
+        try {
+            socket?.close()
+        } catch (ignored: IOException) {
+        }
     }
 
     fun disconnect() {

@@ -919,6 +919,7 @@ class MainActivity : AppCompatActivity() {
     private fun disconnectPrinter() {
         if (busy) return
         lifecycleScope.launch {
+            PrinterConnection.abortWrite()   // bebaskan pengiriman yang tersangkut lebih dulu
             withContext(PrinterConnection.dispatcher) { PrinterConnection.disconnect() }
             updateConnectionUi()
         }
