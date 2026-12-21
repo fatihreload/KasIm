@@ -59,7 +59,7 @@ jobs:
           chmod +x ./gradlew
           # Retry untuk gangguan sementara/rate limit pada repository dependency.
           for attempt in 1 2 3; do
-            if ./gradlew clean assembleRelease --no-daemon --refresh-dependencies; then
+            if ./gradlew clean assembleFullRelease assembleLiteRelease --no-daemon --refresh-dependencies; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
@@ -69,10 +69,16 @@ jobs:
           done
           exit 1
 
+      - name: Rename APK
+        run: |
+          mkdir -p hasil-apk
+          cp app/build/outputs/apk/full/release/*.apk hasil-apk/KasIm.apk
+          cp app/build/outputs/apk/lite/release/*.apk hasil-apk/KasIm-Lite.apk
+
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: KasIm2-Release-APK
-          path: app/build/outputs/apk/release/*.apk
+          path: hasil-apk/*.apk
           if-no-files-found: error
           retention-days: 30

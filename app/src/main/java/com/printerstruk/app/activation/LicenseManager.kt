@@ -35,6 +35,25 @@ object LicenseManager {
         return raw.uppercase().chunked(4).joinToString("-")
     }
 
+    private val EDITIONS = listOf("com.printerstruk.app", "com.printerstruk.app.lite")
+
+    fun storedCode(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ACTIVATED, null)
+
+    /** Ambil aktivasi dari edisi lain (jika terpasang). Kode tetap diverifikasi tanda tangannya. */
+    fun syncFromOtherEdition(context: Context): Boolean {
+        if (isActivated(context)) return true
+        for (pkg in EDITIONS.filter { it != context.packageName }) {
+            val code = runCatching {
+                context.contentResolver
+                    .call(android.net.Uri.parse("content://$pkg.license"), "getLicense", null, null)
+                    ?.getString("code")
+            }.getOrNull() ?: continue
+            if (activate(context, code)) return true
+        }
+        return false
+    }
+
     fun isActivated(context: Context): Boolean {
         val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_ACTIVATED, null) ?: return false

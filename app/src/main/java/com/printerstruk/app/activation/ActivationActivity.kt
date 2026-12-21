@@ -23,6 +23,7 @@ import com.printerstruk.app.MainActivity
 class ActivationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LicenseManager.syncFromOtherEdition(this)
         if (LicenseManager.hasAccess(this)) { openApp(); return }
         val pad = (22 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this).apply {
@@ -51,7 +52,7 @@ class ActivationActivity : ComponentActivity() {
             gravity = Gravity.CENTER
         })
         brandRow.addView(TextView(this).apply {
-            text = "Im"
+            text = if (packageName.endsWith(".lite")) "Im Lite" else "Im"
             textSize = 30f
             setTextColor(Color.rgb(245, 166, 25))
             typeface = brandTypeface

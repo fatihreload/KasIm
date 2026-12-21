@@ -27,6 +27,16 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
+    <!-- Sinkron aktivasi KasIm <-> KasIm Lite (hanya aplikasi dengan kunci tanda tangan sama) -->
+    <permission
+        android:name="com.printerstruk.app.permission.LICENSE_SYNC"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.printerstruk.app.permission.LICENSE_SYNC" />
+    <queries>
+        <package android:name="com.printerstruk.app" />
+        <package android:name="com.printerstruk.app.lite" />
+    </queries>
+
     <uses-feature
         android:name="android.hardware.bluetooth"
         android:required="true" />
@@ -41,6 +51,12 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Kasir">
+
+        <provider
+            android:name=".activation.LicenseProvider"
+            android:authorities="${applicationId}.license"
+            android:exported="true"
+            android:permission="com.printerstruk.app.permission.LICENSE_SYNC" />
 
         <receiver
             android:name=".DebtReminderReceiver"

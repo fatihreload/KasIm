@@ -245,7 +245,7 @@ object LocalBackup {
             val manifestItems = if (manifestV2 != null) {
                 require(manifestV2.optString("format") == FORMAT_NAME) { "File bukan backup KasIm yang valid" }
                 require(manifestV2.optInt("version", -1) == FORMAT_VERSION) { "Versi backup tidak didukung" }
-                require(manifestV2.optString("package") == context.packageName) { "Backup berasal dari aplikasi yang berbeda" }
+                require(manifestV2.optString("package").removeSuffix(".lite") == context.packageName.removeSuffix(".lite")) { "Backup berasal dari aplikasi yang berbeda" }
                 val rows = manifestV2.optJSONArray("files") ?: error("Daftar isi backup tidak ditemukan")
                 require(manifestV2.optInt("fileCount", -1) == rows.length()) { "Jumlah file pada manifest tidak cocok" }
                 require(rows.length() == seen.size - 1) { "Jumlah file backup tidak cocok" }

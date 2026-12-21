@@ -18,6 +18,15 @@ android {
         versionName = "2.1"
     }
 
+    flavorDimensions += "edisi"
+    productFlavors {
+        create("full") { dimension = "edisi" }
+        create("lite") {
+            dimension = "edisi"
+            applicationIdSuffix = ".lite"
+        }
+    }
+
     // Membaca konfigurasi kunci Release dari app/keystore.properties.
     val releasePropsFile = rootProject.file("app/keystore.properties")
     val releaseProps = Properties()
